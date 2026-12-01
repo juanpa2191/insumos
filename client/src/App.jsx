@@ -1,0 +1,25 @@
+import { RouterProvider } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import ThemeCustomization from 'themes';
+import { AuthProvider } from 'contexts/AuthContext';
+import { ConfirmProvider } from 'contexts/ConfirmContext';
+import useAuth from 'hooks/useAuth';
+import router from 'routes';
+
+function Toasts() {
+  const { themeMode } = useAuth();
+  return <ToastContainer position="top-right" autoClose={4000} newestOnTop theme={themeMode === 'dark' ? 'dark' : 'light'} />;
+}
+
+export default function App() {
+  return (
+    <ThemeCustomization>
+      <AuthProvider>
+        <ConfirmProvider>
+          <RouterProvider router={router} />
+          <Toasts />
+        </ConfirmProvider>
+      </AuthProvider>
+    </ThemeCustomization>
+  );
+}
