@@ -5,6 +5,7 @@ import { validate } from "../../../common/middlewares/validate.middleware.js";
 import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
 import {
   changeStatusCustomerSchema,
+  customerFilterOptionsSchema,
   deleteCustomerSchema,
   exportCustomersSchema,
   getCustomerSchema,
@@ -14,6 +15,7 @@ import {
 } from "./customers.validation.js";
 import {
   changeStatusCustomerController,
+  customerFilterOptionsController,
   deleteCustomerController,
   exportCustomersController,
   getCustomerController,
@@ -26,6 +28,8 @@ const P = PERMISSIONS.partners.customers;
 const routes = express.Router();
 
 routes.post("/pagination_customers", verifyToken, requirePermission(P.view), paginationCustomersSchema, validate, paginationCustomersController);
+// Opciones de los desplegables del listado (DEC-040): mismo cuerpo que el listado.
+routes.post("/get_customers_filter_options", verifyToken, requirePermission(P.view), customerFilterOptionsSchema, validate, customerFilterOptionsController);
 // Reporte (DEC-027): permiso propio, mismo cuerpo que el listado más el formato.
 routes.post("/export_customers", verifyToken, requirePermission(P.export), exportCustomersSchema, validate, exportCustomersController);
 routes.get("/get_customer", verifyToken, requirePermission(P.view), getCustomerSchema, validate, getCustomerController);

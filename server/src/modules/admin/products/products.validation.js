@@ -36,6 +36,8 @@ const listFilters = () => [
 
 export const paginationProductsSchema = [...paginationRules(), ...listFilters()];
 
+export const productFilterOptionsSchema = [...paginationRules(), ...listFilters()];
+
 export const exportProductsSchema = [...paginationRules(), ...listFilters(), exportFormatRule()];
 
 export const getProductSchema = [requiredId(query, "prdId", "El producto")];

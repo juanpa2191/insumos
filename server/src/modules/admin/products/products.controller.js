@@ -40,6 +40,14 @@ export const paginationProductsController = async (req, res, next) => {
   }
 };
 
+export const productFilterOptionsController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getProductFilterOptions(req.body));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const exportProductsController = async (req, res, next) => {
   try {
     return sendExport(res, await service.exportProducts(req.body));

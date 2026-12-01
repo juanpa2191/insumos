@@ -11,6 +11,7 @@ import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../
 import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, paginate, resolveOrderBy } from "../../../common/utils/pagination.utils.js";
 import { moneyText, percentText } from "../../../common/utils/money.utils.js";
 import { findExportRows, renderExport } from "../../../common/services/export.service.js";
+import { countBy, facetOptions, withoutFilters } from "../../../common/utils/facets.utils.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { ingredientsText, MESSAGES, resolveProduct, USAGE_NAMES } from "./productsTerms.js";
@@ -174,6 +175,27 @@ export const paginationProducts = async ({ first, rows, page, limit, ...filters 
     countByStatus(prisma.tbl_products, where),
   ]);
   return { ...result, results: result.results.map(toDto), statusCounts };
+};
+
+/**
+ * Opciones de los desplegables del listado (DEC-040): tipos, categorías y usos que tienen productos
+ * entre los que dejan pasar los demás filtros, con su conteo.
+ */
+export const getProductFilterOptions = async ({ first, rows, page, limit, sortField, sortOrder, ...filters }) => {
+  const whereWithout = (key) => productListQuery(withoutFilters(filters, [key])).whereWithStatus;
+  const [types, categories, usages] = await Promise.all([
+    countBy(prisma.tbl_products, whereWithout("ptyId"), "pty_id"),
+    countBy(prisma.tbl_products, whereWithout("catId"), "cat_id"),
+    countBy(prisma.tbl_products, whereWithout("usage"), "prd_usage"),
+  ]);
+  const categoryIds = [...new Set([...categories.keys(), ...(filters.catId ? [filters.catId] : [])])];
+  const categoryRows = await prisma.tbl_categories.findMany({ where: { cat_id: { in: categoryIds } }, select: { cat_id: true, cat_name: true } });
+  const categoryNames = new Map(categoryRows.map((row) => [row.cat_id, row.cat_name]));
+  return {
+    ptyId: facetOptions(types, (id) => productTypeById(id)?.name, filters.ptyId),
+    catId: facetOptions(categories, (id) => categoryNames.get(id), filters.catId),
+    usage: facetOptions(usages, (usage) => USAGE_NAMES[usage], filters.usage),
+  };
 };
 
 // — Reporte (DEC-027): mismos filtros que el listado, sin paginar, con tope. —

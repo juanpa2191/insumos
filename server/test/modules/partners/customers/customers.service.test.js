@@ -218,3 +218,18 @@ describe("customers.service: listado, reporte y selectores", () => {
     await expect(service.getCustomersSelect({})).resolves.toEqual([{ value: 4, label: "890.900.608-9 · CLÍNICA", staId: 1 }]);
   });
 });
+
+describe("customers.service.getCustomerFilterOptions (DEC-040)", () => {
+  it("los municipios salen de las direcciones de los clientes filtrados, dentro del departamento elegido", async () => {
+    const municipality = (mun_id, mun_name, dep_id, dep_name) => ({ mun_name, dep_id, tbl_departments: { dep_name } });
+    prismaMock.tbl_customer_addresses.findMany.mockResolvedValue([
+      { cus_id: 4, mun_id: 5001, tbl_municipalities: municipality(5001, "MEDELLÍN", 5, "ANTIOQUIA") },
+      { cus_id: 4, mun_id: 11001, tbl_municipalities: municipality(11001, "BOGOTÁ, D.C.", 11, "BOGOTÁ, D.C.") },
+    ]);
+    prismaMock.tbl_customers.groupBy.mockResolvedValue([{ cus_person_type: "LEGAL", _count: { _all: 1 } }]);
+    const options = await service.getCustomerFilterOptions({ depId: 5 });
+    expect(options.depId.map((o) => o.label)).toEqual(["ANTIOQUIA", "BOGOTÁ, D.C."]);
+    expect(options.munId).toEqual([{ value: 5001, label: "MEDELLÍN", count: 1 }]);
+    expect(prismaMock.tbl_customer_addresses.findMany.mock.calls[0][0].where).toEqual({ tbl_customers: { sta_id: { not: 3 } } });
+  });
+});

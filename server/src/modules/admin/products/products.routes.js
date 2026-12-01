@@ -10,6 +10,7 @@ import {
   getProductSchema,
   getProductsSelectSchema,
   paginationProductsSchema,
+  productFilterOptionsSchema,
   saveProductSchema,
 } from "./products.validation.js";
 import {
@@ -20,6 +21,7 @@ import {
   getProductsSelectController,
   getProductTypesController,
   paginationProductsController,
+  productFilterOptionsController,
   saveProductController,
 } from "./products.controller.js";
 
@@ -27,6 +29,8 @@ const P = PERMISSIONS.admin.products;
 const routes = express.Router();
 
 routes.post("/pagination_products", verifyToken, requirePermission(P.view), paginationProductsSchema, validate, paginationProductsController);
+// Opciones de los desplegables del listado (DEC-040): mismo cuerpo que el listado.
+routes.post("/get_products_filter_options", verifyToken, requirePermission(P.view), productFilterOptionsSchema, validate, productFilterOptionsController);
 // Reporte (DEC-027): permiso propio, mismo cuerpo que el listado más el formato.
 routes.post("/export_products", verifyToken, requirePermission(P.export), exportProductsSchema, validate, exportProductsController);
 routes.get("/get_product", verifyToken, requirePermission(P.view), getProductSchema, validate, getProductController);

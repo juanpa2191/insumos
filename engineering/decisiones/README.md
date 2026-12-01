@@ -64,3 +64,4 @@ Desde `DEC-037`.
 | [DEC-037](DEC-037-aprovisionamiento-automatico-desarrollo.md) | 2026-12-01 | Aprovisionamiento automático de la BD en desarrollo | Vigente | 0004 |
 | [DEC-038](DEC-038-dandelion-base-visual.md) | 2026-12-01 | Dandelion Pro como base visual, migrado a React 19 + Vite + MUI 7 | Vigente | — |
 | [DEC-039](DEC-039-areas-dominio-insumos.md) | 2026-12-01 | Áreas del dominio: socios, compras, inventario, ventas y cobro | Obligatoria | — |
+| [DEC-040](DEC-040-opciones-filtros-segun-datos.md) | 2026-12-01 | Desplegables de filtro con los valores que hay en los datos, dependientes entre sí | Obligatoria | — |

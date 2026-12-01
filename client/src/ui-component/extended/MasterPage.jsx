@@ -4,9 +4,11 @@
 // escritura recarga la página actual, para que los conteos y las pestañas sigan exactos.
 //
 // Extensiones: `dialog` (un diálogo propio con la misma interfaz que MasterDialog: newItem() y
-// editItem(row)) y `exportRequest` (botón Exportar, DEC-027, con su permiso `<base>.export`).
+// editItem(row)), `exportRequest` (botón Exportar, DEC-027, con su permiso `<base>.export`) y
+// `filterOptionsRequest` (DEC-040: los campos de filtro con `facet: true` toman sus opciones del
+// servidor, según los datos y los demás filtros, y se vuelven a pedir con cada recarga del listado).
 import PropTypes from 'prop-types';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
@@ -53,7 +55,8 @@ export default function MasterPage({
   rowLabel,
   dialog: CustomDialog,
   exportRequest,
-  exportFileName
+  exportFileName,
+  filterOptionsRequest
 }) {
   const canDo = useCanDo();
   const dialog = useRef(null);
@@ -62,6 +65,30 @@ export default function MasterPage({
   const { reload } = list;
   const allColumns = useMemo(() => [...columns, ...TRAILING_COLUMNS], [columns]);
   const the = feminine ? 'la' : 'el';
+  const [facets, setFacets] = useState({});
+  const facetParams = JSON.stringify({ ...filters.applied, staId: list.staId });
+
+  // Opciones de los desplegables (DEC-040): con los mismos filtros del listado, después de cada carga.
+  useEffect(() => {
+    if (!filterOptionsRequest || list.loading) return undefined;
+    let current = true;
+    filterOptionsRequest(JSON.parse(facetParams))
+      .then(({ data }) => current && setFacets(data))
+      .catch((err) => current && showError(apiErrorMessage(err, 'No se pudieron cargar las opciones de los filtros.')));
+    return () => {
+      current = false;
+    };
+  }, [filterOptionsRequest, facetParams, list.loading]);
+
+  const fields = useMemo(
+    () =>
+      filterFields.map((field) =>
+        field.facet
+          ? { ...field, options: (facets[field.key] ?? []).map((o) => ({ value: o.value, label: `${o.label} (${o.count})` })) }
+          : field
+      ),
+    [filterFields, facets]
+  );
 
   const run = useCallback(
     async (request, fallback) => {
@@ -162,7 +189,7 @@ export default function MasterPage({
         spacing={2}
         sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 1 }}
       >
-        <FilterButton fields={filterFields} filters={filters} />
+        <FilterButton fields={fields} filters={filters} />
         <Box sx={{ overflowX: 'auto' }}>
           <StatusTabs value={list.staId} onChange={list.setStaId} counts={list.statusCounts} />
         </Box>
@@ -208,5 +235,6 @@ MasterPage.propTypes = {
   rowLabel: PropTypes.func.isRequired,
   dialog: PropTypes.elementType,
   exportRequest: PropTypes.func,
-  exportFileName: PropTypes.string
+  exportFileName: PropTypes.string,
+  filterOptionsRequest: PropTypes.func
 };

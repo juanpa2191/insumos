@@ -32,6 +32,14 @@ export const paginationCustomersController = async (req, res, next) => {
   }
 };
 
+export const customerFilterOptionsController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getCustomerFilterOptions(req.body));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const exportCustomersController = async (req, res, next) => {
   try {
     return sendExport(res, await service.exportCustomers(req.body));

@@ -31,6 +31,8 @@ const listFilters = () => [
 
 export const paginationCustomersSchema = [...paginationRules(), ...listFilters()];
 
+export const customerFilterOptionsSchema = [...paginationRules(), ...listFilters()];
+
 export const exportCustomersSchema = [...paginationRules(), ...listFilters(), exportFormatRule()];
 
 export const getCustomerSchema = [requiredId(query, "cusId", "El cliente")];

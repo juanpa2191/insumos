@@ -137,3 +137,20 @@ describe("suppliers.service: estado, eliminación y listado", () => {
     expect(file.fileName).toMatch(/^proveedores_\d{4}-\d{2}-\d{2}\.pdf$/);
   });
 });
+
+describe("suppliers.service.getSupplierFilterOptions (DEC-040)", () => {
+  it("con un proveedor de Bogotá, el departamento y el municipio solo ofrecen Bogotá", async () => {
+    prismaMock.tbl_suppliers.findMany.mockResolvedValue([
+      { sup_id: 3, mun_id: 11001, tbl_municipalities: { mun_name: "BOGOTÁ, D.C.", dep_id: 11, tbl_departments: { dep_name: "BOGOTÁ, D.C." } } },
+    ]);
+    prismaMock.tbl_suppliers.groupBy.mockResolvedValue([{ sup_person_type: "LEGAL", _count: { _all: 1 } }]);
+    const options = await service.getSupplierFilterOptions({ personType: "LEGAL" });
+    expect(options).toEqual({
+      depId: [{ value: 11, label: "BOGOTÁ, D.C.", count: 1 }],
+      munId: [{ value: 11001, label: "BOGOTÁ, D.C.", count: 1 }],
+      personType: [{ value: "LEGAL", label: "Jurídica", count: 1 }],
+    });
+    // El departamento se calcula sin depId ni munId, con los demás filtros.
+    expect(prismaMock.tbl_suppliers.findMany.mock.calls[0][0].where).toEqual({ AND: [{ sta_id: { not: 3 } }, { sup_person_type: "LEGAL" }] });
+  });
+});

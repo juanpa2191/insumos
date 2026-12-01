@@ -10,6 +10,7 @@ import { runIdempotent } from "../../../common/services/idempotency.service.js";
 import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../../common/services/audit.service.js";
 import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, paginate, resolveOrderBy } from "../../../common/utils/pagination.utils.js";
 import { findExportRows, renderExport } from "../../../common/services/export.service.js";
+import { countBy, facetOptions, locationFacets, withoutFilters } from "../../../common/utils/facets.utils.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { assertMunicipalitiesExist } from "../references/references.service.js";
@@ -156,6 +157,42 @@ export const paginationCustomers = async ({ first, rows, page, limit, ...filters
     countByStatus(prisma.tbl_customers, where),
   ]);
   return { ...result, results: result.results.map(toDto), statusCounts };
+};
+
+const LOCATION_SELECT = Object.freeze({
+  cus_id: true,
+  mun_id: true,
+  tbl_municipalities: { select: { mun_name: true, dep_id: true, tbl_departments: { select: { dep_name: true } } } },
+});
+
+/** Direcciones de los clientes que cumplen `where`, como filas para locationFacets. */
+const addressRows = async (where) => {
+  const rows = await prisma.tbl_customer_addresses.findMany({ where: { tbl_customers: where }, select: LOCATION_SELECT });
+  return rows.map((row) => ({
+    ownerId: row.cus_id,
+    munId: row.mun_id,
+    munName: row.tbl_municipalities.mun_name,
+    depId: row.tbl_municipalities.dep_id,
+    depName: row.tbl_municipalities.tbl_departments.dep_name,
+  }));
+};
+
+/**
+ * Opciones de los desplegables del listado (DEC-040): departamentos y municipios de las direcciones
+ * de los clientes que dejan pasar los demás filtros, y tipos de persona, con su conteo de clientes.
+ * El departamento se calcula sin el municipio (el municipio afina el departamento).
+ */
+export const getCustomerFilterOptions = async ({ first, rows, page, limit, sortField, sortOrder, ...filters }) => {
+  const whereWithout = (keys) => customerListQuery(withoutFilters(filters, keys)).whereWithStatus;
+  const [departmentRows, municipalityRows, personTypes] = await Promise.all([
+    addressRows(whereWithout(["depId", "munId"])),
+    addressRows(whereWithout(["munId"])),
+    countBy(prisma.tbl_customers, whereWithout(["personType"]), "cus_person_type"),
+  ]);
+  return {
+    ...locationFacets({ departmentRows, municipalityRows, depId: filters.depId, munId: filters.munId }),
+    personType: facetOptions(personTypes, (key) => PERSON_TYPE_NAMES[key], filters.personType),
+  };
 };
 
 // — Reporte (DEC-027): mismos filtros que el listado, sin paginar, con tope. —

@@ -24,7 +24,7 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Auditoría | Seis columnas de autoría con FK, eliminación lógica con evidencia, bitácora en la misma transacción, eventos de seguridad | ADR-0002, DEC-006, DEC-007, DEC-008 |
 | Integridad | `withTransaction` / `withLockedTransaction` (REPEATABLE READ, bloqueo primero, orden fijo, 3 s), reintento acotado en idempotentes, idempotencia por clave (probado con 4 envíos simultáneos: 1 registro) | ADR-0004, DEC-012, DEC-015, DEC-016 |
 | Errores | Traducción única de errores de BD con las formas reales del adapter; mensajes de `UNIQUE` declarados | DEC-015, DEC-036 |
-| Listados | `paginate` con tope de 100, filtros en `AND`, orden por lista blanca, conteos por estado | DEC-013, DEC-022 |
+| Listados | `paginate` con tope de 100, filtros en `AND`, orden por lista blanca, conteos por estado; desplegables de filtro con los valores que hay en los datos y dependientes entre sí (productos, clientes, proveedores) | DEC-013, DEC-022, DEC-040 |
 | Módulos | `auth`, `app/general` (menú), `app/health`, `security/users`, `security/profiles`, `security/permissions` | [`ARCHITECTURE.md`](ARCHITECTURE.md), "Módulos base" |
 | Catálogo de productos | `admin/products` (7 tipos, datos de medicamento, IVA, exportación a Excel y PDF) y 6 catálogos del patrón maestro: categorías, marcas, laboratorios, presentaciones, formas farmacéuticas, vías de administración | [Spec](../docs/specs/SPEC_CATALOGO_PRODUCTOS.md), DEC-039, DEC-020, DEC-021, DEC-027 |
 | Clientes | `partners/customers`: tipo de documento (NIT, CC, CE, pasaporte) con DV calculado por el servidor, tipo de persona, solicitante, varias direcciones de entrega con una principal en un municipio DANE (DIVIPOLA: 33 departamentos, 1.122 municipios), exportación a Excel y PDF. Probado en vivo por API el 2026-12-01; la pantalla, con lint y build | [Spec](../docs/specs/SPEC_CLIENTES.md), [desglose](../docs/specs/DESGLOSE_CLIENTES.md) |
@@ -32,7 +32,7 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Parámetros generales | `app/settings`: umbral del aviso de vencimiento (6 meses, editable) | Spec del catálogo |
 | Datos reales | 270 productos del portafolio cargados por los services (`server/scripts/importPortfolio.js`, extractor en `docs/info/carga/`), con 6 catálogos poblados | `docs/info/carga/revision.csv` |
 | Cliente | Diseño Dandelion (Mint) en claro y oscuro por usuario; login; inicio; usuarios y perfiles con filtros, pestañas por estado, tabla/tarjetas, diálogos, confirmación, asignación de permisos | DEC-038, DEC-029, FRONTEND_STANDARD |
-| Tests | Servidor: 27 suites, 200 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
+| Tests | Servidor: 28 suites, 207 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
 | CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`) | DEC-030, DEC-035 |
 
 ## Parcial

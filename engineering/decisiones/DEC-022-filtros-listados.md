@@ -13,6 +13,7 @@ Se probó un solo campo de búsqueda libre: con listados de negocio no alcanza (
   - Se aplican 300 ms después del último cambio y el listado vuelve a la página 0. El texto viaja recortado; lo vacío no viaja.
   - Las pestañas cuentan dentro de los filtros.
   - Listas cerradas con `SearchSelect`; catálogos con `SelectSocket`; listas grandes buscadas en el servidor.
+  - Las opciones de un desplegable salen de los datos y dependen de los demás filtros: [DEC-040](DEC-040-opciones-filtros-segun-datos.md).
   - `filterFields` estable (constante o `useMemo`).
 - **Servidor:** cada filtro se valida con `express-validator` y se agrega con los helpers de `pagination.utils.js` (`containsFilter`, `idFilter`, `dateRangeFilter`, `numberRangeFilter`) dentro de **`filtersWhere`**:
   - Los filtros van en un `AND`, nunca sueltos en el `where`: un filtro no pisa otra condición sobre la misma columna; en particular, **un filtro nunca reemplaza el alcance del usuario**, se suma.

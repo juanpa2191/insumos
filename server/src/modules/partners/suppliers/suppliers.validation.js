@@ -30,6 +30,8 @@ const listFilters = () => [
 
 export const paginationSuppliersSchema = [...paginationRules(), ...listFilters()];
 
+export const supplierFilterOptionsSchema = [...paginationRules(), ...listFilters()];
+
 export const exportSuppliersSchema = [...paginationRules(), ...listFilters(), exportFormatRule()];
 
 export const getSupplierSchema = [requiredId(query, "supId", "El proveedor")];

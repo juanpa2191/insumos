@@ -6,5 +6,8 @@ export const productsApi = createMasterApi('admin/products', { entity: 'product'
 
 export const getProductTypesAPI = () => httpCliente.get('/admin/products/get_product_types');
 
+/** Opciones de los desplegables del listado (DEC-040): mismo cuerpo que el listado. */
+export const getProductFilterOptionsAPI = (params) => httpCliente.post('/admin/products/get_products_filter_options', params);
+
 /** Reporte (DEC-027): mismo cuerpo que el listado más `format`; responde el archivo. */
 export const exportProductsAPI = (params) => httpCliente.post('/admin/products/export_products', params, { responseType: 'blob', timeout: 120000 });

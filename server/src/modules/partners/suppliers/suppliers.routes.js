@@ -11,6 +11,7 @@ import {
   getSuppliersSelectSchema,
   paginationSuppliersSchema,
   saveSupplierSchema,
+  supplierFilterOptionsSchema,
 } from "./suppliers.validation.js";
 import {
   changeStatusSupplierController,
@@ -20,12 +21,15 @@ import {
   getSuppliersSelectController,
   paginationSuppliersController,
   saveSupplierController,
+  supplierFilterOptionsController,
 } from "./suppliers.controller.js";
 
 const P = PERMISSIONS.partners.suppliers;
 const routes = express.Router();
 
 routes.post("/pagination_suppliers", verifyToken, requirePermission(P.view), paginationSuppliersSchema, validate, paginationSuppliersController);
+// Opciones de los desplegables del listado (DEC-040): mismo cuerpo que el listado.
+routes.post("/get_suppliers_filter_options", verifyToken, requirePermission(P.view), supplierFilterOptionsSchema, validate, supplierFilterOptionsController);
 // Reporte (DEC-027): permiso propio, mismo cuerpo que el listado más el formato.
 routes.post("/export_suppliers", verifyToken, requirePermission(P.export), exportSuppliersSchema, validate, exportSuppliersController);
 routes.get("/get_supplier", verifyToken, requirePermission(P.view), getSupplierSchema, validate, getSupplierController);

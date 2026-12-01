@@ -193,3 +193,27 @@ describe("products.service: listado y reporte", () => {
     expect(types.find((t) => t.key === "EQUIPMENT")).toMatchObject({ usesSerial: true, isMedication: false });
   });
 });
+
+describe("products.service.getProductFilterOptions (DEC-040)", () => {
+  it("cada desplegable se calcula con los demás filtros, sin el suyo", async () => {
+    prismaMock.tbl_products.groupBy.mockImplementation(({ by }) =>
+      Promise.resolve(
+        {
+          pty_id: [{ pty_id: 2, _count: { _all: 5 } }],
+          cat_id: [{ cat_id: 8, _count: { _all: 5 } }],
+          prd_usage: [{ prd_usage: "HUMAN", _count: { _all: 5 } }],
+        }[by[0]]
+      )
+    );
+    prismaMock.tbl_categories.findMany.mockResolvedValue([{ cat_id: 8, cat_name: "LÍQUIDOS" }]);
+    const options = await service.getProductFilterOptions({ ptyId: 2, catId: 8, first: 0, rows: 10 });
+    const whereOf = (column) => prismaMock.tbl_products.groupBy.mock.calls.find((c) => c[0].by[0] === column)[0].where;
+    expect(whereOf("pty_id")).toEqual({ AND: [{ sta_id: { not: 3 } }, { cat_id: 8 }] });
+    expect(whereOf("cat_id")).toEqual({ AND: [{ sta_id: { not: 3 } }, { pty_id: 2 }] });
+    expect(options).toEqual({
+      ptyId: [{ value: 2, label: "Medicamento", count: 5 }],
+      catId: [{ value: 8, label: "LÍQUIDOS", count: 5 }],
+      usage: [{ value: "HUMAN", label: "Humano", count: 5 }],
+    });
+  });
+});

@@ -8,6 +8,7 @@ import { runIdempotent } from "../../../common/services/idempotency.service.js";
 import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../../common/services/audit.service.js";
 import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, paginate, resolveOrderBy } from "../../../common/utils/pagination.utils.js";
 import { findExportRows, renderExport } from "../../../common/services/export.service.js";
+import { countBy, facetOptions, locationFacets, withoutFilters } from "../../../common/utils/facets.utils.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { formatDocument, PERSON_TYPE_NAMES } from "../../../common/utils/identityDocument.utils.js";
@@ -111,6 +112,38 @@ export const paginationSuppliers = async ({ first, rows, page, limit, ...filters
     countByStatus(prisma.tbl_suppliers, where),
   ]);
   return { ...result, results: result.results.map(toDto), statusCounts };
+};
+
+/** Ubicación de los proveedores que cumplen `where`, como filas para locationFacets. */
+const locationRows = async (where) => {
+  const rows = await prisma.tbl_suppliers.findMany({
+    where,
+    select: { sup_id: true, mun_id: true, tbl_municipalities: { select: { mun_name: true, dep_id: true, tbl_departments: { select: { dep_name: true } } } } },
+  });
+  return rows.map((row) => ({
+    ownerId: row.sup_id,
+    munId: row.mun_id,
+    munName: row.tbl_municipalities.mun_name,
+    depId: row.tbl_municipalities.dep_id,
+    depName: row.tbl_municipalities.tbl_departments.dep_name,
+  }));
+};
+
+/**
+ * Opciones de los desplegables del listado (DEC-040): departamentos, municipios y tipos de persona
+ * de los proveedores que dejan pasar los demás filtros, con su conteo.
+ */
+export const getSupplierFilterOptions = async ({ first, rows, page, limit, sortField, sortOrder, ...filters }) => {
+  const whereWithout = (keys) => supplierListQuery(withoutFilters(filters, keys)).whereWithStatus;
+  const [departmentRows, municipalityRows, personTypes] = await Promise.all([
+    locationRows(whereWithout(["depId", "munId"])),
+    locationRows(whereWithout(["munId"])),
+    countBy(prisma.tbl_suppliers, whereWithout(["personType"]), "sup_person_type"),
+  ]);
+  return {
+    ...locationFacets({ departmentRows, municipalityRows, depId: filters.depId, munId: filters.munId }),
+    personType: facetOptions(personTypes, (key) => PERSON_TYPE_NAMES[key], filters.personType),
+  };
 };
 
 const EXPORT_COLUMNS = Object.freeze([
