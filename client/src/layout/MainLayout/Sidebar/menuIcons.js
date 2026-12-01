@@ -1,13 +1,35 @@
 // Íconos del menú: tbl_pages.pag_icon guarda el nombre; aquí se registra el componente.
 // Un módulo nuevo con un ícono nuevo lo agrega aquí.
 import Badge from '@mui/icons-material/Badge';
+import Category from '@mui/icons-material/Category';
 import Dashboard from '@mui/icons-material/Dashboard';
 import Folder from '@mui/icons-material/Folder';
 import Home from '@mui/icons-material/Home';
+import Inventory2 from '@mui/icons-material/Inventory2';
+import LocalOffer from '@mui/icons-material/LocalOffer';
+import Medication from '@mui/icons-material/Medication';
 import People from '@mui/icons-material/People';
+import Route from '@mui/icons-material/Route';
+import Science from '@mui/icons-material/Science';
 import Security from '@mui/icons-material/Security';
 import Settings from '@mui/icons-material/Settings';
+import ViewInAr from '@mui/icons-material/ViewInAr';
 
-const MENU_ICONS = { Badge, Dashboard, Folder, Home, People, Security, Settings };
+const MENU_ICONS = {
+  Badge,
+  Category,
+  Dashboard,
+  Folder,
+  Home,
+  Inventory2,
+  LocalOffer,
+  Medication,
+  People,
+  Route,
+  Science,
+  Security,
+  Settings,
+  ViewInAr
+};
 
 export const menuIcon = (name) => MENU_ICONS[name] ?? Folder;

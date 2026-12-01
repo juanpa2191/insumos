@@ -12,6 +12,8 @@ import bcrypt from "bcryptjs";
 import { pathToFileURL } from "node:url";
 import { STATUS } from "../src/common/constants/status.constants.js";
 import { flattenPermissions } from "../src/common/constants/permissions.constants.js";
+import { PRODUCT_TYPES, productTypeRow } from "../src/common/constants/productTypes.constants.js";
+import { SETTINGS } from "../src/common/constants/settings.constants.js";
 
 export const ADMIN_PROFILE_ID = 1;
 
@@ -21,7 +23,26 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 10, pag_parent: null, pag_name: "Seguridad", pag_url: null, pag_icon: null, pag_order: 90, pag_type: "group" },
   { pag_id: 11, pag_parent: 10, pag_name: "Usuarios", pag_url: "/security/users", pag_icon: "People", pag_order: 1, pag_type: "item" },
   { pag_id: 12, pag_parent: 10, pag_name: "Perfiles", pag_url: "/security/profiles", pag_icon: "Badge", pag_order: 2, pag_type: "item" },
+  // 0015_seed_catalog_pages_permissions.sql
+  { pag_id: 3, pag_parent: 1, pag_name: "Parámetros", pag_url: "/app/settings", pag_icon: "Settings", pag_order: 2, pag_type: "item" },
+  { pag_id: 100, pag_parent: null, pag_name: "Maestros", pag_url: null, pag_icon: null, pag_order: 10, pag_type: "group" },
+  { pag_id: 101, pag_parent: 100, pag_name: "Productos", pag_url: "/admin/products", pag_icon: "Inventory2", pag_order: 1, pag_type: "item" },
+  { pag_id: 102, pag_parent: 100, pag_name: "Categorías", pag_url: "/admin/categories", pag_icon: "Category", pag_order: 2, pag_type: "item" },
+  { pag_id: 103, pag_parent: 100, pag_name: "Marcas", pag_url: "/admin/brands", pag_icon: "LocalOffer", pag_order: 3, pag_type: "item" },
+  { pag_id: 104, pag_parent: 100, pag_name: "Laboratorios", pag_url: "/admin/laboratories", pag_icon: "Science", pag_order: 4, pag_type: "item" },
+  { pag_id: 105, pag_parent: 100, pag_name: "Presentaciones", pag_url: "/admin/presentations", pag_icon: "ViewInAr", pag_order: 5, pag_type: "item" },
+  { pag_id: 106, pag_parent: 100, pag_name: "Formas farmacéuticas", pag_url: "/admin/pharmaceuticalForms", pag_icon: "Medication", pag_order: 6, pag_type: "item" },
+  { pag_id: 107, pag_parent: 100, pag_name: "Vías de administración", pag_url: "/admin/administrationRoutes", pag_icon: "Route", pag_order: 7, pag_type: "item" },
 ]);
+
+/** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
+const masterPermissions = (base, pagId, module, plural) => [
+  { per_id: base, pag_id: pagId, per_key: `admin.${module}.view`, per_name: `Ver ${plural}` },
+  { per_id: base + 1, pag_id: pagId, per_key: `admin.${module}.create`, per_name: `Crear ${plural}` },
+  { per_id: base + 2, pag_id: pagId, per_key: `admin.${module}.edit`, per_name: `Editar ${plural}` },
+  { per_id: base + 3, pag_id: pagId, per_key: `admin.${module}.delete`, per_name: `Eliminar ${plural}` },
+  { per_id: base + 4, pag_id: pagId, per_key: `admin.${module}.changeStatus`, per_name: `Activar o desactivar ${plural}` },
+];
 
 /** per_key coincide con la ruta en PERMISSIONS; pag_id, la página donde se administra. */
 export const SEED_PERMISSIONS = Object.freeze([
@@ -38,6 +59,17 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 23, pag_id: 12, per_key: "security.profiles.delete", per_name: "Eliminar perfiles" },
   { per_id: 24, pag_id: 12, per_key: "security.profiles.changeStatus", per_name: "Activar o desactivar perfiles" },
   { per_id: 25, pag_id: 12, per_key: "security.profiles.assign", per_name: "Asignar permisos a perfiles" },
+  // 0015_seed_catalog_pages_permissions.sql
+  { per_id: 2, pag_id: 3, per_key: "app.settings.view", per_name: "Ver parámetros" },
+  { per_id: 3, pag_id: 3, per_key: "app.settings.edit", per_name: "Editar parámetros" },
+  ...masterPermissions(100, 101, "products", "productos"),
+  { per_id: 105, pag_id: 101, per_key: "admin.products.export", per_name: "Exportar productos" },
+  ...masterPermissions(110, 102, "categories", "categorías"),
+  ...masterPermissions(120, 103, "brands", "marcas"),
+  ...masterPermissions(130, 104, "laboratories", "laboratorios"),
+  ...masterPermissions(140, 105, "presentations", "presentaciones"),
+  ...masterPermissions(150, 106, "pharmaceuticalForms", "formas farmacéuticas"),
+  ...masterPermissions(160, 107, "administrationRoutes", "vías de administración"),
 ]);
 
 /** Qué permiso hace visible cada página del menú. */
@@ -45,6 +77,14 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 2, per_id: 1 },
   { pag_id: 11, per_id: 10 },
   { pag_id: 12, per_id: 20 },
+  { pag_id: 3, per_id: 2 },
+  { pag_id: 101, per_id: 100 },
+  { pag_id: 102, per_id: 110 },
+  { pag_id: 103, per_id: 120 },
+  { pag_id: 104, per_id: 130 },
+  { pag_id: 105, per_id: 140 },
+  { pag_id: 106, per_id: 150 },
+  { pag_id: 107, per_id: 160 },
 ]);
 
 const isViewPermission = (perKey) => perKey.endsWith(".view");
@@ -67,6 +107,18 @@ const seedCatalogs = async (prisma) => {
     await prisma.tbl_permissions.upsert({ where: { per_id: permission.per_id }, create: permission, update: permission });
   }
   await prisma.tbl_page_permissions.createMany({ data: [...SEED_PAGE_PERMISSIONS], skipDuplicates: true });
+  for (const productType of Object.values(PRODUCT_TYPES)) {
+    const row = productTypeRow(productType);
+    await prisma.tbl_product_types.upsert({ where: { pty_id: row.pty_id }, create: row, update: row });
+  }
+  // Parámetros: crea la clave que falte con su valor inicial; nunca pisa el valor que eligió el usuario.
+  for (const setting of Object.values(SETTINGS)) {
+    await prisma.tbl_settings.upsert({
+      where: { set_id: setting.id },
+      create: { set_id: setting.id, set_key: setting.key, set_name: setting.name, set_value: setting.defaultValue },
+      update: { set_key: setting.key, set_name: setting.name },
+    });
+  }
   return SEED_PERMISSIONS.map((p) => p.per_id).filter((perId) => !existing.has(perId));
 };
 

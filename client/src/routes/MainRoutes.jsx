@@ -12,6 +12,14 @@ import RequirePermission from './RequirePermission';
 const DashboardPage = Loadable(lazy(() => import('views/dashboard/DashboardPage')));
 const UserPage = Loadable(lazy(() => import('views/security/users/UserPage')));
 const ProfilePage = Loadable(lazy(() => import('views/security/profiles/ProfilePage')));
+const ProductPage = Loadable(lazy(() => import('views/admin/products/ProductPage')));
+const CategoryPage = Loadable(lazy(() => import('views/admin/categories/CategoryPage')));
+const BrandPage = Loadable(lazy(() => import('views/admin/brands/BrandPage')));
+const LaboratoryPage = Loadable(lazy(() => import('views/admin/laboratories/LaboratoryPage')));
+const PresentationPage = Loadable(lazy(() => import('views/admin/presentations/PresentationPage')));
+const PharmaceuticalFormPage = Loadable(lazy(() => import('views/admin/pharmaceuticalForms/PharmaceuticalFormPage')));
+const AdministrationRoutePage = Loadable(lazy(() => import('views/admin/administrationRoutes/AdministrationRoutePage')));
+const SettingsPage = Loadable(lazy(() => import('views/app/settings/SettingsPage')));
 
 const guarded = (permission, element) => <RequirePermission permission={permission}>{element}</RequirePermission>;
 
@@ -28,6 +36,14 @@ const MainRoutes = {
     { path: 'dashboard', element: guarded('app.dashboard.view', <DashboardPage />), handle: { title: 'Inicio' } },
     { path: 'security/users', element: guarded('security.users.view', <UserPage />), handle: { title: 'Usuarios' } },
     { path: 'security/profiles', element: guarded('security.profiles.view', <ProfilePage />), handle: { title: 'Perfiles' } },
+    { path: 'app/settings', element: guarded('app.settings.view', <SettingsPage />), handle: { title: 'Parámetros' } },
+    { path: 'admin/products', element: guarded('admin.products.view', <ProductPage />), handle: { title: 'Productos' } },
+    { path: 'admin/categories', element: guarded('admin.categories.view', <CategoryPage />), handle: { title: 'Categorías' } },
+    { path: 'admin/brands', element: guarded('admin.brands.view', <BrandPage />), handle: { title: 'Marcas' } },
+    { path: 'admin/laboratories', element: guarded('admin.laboratories.view', <LaboratoryPage />), handle: { title: 'Laboratorios' } },
+    { path: 'admin/presentations', element: guarded('admin.presentations.view', <PresentationPage />), handle: { title: 'Presentaciones' } },
+    { path: 'admin/pharmaceuticalForms', element: guarded('admin.pharmaceuticalForms.view', <PharmaceuticalFormPage />), handle: { title: 'Formas farmacéuticas' } },
+    { path: 'admin/administrationRoutes', element: guarded('admin.administrationRoutes.view', <AdministrationRoutePage />), handle: { title: 'Vías de administración' } },
     { path: '*', element: <NotFound />, handle: { title: 'Página no encontrada' } }
   ]
 };

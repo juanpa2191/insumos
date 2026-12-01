@@ -1,0 +1,90 @@
+// Forma de cada campo de productos (ENDPOINT_STANDARD, paso 3). Las reglas que dependen del tipo
+// (medicamento, servicio, IVA, contenido) están en productsTerms.js.
+import { body, query } from "express-validator";
+import {
+  exportFormatRule,
+  idempotencyKeyRule,
+  isNewRecord,
+  optionalText,
+  paginationRules,
+  requiredId,
+  requiredText,
+  saveId,
+  statusRule,
+} from "../../../common/utils/validation.utils.js";
+import { MONEY_PATTERN, PERCENT_PATTERN } from "../../../common/utils/money.utils.js";
+import { PRODUCT_USAGES } from "./productsTerms.js";
+
+const USAGES = Object.values(PRODUCT_USAGES);
+const MAX_CHILDREN = 20;
+const CODE_PATTERN = /^[A-Z0-9][A-Z0-9 .\-/]*$/;
+
+const upper = (chain) => chain.customSanitizer((value) => (typeof value === "string" ? value.toUpperCase() : value));
+const optionalId = (field) => body(field).optional({ values: "null" }).isInt({ min: 1 }).withMessage(`${field} inválido.`).toInt();
+const flag = (field, label) => body(field).isBoolean({ loose: false }).withMessage(`${label} debe ser sí o no.`).toBoolean(true);
+
+const listFilters = () => [
+  optionalText("code", "Código", 30),
+  optionalText("name", "Nombre", 200),
+  body("ptyId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(),
+  body("catId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(),
+  body("braId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(),
+  body("labId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(),
+  body("usage").optional({ values: "falsy" }).isIn(USAGES).withMessage("Uso inválido."),
+  body("prdId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(),
+];
+
+export const paginationProductsSchema = [...paginationRules(), ...listFilters()];
+
+export const exportProductsSchema = [...paginationRules(), ...listFilters(), exportFormatRule()];
+
+export const getProductSchema = [requiredId(query, "prdId", "El producto")];
+
+export const getProductsSelectSchema = [query("includeId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt()];
+
+export const saveProductSchema = [
+  saveId("prdId"),
+  upper(requiredText("code", "El código", 30)).matches(CODE_PATTERN).withMessage("El código admite letras, números, espacios y . - /"),
+  upper(requiredText("name", "El nombre", 200)),
+  upper(optionalText("description", "La descripción", 1000)),
+  requiredId(body, "ptyId", "El tipo de producto"),
+  requiredId(body, "catId", "La categoría"),
+  optionalId("braId"),
+  optionalId("labId"),
+  upper(optionalText("reference", "La referencia", 100)),
+  upper(optionalText("sanitaryRegistration", "El registro sanitario", 100)),
+  body("usage").isIn(USAGES).withMessage("Indica si el producto es de uso humano o veterinario."),
+  requiredId(body, "saleUnitPrsId", "La unidad de venta"),
+  body("contentQuantity").optional({ values: "null" }).isInt({ min: 1, max: 1_000_000 }).withMessage("La cantidad del contenido debe ser un entero positivo.").toInt(),
+  optionalId("contentPrsId"),
+  body("salePrice")
+    .customSanitizer((value) => (typeof value === "number" ? String(value) : value))
+    .isString()
+    .withMessage("El precio de venta es requerido.")
+    .trim()
+    .matches(MONEY_PATTERN)
+    .withMessage("El precio de venta debe ser un número positivo con hasta 2 decimales, sin separador de miles."),
+  flag("hasVat", "Lleva IVA"),
+  body("vatRate")
+    .optional({ values: "null" })
+    .customSanitizer((value) => (typeof value === "number" ? String(value) : value))
+    .isString()
+    .trim()
+    .matches(PERCENT_PATTERN)
+    .withMessage("La tarifa de IVA debe ser un número con hasta 2 decimales."),
+  flag("tracksLot", "Maneja lote"),
+  flag("tracksExpiry", "Maneja vencimiento"),
+  flag("isSterile", "Estéril"),
+  flag("coldChain", "Cadena de frío"),
+  optionalId("phfId"),
+  body("ingredients").optional({ values: "null" }).isArray({ max: MAX_CHILDREN }).withMessage(`Hasta ${MAX_CHILDREN} principios activos.`),
+  upper(body("ingredients.*.name").isString().trim().notEmpty().withMessage("El nombre del principio activo es requerido.").isLength({ max: 150 })),
+  upper(body("ingredients.*.concentration").optional({ values: "null" }).isString().trim().isLength({ max: 100 }).withMessage("La concentración admite hasta 100 caracteres.")),
+  body("routeIds").optional({ values: "null" }).isArray({ max: MAX_CHILDREN }).withMessage(`Hasta ${MAX_CHILDREN} vías de administración.`),
+  body("routeIds.*").isInt({ min: 1 }).withMessage("Vía de administración inválida.").toInt(),
+  idempotencyKeyRule((req) => isNewRecord(req.body.prdId)),
+];
+
+export const changeStatusProductSchema = [requiredId(body, "prdId", "El producto"), statusRule("staId")];
+
+export const deleteProductSchema = [requiredId(body, "prdId", "El producto")];

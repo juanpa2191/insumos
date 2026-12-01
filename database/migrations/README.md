@@ -17,3 +17,10 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D03 | `ck_user_permissions_granted`: una excepción concede (1) o niega (0) | `bdtemplate.sql` |
 | INV-D04 | `ck_users_theme_mode`: tema `light` o `dark` | `bdtemplate.sql` |
 | INV-D05 | `ck_pages_item_url`: una página de tipo `item` tiene URL | `bdtemplate.sql` |
+| INV-D06 | `uq_<catálogo>_name_active`: nombre único entre no eliminados en categorías, marcas, laboratorios, presentaciones, formas farmacéuticas y vías de administración | `0005`–`0010` |
+| INV-D07 | `uq_products_code_active`: código de producto único entre no eliminados | `0011` |
+| INV-D08 | `ck_products_vat`: con IVA, tarifa en (0, 100]; sin IVA, tarifa nula | `0011` |
+| INV-D09 | `ck_products_expiry_needs_lot`: un producto que maneja vencimiento maneja lote | `0011` |
+| INV-D10 | `ck_products_content`: cantidad y presentación del contenido van juntas, cantidad ≥ 1 | `0011` |
+| INV-D11 | `ck_products_price`: precio de venta ≥ 0 | `0011` |
+| INV-D12 | `ck_product_types_service`: un tipo sin inventario no maneja serial, lote ni vencimiento | `0004` |

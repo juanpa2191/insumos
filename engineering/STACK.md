@@ -36,7 +36,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Tiempo real | `socket.io` 4 *(al agregar)* |
 | Correo | `nodemailer` 6 *(al agregar)* |
 | Tareas programadas | `node-cron` 3 *(al agregar)* |
-| Reportes | `exceljs` 4, `pdfkit` *(al agregar)* |
+| Reportes | `exceljs` 4, `pdfkit` 0.21 (`common/services/export.service.js`, DEC-027) |
 | Fechas | `Date` nativo en UTC; `dayjs` *(al agregar)* |
 | Ids | `crypto.randomUUID` de Node; `uuid` 11 instalado |
 | Tests | `jest` 29 (ESM con `--experimental-vm-modules`), `supertest` opcional *(al agregar)* |

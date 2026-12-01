@@ -1,0 +1,513 @@
+// Generado por introspección (`npx prisma db pull`), nunca con prisma migrate (DATABASE_STANDARD, regla 2).
+// Después de cada db pull se renombran a mano las relaciones de autoría (created_by_user / updated_by_user /
+// deleted_by_user) y las demás relaciones con nombres generados. Script de referencia: engineering/tooling.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model tbl_audit_log {
+  aud_id           BigInt     @id @default(autoincrement())
+  aud_operation_id String     @db.Char(36)
+  aud_entity       String     @db.VarChar(50)
+  aud_record_id    String?    @db.VarChar(50)
+  aud_field        String?    @db.VarChar(100)
+  aud_old_value    String?    @db.Text
+  aud_new_value    String?    @db.Text
+  aud_operation    String     @db.VarChar(40)
+  use_id           Int?
+  aud_ip           String?    @db.VarChar(45)
+  aud_create_at    DateTime   @default(now()) @db.Timestamp(3)
+  tbl_users        tbl_users? @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_audit_log_use_id")
+
+  @@index([aud_entity, aud_record_id, aud_create_at], map: "idx_audit_log_entity_record")
+  @@index([aud_operation_id], map: "idx_audit_log_operation")
+  @@index([use_id], map: "tbl_audit_log_use_id")
+}
+
+model tbl_login_attempts {
+  lat_id           Int       @id @default(autoincrement())
+  use_id           Int       @unique(map: "uq_login_attempts_user")
+  lat_failed_count Int       @default(0)
+  lat_lock_count   Int       @default(0)
+  lat_locked_until DateTime? @db.DateTime(0)
+  lat_create_by    Int?
+  lat_create_at    DateTime? @default(now()) @db.Timestamp(0)
+  lat_update_by    Int?
+  lat_update_at    DateTime? @default(now()) @db.Timestamp(0)
+  tbl_users        tbl_users @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_login_attempts_use_id")
+}
+
+model tbl_page_permissions {
+  pag_id          Int
+  per_id          Int
+  tbl_pages       tbl_pages       @relation(fields: [pag_id], references: [pag_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_page_permissions_pag_id")
+  tbl_permissions tbl_permissions @relation(fields: [per_id], references: [per_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_page_permissions_per_id")
+
+  @@id([pag_id, per_id])
+  @@index([per_id], map: "idx_page_permissions_permission")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_pages {
+  pag_id               Int                    @id
+  pag_parent           Int?
+  pag_name             String                 @db.VarChar(100)
+  pag_url              String?                @db.VarChar(150)
+  pag_icon             String?                @db.VarChar(50)
+  pag_order            Int                    @default(0)
+  pag_type             String                 @db.VarChar(10)
+  tbl_page_permissions tbl_page_permissions[]
+  parent_page          tbl_pages?             @relation("PageParent", fields: [pag_parent], references: [pag_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_pages_parent")
+  child_pages          tbl_pages[]            @relation("PageParent")
+  tbl_permissions      tbl_permissions[]
+
+  @@index([pag_parent, pag_order], map: "idx_pages_parent_order")
+}
+
+model tbl_permissions {
+  per_id                  Int                       @id
+  pag_id                  Int?
+  per_key                 String                    @unique(map: "uq_permissions_key") @db.VarChar(100)
+  per_name                String                    @db.VarChar(100)
+  tbl_page_permissions    tbl_page_permissions[]
+  tbl_pages               tbl_pages?                @relation(fields: [pag_id], references: [pag_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_permissions_pag_id")
+  tbl_profile_permissions tbl_profile_permissions[]
+  tbl_user_permissions    tbl_user_permissions[]
+
+  @@index([pag_id], map: "tbl_permissions_pag_id")
+}
+
+model tbl_profile_permissions {
+  pro_id          Int
+  per_id          Int
+  tbl_permissions tbl_permissions @relation(fields: [per_id], references: [per_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profile_permissions_per_id")
+  tbl_profiles    tbl_profiles    @relation(fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profile_permissions_pro_id")
+
+  @@id([pro_id, per_id])
+  @@index([per_id], map: "idx_profile_permissions_permission")
+}
+
+model tbl_profiles {
+  pro_id                  Int                       @id @default(autoincrement())
+  pro_name                String                    @db.VarChar(100)
+  pro_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  pro_name_active         String?                   @unique(map: "uq_profiles_name_active") @db.VarChar(100)
+  pro_create_by           Int?
+  pro_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  pro_update_by           Int?
+  pro_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  pro_delete_by           Int?
+  pro_delete_at           DateTime?                 @db.Timestamp(0)
+  pro_idempotency_key     String?                   @unique(map: "uq_profiles_idempotency_key") @db.Char(36)
+  pro_idempotency_hash    String?                   @db.Char(64)
+  tbl_profile_permissions tbl_profile_permissions[]
+  created_by_user         tbl_users?                @relation("ProfileCreatedBy", fields: [pro_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profiles_create_by")
+  deleted_by_user         tbl_users?                @relation("ProfileDeletedBy", fields: [pro_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profiles_delete_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profiles_sta_id")
+  updated_by_user         tbl_users?                @relation("ProfileUpdatedBy", fields: [pro_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_profiles_update_by")
+  tbl_users               tbl_users[]               @relation("UserProfile")
+
+  @@index([sta_id, pro_name], map: "idx_profiles_status_name")
+  @@index([pro_create_by], map: "tbl_profiles_create_by")
+  @@index([pro_delete_by], map: "tbl_profiles_delete_by")
+  @@index([pro_update_by], map: "tbl_profiles_update_by")
+}
+
+model tbl_schema_migrations {
+  scm_id         Int      @id @default(autoincrement())
+  scm_name       String   @unique(map: "uq_schema_migrations_name") @db.VarChar(255)
+  scm_checksum   String   @db.Char(64)
+  scm_applied_at DateTime @default(now()) @db.Timestamp(0)
+}
+
+model tbl_sessions {
+  ses_id            Int       @id @default(autoincrement())
+  ses_key           String    @unique(map: "uq_sessions_key") @db.Char(36)
+  use_id            Int
+  ses_refresh_hash  String    @unique(map: "uq_sessions_refresh_hash") @db.Char(64)
+  ses_previous_hash String?   @db.Char(64)
+  ses_rotated_at    DateTime?
+  ses_expires_at    DateTime  @db.DateTime(0)
+  ses_ip            String?   @db.VarChar(45)
+  ses_user_agent    String?   @db.VarChar(255)
+  ses_create_by     Int?
+  ses_create_at     DateTime? @default(now()) @db.Timestamp(0)
+  ses_update_by     Int?
+  ses_update_at     DateTime? @default(now()) @db.Timestamp(0)
+  tbl_users         tbl_users @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_sessions_use_id")
+
+  @@index([ses_previous_hash], map: "idx_sessions_previous_hash")
+  @@index([use_id, ses_expires_at], map: "idx_sessions_user_expires")
+}
+
+model tbl_status {
+  sta_id       Int            @id
+  sta_key      String         @unique(map: "uq_status_key") @db.VarChar(20)
+  sta_name     String         @db.VarChar(50)
+  tbl_profiles tbl_profiles[]
+  tbl_users    tbl_users[]
+  tbl_categories tbl_categories[]
+  tbl_brands tbl_brands[]
+  tbl_laboratories tbl_laboratories[]
+  tbl_presentations tbl_presentations[]
+  tbl_pharmaceutical_forms tbl_pharmaceutical_forms[]
+  tbl_administration_routes tbl_administration_routes[]
+  tbl_products tbl_products[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_user_permissions {
+  use_id          Int
+  per_id          Int
+  usp_granted     Int             @db.TinyInt
+  tbl_permissions tbl_permissions @relation(fields: [per_id], references: [per_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_user_permissions_per_id")
+  tbl_users       tbl_users       @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_user_permissions_use_id")
+
+  @@id([use_id, per_id])
+  @@index([per_id], map: "idx_user_permissions_permission")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_users {
+  use_id               Int                    @id @default(autoincrement())
+  use_name             String                 @db.VarChar(100)
+  use_lastname         String                 @db.VarChar(100)
+  use_email            String                 @db.VarChar(150)
+  use_password         String                 @db.VarChar(100)
+  pro_id               Int
+  sta_id               Int                    @default(1)
+  use_theme_mode       String                 @default("light") @db.VarChar(5)
+  /// Columna generada (VIRTUAL): unicidad del correo entre no eliminados. Nunca se escribe.
+  use_email_active     String?                @unique(map: "uq_users_email_active") @db.VarChar(150)
+  use_create_by        Int?
+  use_create_at        DateTime?              @default(now()) @db.Timestamp(0)
+  use_update_by        Int?
+  use_update_at        DateTime?              @default(now()) @db.Timestamp(0)
+  use_delete_by        Int?
+  use_delete_at        DateTime?              @db.Timestamp(0)
+  use_idempotency_key  String?                @unique(map: "uq_users_idempotency_key") @db.Char(36)
+  use_idempotency_hash String?                @db.Char(64)
+  tbl_audit_log        tbl_audit_log[]
+  tbl_login_attempts   tbl_login_attempts?
+  tbl_profiles_created tbl_profiles[]         @relation("ProfileCreatedBy")
+  tbl_profiles_deleted tbl_profiles[]         @relation("ProfileDeletedBy")
+  tbl_profiles_updated tbl_profiles[]         @relation("ProfileUpdatedBy")
+  tbl_categories_created tbl_categories[] @relation("CategoryCreatedBy")
+  tbl_categories_deleted tbl_categories[] @relation("CategoryDeletedBy")
+  tbl_categories_updated tbl_categories[] @relation("CategoryUpdatedBy")
+  tbl_brands_created tbl_brands[] @relation("BrandCreatedBy")
+  tbl_brands_deleted tbl_brands[] @relation("BrandDeletedBy")
+  tbl_brands_updated tbl_brands[] @relation("BrandUpdatedBy")
+  tbl_laboratories_created tbl_laboratories[] @relation("LaboratoryCreatedBy")
+  tbl_laboratories_deleted tbl_laboratories[] @relation("LaboratoryDeletedBy")
+  tbl_laboratories_updated tbl_laboratories[] @relation("LaboratoryUpdatedBy")
+  tbl_presentations_created tbl_presentations[] @relation("PresentationCreatedBy")
+  tbl_presentations_deleted tbl_presentations[] @relation("PresentationDeletedBy")
+  tbl_presentations_updated tbl_presentations[] @relation("PresentationUpdatedBy")
+  tbl_pharmaceutical_forms_created tbl_pharmaceutical_forms[] @relation("PharmaceuticalFormCreatedBy")
+  tbl_pharmaceutical_forms_deleted tbl_pharmaceutical_forms[] @relation("PharmaceuticalFormDeletedBy")
+  tbl_pharmaceutical_forms_updated tbl_pharmaceutical_forms[] @relation("PharmaceuticalFormUpdatedBy")
+  tbl_administration_routes_created tbl_administration_routes[] @relation("AdministrationRouteCreatedBy")
+  tbl_administration_routes_deleted tbl_administration_routes[] @relation("AdministrationRouteDeletedBy")
+  tbl_administration_routes_updated tbl_administration_routes[] @relation("AdministrationRouteUpdatedBy")
+  tbl_products_created tbl_products[] @relation("ProductCreatedBy")
+  tbl_products_deleted tbl_products[] @relation("ProductDeletedBy")
+  tbl_products_updated tbl_products[] @relation("ProductUpdatedBy")
+  tbl_settings_updated tbl_settings[] @relation("SettingUpdatedBy")
+  tbl_sessions         tbl_sessions[]
+  tbl_user_permissions tbl_user_permissions[]
+  created_by_user      tbl_users?             @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
+  tbl_users_created    tbl_users[]            @relation("UserCreatedBy")
+  deleted_by_user      tbl_users?             @relation("UserDeletedBy", fields: [use_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_delete_by")
+  tbl_users_deleted    tbl_users[]            @relation("UserDeletedBy")
+  tbl_profiles         tbl_profiles           @relation("UserProfile", fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_pro_id")
+  tbl_status           tbl_status             @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_sta_id")
+  updated_by_user      tbl_users?             @relation("UserUpdatedBy", fields: [use_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_update_by")
+  tbl_users_updated    tbl_users[]            @relation("UserUpdatedBy")
+
+  @@index([use_email], map: "idx_users_email")
+  @@index([pro_id, sta_id], map: "idx_users_profile")
+  @@index([use_create_by], map: "tbl_users_create_by")
+  @@index([use_delete_by], map: "tbl_users_delete_by")
+  @@index([sta_id], map: "tbl_users_sta_id")
+  @@index([use_update_by], map: "tbl_users_update_by")
+}
+
+model tbl_categories {
+  cat_id                  Int                       @id @default(autoincrement())
+  cat_name                String                    @db.VarChar(100)
+  cat_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  cat_name_active         String?                   @unique(map: "uq_categories_name_active") @db.VarChar(100)
+  cat_create_by           Int?
+  cat_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  cat_update_by           Int?
+  cat_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  cat_delete_by           Int?
+  cat_delete_at           DateTime?                 @db.Timestamp(0)
+  cat_idempotency_key     String?                   @unique(map: "uq_categories_idempotency_key") @db.Char(36)
+  cat_idempotency_hash    String?                   @db.Char(64)
+  tbl_products            tbl_products[]
+  created_by_user         tbl_users?                @relation("CategoryCreatedBy", fields: [cat_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_categories_create_by")
+  deleted_by_user         tbl_users?                @relation("CategoryDeletedBy", fields: [cat_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_categories_delete_by")
+  updated_by_user         tbl_users?                @relation("CategoryUpdatedBy", fields: [cat_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_categories_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_categories_sta_id")
+
+  @@index([sta_id, cat_name], map: "idx_categories_status_name")
+  @@index([cat_create_by], map: "tbl_categories_create_by")
+  @@index([cat_delete_by], map: "tbl_categories_delete_by")
+  @@index([cat_update_by], map: "tbl_categories_update_by")
+}
+
+model tbl_brands {
+  bra_id                  Int                       @id @default(autoincrement())
+  bra_name                String                    @db.VarChar(100)
+  bra_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  bra_name_active         String?                   @unique(map: "uq_brands_name_active") @db.VarChar(100)
+  bra_create_by           Int?
+  bra_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  bra_update_by           Int?
+  bra_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  bra_delete_by           Int?
+  bra_delete_at           DateTime?                 @db.Timestamp(0)
+  bra_idempotency_key     String?                   @unique(map: "uq_brands_idempotency_key") @db.Char(36)
+  bra_idempotency_hash    String?                   @db.Char(64)
+  tbl_products            tbl_products[]
+  created_by_user         tbl_users?                @relation("BrandCreatedBy", fields: [bra_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_create_by")
+  deleted_by_user         tbl_users?                @relation("BrandDeletedBy", fields: [bra_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_delete_by")
+  updated_by_user         tbl_users?                @relation("BrandUpdatedBy", fields: [bra_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_sta_id")
+
+  @@index([sta_id, bra_name], map: "idx_brands_status_name")
+  @@index([bra_create_by], map: "tbl_brands_create_by")
+  @@index([bra_delete_by], map: "tbl_brands_delete_by")
+  @@index([bra_update_by], map: "tbl_brands_update_by")
+}
+
+model tbl_laboratories {
+  lab_id                  Int                       @id @default(autoincrement())
+  lab_name                String                    @db.VarChar(100)
+  lab_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  lab_name_active         String?                   @unique(map: "uq_laboratories_name_active") @db.VarChar(100)
+  lab_create_by           Int?
+  lab_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  lab_update_by           Int?
+  lab_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  lab_delete_by           Int?
+  lab_delete_at           DateTime?                 @db.Timestamp(0)
+  lab_idempotency_key     String?                   @unique(map: "uq_laboratories_idempotency_key") @db.Char(36)
+  lab_idempotency_hash    String?                   @db.Char(64)
+  tbl_products            tbl_products[]
+  created_by_user         tbl_users?                @relation("LaboratoryCreatedBy", fields: [lab_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_create_by")
+  deleted_by_user         tbl_users?                @relation("LaboratoryDeletedBy", fields: [lab_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_delete_by")
+  updated_by_user         tbl_users?                @relation("LaboratoryUpdatedBy", fields: [lab_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_sta_id")
+
+  @@index([sta_id, lab_name], map: "idx_laboratories_status_name")
+  @@index([lab_create_by], map: "tbl_laboratories_create_by")
+  @@index([lab_delete_by], map: "tbl_laboratories_delete_by")
+  @@index([lab_update_by], map: "tbl_laboratories_update_by")
+}
+
+model tbl_presentations {
+  prs_id                  Int                       @id @default(autoincrement())
+  prs_name                String                    @db.VarChar(100)
+  prs_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  prs_name_active         String?                   @unique(map: "uq_presentations_name_active") @db.VarChar(100)
+  prs_create_by           Int?
+  prs_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  prs_update_by           Int?
+  prs_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  prs_delete_by           Int?
+  prs_delete_at           DateTime?                 @db.Timestamp(0)
+  prs_idempotency_key     String?                   @unique(map: "uq_presentations_idempotency_key") @db.Char(36)
+  prs_idempotency_hash    String?                   @db.Char(64)
+  products_sale_unit      tbl_products[]            @relation("ProductSaleUnit")
+  products_content        tbl_products[]            @relation("ProductContent")
+  created_by_user         tbl_users?                @relation("PresentationCreatedBy", fields: [prs_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_presentations_create_by")
+  deleted_by_user         tbl_users?                @relation("PresentationDeletedBy", fields: [prs_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_presentations_delete_by")
+  updated_by_user         tbl_users?                @relation("PresentationUpdatedBy", fields: [prs_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_presentations_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_presentations_sta_id")
+
+  @@index([sta_id, prs_name], map: "idx_presentations_status_name")
+  @@index([prs_create_by], map: "tbl_presentations_create_by")
+  @@index([prs_delete_by], map: "tbl_presentations_delete_by")
+  @@index([prs_update_by], map: "tbl_presentations_update_by")
+}
+
+model tbl_pharmaceutical_forms {
+  phf_id                  Int                       @id @default(autoincrement())
+  phf_name                String                    @db.VarChar(100)
+  phf_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  phf_name_active         String?                   @unique(map: "uq_pharmaceutical_forms_name_active") @db.VarChar(100)
+  phf_create_by           Int?
+  phf_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  phf_update_by           Int?
+  phf_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  phf_delete_by           Int?
+  phf_delete_at           DateTime?                 @db.Timestamp(0)
+  phf_idempotency_key     String?                   @unique(map: "uq_pharmaceutical_forms_idempotency_key") @db.Char(36)
+  phf_idempotency_hash    String?                   @db.Char(64)
+  tbl_products            tbl_products[]
+  created_by_user         tbl_users?                @relation("PharmaceuticalFormCreatedBy", fields: [phf_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_pharmaceutical_forms_create_by")
+  deleted_by_user         tbl_users?                @relation("PharmaceuticalFormDeletedBy", fields: [phf_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_pharmaceutical_forms_delete_by")
+  updated_by_user         tbl_users?                @relation("PharmaceuticalFormUpdatedBy", fields: [phf_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_pharmaceutical_forms_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_pharmaceutical_forms_sta_id")
+
+  @@index([sta_id, phf_name], map: "idx_pharmaceutical_forms_status_name")
+  @@index([phf_create_by], map: "tbl_pharmaceutical_forms_create_by")
+  @@index([phf_delete_by], map: "tbl_pharmaceutical_forms_delete_by")
+  @@index([phf_update_by], map: "tbl_pharmaceutical_forms_update_by")
+}
+
+model tbl_administration_routes {
+  adr_id                  Int                       @id @default(autoincrement())
+  adr_name                String                    @db.VarChar(100)
+  adr_description         String?                   @db.VarChar(255)
+  sta_id                  Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del nombre entre no eliminados. Nunca se escribe.
+  adr_name_active         String?                   @unique(map: "uq_administration_routes_name_active") @db.VarChar(100)
+  adr_create_by           Int?
+  adr_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  adr_update_by           Int?
+  adr_update_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  adr_delete_by           Int?
+  adr_delete_at           DateTime?                 @db.Timestamp(0)
+  adr_idempotency_key     String?                   @unique(map: "uq_administration_routes_idempotency_key") @db.Char(36)
+  adr_idempotency_hash    String?                   @db.Char(64)
+  tbl_product_routes      tbl_product_routes[]
+  created_by_user         tbl_users?                @relation("AdministrationRouteCreatedBy", fields: [adr_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_administration_routes_create_by")
+  deleted_by_user         tbl_users?                @relation("AdministrationRouteDeletedBy", fields: [adr_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_administration_routes_delete_by")
+  updated_by_user         tbl_users?                @relation("AdministrationRouteUpdatedBy", fields: [adr_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_administration_routes_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_administration_routes_sta_id")
+
+  @@index([sta_id, adr_name], map: "idx_administration_routes_status_name")
+  @@index([adr_create_by], map: "tbl_administration_routes_create_by")
+  @@index([adr_delete_by], map: "tbl_administration_routes_delete_by")
+  @@index([adr_update_by], map: "tbl_administration_routes_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_product_types {
+  pty_id                    Int            @id
+  pty_key                   String         @unique(map: "uq_product_types_key") @db.VarChar(30)
+  pty_name                  String         @db.VarChar(60)
+  pty_uses_serial           Boolean        @default(false)
+  pty_is_medication         Boolean        @default(false)
+  pty_tracks_stock          Boolean        @default(true)
+  pty_default_tracks_lot    Boolean        @default(true)
+  pty_default_tracks_expiry Boolean        @default(true)
+  tbl_products              tbl_products[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_products {
+  prd_id                    Int                       @id @default(autoincrement())
+  prd_code                  String                    @db.VarChar(30)
+  prd_name                  String                    @db.VarChar(200)
+  prd_description           String?                   @db.VarChar(1000)
+  pty_id                    Int
+  cat_id                    Int
+  bra_id                    Int?
+  lab_id                    Int?
+  prd_reference             String?                   @db.VarChar(100)
+  prd_sanitary_registration String?                   @db.VarChar(100)
+  prd_usage                 String                    @db.VarChar(10)
+  prd_sale_unit_prs_id      Int
+  prd_content_quantity      Int?
+  prd_content_prs_id        Int?
+  prd_sale_price            Decimal                   @db.Decimal(18, 2)
+  prd_has_vat               Boolean                   @default(false)
+  prd_vat_rate              Decimal?                  @db.Decimal(5, 2)
+  prd_tracks_lot            Boolean                   @default(true)
+  prd_tracks_expiry         Boolean                   @default(true)
+  prd_is_sterile            Boolean                   @default(false)
+  prd_cold_chain            Boolean                   @default(false)
+  phf_id                    Int?
+  sta_id                    Int                       @default(1)
+  /// Columna generada (VIRTUAL): unicidad del código entre no eliminados. Nunca se escribe.
+  prd_code_active           String?                   @unique(map: "uq_products_code_active") @db.VarChar(30)
+  prd_create_by             Int?
+  prd_create_at             DateTime?                 @default(now()) @db.Timestamp(0)
+  prd_update_by             Int?
+  prd_update_at             DateTime?                 @default(now()) @db.Timestamp(0)
+  prd_delete_by             Int?
+  prd_delete_at             DateTime?                 @db.Timestamp(0)
+  prd_idempotency_key       String?                   @unique(map: "uq_products_idempotency_key") @db.Char(36)
+  prd_idempotency_hash      String?                   @db.Char(64)
+  tbl_product_ingredients   tbl_product_ingredients[]
+  tbl_product_routes        tbl_product_routes[]
+  tbl_brands                tbl_brands?               @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_bra_id")
+  tbl_categories            tbl_categories            @relation(fields: [cat_id], references: [cat_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_cat_id")
+  content_presentation      tbl_presentations?        @relation("ProductContent", fields: [prd_content_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_content_prs_id")
+  tbl_laboratories          tbl_laboratories?         @relation(fields: [lab_id], references: [lab_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_lab_id")
+  tbl_pharmaceutical_forms  tbl_pharmaceutical_forms? @relation(fields: [phf_id], references: [phf_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_phf_id")
+  tbl_product_types         tbl_product_types         @relation(fields: [pty_id], references: [pty_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_pty_id")
+  sale_unit_presentation    tbl_presentations         @relation("ProductSaleUnit", fields: [prd_sale_unit_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sale_unit_prs_id")
+  created_by_user         tbl_users?                @relation("ProductCreatedBy", fields: [prd_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_create_by")
+  deleted_by_user         tbl_users?                @relation("ProductDeletedBy", fields: [prd_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_delete_by")
+  updated_by_user         tbl_users?                @relation("ProductUpdatedBy", fields: [prd_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_update_by")
+  tbl_status              tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sta_id")
+
+  @@index([cat_id, sta_id], map: "idx_products_category")
+  @@index([sta_id, prd_name], map: "idx_products_status_name")
+  @@index([pty_id, sta_id], map: "idx_products_type")
+  @@index([bra_id], map: "tbl_products_bra_id")
+  @@index([prd_content_prs_id], map: "tbl_products_content_prs_id")
+  @@index([prd_create_by], map: "tbl_products_create_by")
+  @@index([prd_delete_by], map: "tbl_products_delete_by")
+  @@index([lab_id], map: "tbl_products_lab_id")
+  @@index([phf_id], map: "tbl_products_phf_id")
+  @@index([prd_sale_unit_prs_id], map: "tbl_products_sale_unit_prs_id")
+  @@index([prd_update_by], map: "tbl_products_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_product_ingredients {
+  pin_id            Int          @id @default(autoincrement())
+  prd_id            Int
+  pin_name          String       @db.VarChar(150)
+  pin_concentration String?      @db.VarChar(100)
+  pin_order         Int
+  tbl_products      tbl_products @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_product_ingredients_prd_id")
+
+  @@unique([prd_id, pin_order], map: "uq_product_ingredients_order")
+}
+
+model tbl_product_routes {
+  prd_id                    Int
+  adr_id                    Int
+  tbl_administration_routes tbl_administration_routes @relation(fields: [adr_id], references: [adr_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_product_routes_adr_id")
+  tbl_products              tbl_products              @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_product_routes_prd_id")
+
+  @@id([prd_id, adr_id])
+  @@index([adr_id], map: "idx_product_routes_route")
+}
+
+model tbl_settings {
+  set_id          Int        @id
+  set_key         String     @unique(map: "uq_settings_key") @db.VarChar(60)
+  set_name        String     @db.VarChar(100)
+  set_value       String     @db.VarChar(255)
+  set_update_by   Int?
+  set_update_at   DateTime?  @default(now()) @db.Timestamp(0)
+  updated_by_user tbl_users? @relation("SettingUpdatedBy", fields: [set_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_settings_update_by")
+
+  @@index([set_update_by], map: "tbl_settings_update_by")
+}

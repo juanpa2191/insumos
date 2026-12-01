@@ -21,7 +21,7 @@ Este es el **primer módulo del dominio**: construye el patrón de catálogos (`
 
 | # | Decisión | Efecto |
 | --- | --- | --- |
-| 1 | **Un solo producto, manejado por unidad** | Existencias y precio en la **unidad mínima** (ampolla, aguja, frasco, par). El empaque (caja x 5) es un dato del producto. Una venta por caja son N unidades |
+| 1 | **Un producto se vende en una sola unidad de venta** | La unidad es como se vende: la aguja 18G se vende **por caja** (caja = 1 unidad) y el suero por frasco. Existencias y precio van en esa unidad. El contenido ("x 100 unidades") es informativo. Si algo se vendiera de dos formas, serían dos productos |
 | 2 | **El tipo de producto decide el formulario** | Medicamento → muestra principios activos, forma farmacéutica y vías. Equipo → al recibir mercancía, muestra el **número de serie, opcional** (un atril no lo tiene) |
 | 3 | **IVA por producto** | Casilla "lleva IVA". Si se marca, aparece la tarifa, editable, con 19 % por defecto |
 | 4 | **Registro sanitario como texto** | Sin tabla aparte |
@@ -50,8 +50,11 @@ Es un catálogo de semilla: sus indicadores cambian el comportamiento del códig
 | `INSTRUMENT` | Instrumental | No | No | Sí | No |
 | `LAB_REAGENT` | Reactivo e insumo de laboratorio | No | No | Sí | Sí |
 | `CHEMICAL` | Químico | No | No | Sí | Sí |
+| `SERVICE` | Servicio | No | No | No | No |
 
-Columnas: `pty_id` (int, sin autoincremento), `pty_key` varchar(30) `UNIQUE`, `pty_name` varchar(60), `pty_uses_serial`, `pty_is_medication`, `pty_default_tracks_lot`, `pty_default_tracks_expiry` (tinyint(1)). Sin columnas de autoría (tabla exenta, [`DATABASE_STANDARD`](../../engineering/standards/DATABASE_STANDARD.md), "Tablas exentas").
+Columnas: `pty_id` (int, sin autoincremento), `pty_key` varchar(30) `UNIQUE`, `pty_name` varchar(60), `pty_uses_serial`, `pty_is_medication`, `pty_tracks_stock`, `pty_default_tracks_lot`, `pty_default_tracks_expiry` (tinyint(1)).
+
+**Servicio** (`pty_tracks_stock = 0`): no maneja inventario, lote, vencimiento ni serial. Se vende como una línea más. Ejemplo: **domicilio**, que se cobra a algunos clientes y a otros no. El service fuerza `prd_tracks_lot = prd_tracks_expiry = 0` en los productos de este tipo. El resto de los tipos tienen `pty_tracks_stock = 1`. Sin columnas de autoría (tabla exenta, [`DATABASE_STANDARD`](../../engineering/standards/DATABASE_STANDARD.md), "Tablas exentas").
 
 Los valores "por defecto" **llenan** las casillas de lote y vencimiento al crear el producto. Se pueden cambiar en cada producto: una riñonera es un insumo y no maneja lote.
 
@@ -73,7 +76,7 @@ Todos llevan nombre único entre no eliminados, estado, autoría e idempotencia,
 | Columna | Tipo | Obligatorio | Regla |
 | --- | --- | --- | --- |
 | `prd_id` | int AI | — | — |
-| `prd_code` | varchar(30) | Sí | Código interno, en mayúsculas, **único entre no eliminados** |
+| `prd_code` | varchar(30) | Sí | **Lo escribe quien crea el producto.** En mayúsculas, **único entre no eliminados**. La carga inicial usa los códigos actuales (`2-A`, `16-D-VET`); los repetidos se corrigen en el archivo de revisión antes de cargar |
 | `prd_name` | varchar(200) | Sí | Lo que se muestra en cotizaciones y pedidos |
 | `prd_description` | varchar(1000) | No | Talla, calibre, color, medidas, material, accesorios |
 | `pty_id` | int FK | Sí | Tipo. **No se puede cambiar** después de crear el producto |
@@ -83,10 +86,10 @@ Todos llevan nombre único entre no eliminados, estado, autoría e idempotencia,
 | `prd_reference` | varchar(100) | No | Referencia o modelo del fabricante |
 | `prd_sanitary_registration` | varchar(100) | No | Texto libre: INVIMA, ICA, vital no disponible, "no requiere" |
 | `prd_usage` | varchar(10) | Sí | `HUMAN` o `VETERINARY` (`CHECK`) |
-| `prd_unit_prs_id` | int FK | Sí | Unidad mínima en la que se cuenta y se vende (ampolla, unidad, par) |
-| `prd_package_prs_id` | int FK | No | Empaque (caja, paquete) |
-| `prd_units_per_package` | int | No | Unidades por empaque. Va junto con el empaque: los dos o ninguno (`CHECK`), y ≥ 1 |
-| `prd_sale_price` | DECIMAL(18,2) | Sí | **Precio por unidad mínima**, ≥ 0 (`CHECK`) |
+| `prd_sale_unit_prs_id` | int FK | Sí | Unidad de venta, en la que se cuentan las existencias (caja, frasco, ampolla, vial, par) |
+| `prd_content_quantity` | int | No | Contenido de la unidad de venta: 100 en "caja x 100 unidades". ≥ 1 |
+| `prd_content_prs_id` | int FK | No | Qué contiene: unidades, ampollas, pares. Va junto con la cantidad: los dos o ninguno (`CHECK`) |
+| `prd_sale_price` | DECIMAL(18,2) | Sí | **Precio por unidad de venta** (la caja de agujas a $14.500), ≥ 0 (`CHECK`) |
 | `prd_has_vat` | tinyint(1) | Sí | Lleva IVA |
 | `prd_vat_rate` | DECIMAL(5,2) | Si lleva IVA | Mayor que 0 y hasta 100, **solo si** `prd_has_vat = 1`; si no, `NULL` (`CHECK`). El formulario propone 19 |
 | `prd_tracks_lot` | tinyint(1) | Sí | Toma el valor del tipo; editable |
@@ -113,7 +116,17 @@ Los hijos se guardan **completos junto con el producto**, en la misma transacci�
 2. **No se elimina un producto que tenga lotes o movimientos** (dependientes, cuando exista el inventario).
 3. El tipo no cambia después de crear el producto: cambiarlo dejaría datos de medicamento o seriales huérfanos.
 4. Un producto no medicamento no puede tener forma farmacéutica, principios activos ni vías.
-5. El precio se guarda por unidad mínima. El formulario muestra además el **precio por empaque calculado** (precio × unidades por empaque), solo como referencia.
+5. El precio del catálogo es el precio de lista. Cada línea de una venta **guarda su propio precio** (copia del de lista, editable en la venta), para que cambiar el catálogo no altere documentos ya emitidos.
+
+## Exportar a Excel
+
+Según [DEC-027](../../engineering/decisiones/DEC-027-reportes-listados.md): botón **Exportar** en el listado de productos, con permiso propio `export`. Sale lo que muestra la tabla **con sus filtros** (tipo, categoría, marca, uso, estado, búsqueda), sin paginar y con tope de 5.000 filas. Formato `xlsx`, y también `pdf`, que el patrón da sin costo extra.
+
+Columnas: código · nombre · descripción · tipo · categoría · marca · laboratorio · referencia · registro sanitario · uso · unidad de venta · contenido · precio · lleva IVA · tarifa IVA · maneja lote · maneja vencimiento · estéril · cadena de frío · principios activos (medicamentos) · estado.
+
+Sirve también como **portafolio para enviar a los clientes**, en lugar de las listas armadas a mano. Las existencias y los lotes se agregan al reporte cuando exista el inventario.
+
+**Dependencias nuevas:** `exceljs` y `pdfkit`, que DEC-027 ya define pero no están instaladas. Agregarlas requiere aprobación.
 
 ## Parámetros generales (`tbl_settings`, prefijo `set`)
 
@@ -135,7 +148,7 @@ Pantalla: `client/src/views/app/settings/`, con permiso propio para ver y para e
 
 ## Permisos y páginas
 
-Cada catálogo, productos y parámetros tienen su página y sus permisos `view`, `create`, `edit`, `changeStatus` y `delete`, según [DEC-020](../../engineering/decisiones/DEC-020-patron-maestro-servidor.md). Los `per_id` y `pag_id` exactos se fijan en el desglose, a partir del último número sembrado en `0002_seed_pages_permissions.sql`.
+Cada catálogo, productos y parámetros tienen su página y sus permisos `view`, `create`, `edit`, `changeStatus` y `delete` (productos además `export`), según [DEC-020](../../engineering/decisiones/DEC-020-patron-maestro-servidor.md). Los `per_id` y `pag_id` exactos se fijan en el desglose, a partir del último número sembrado en `0002_seed_pages_permissions.sql`.
 
 ## Carga inicial del portafolio
 
@@ -155,5 +168,4 @@ Los lotes y las cantidades se cargan con el inventario, cuando llegue el documen
 
 ## Preguntas abiertas
 
-1. **Precio por unidad.** Los portafolios ponen el precio por empaque: caja x 100 agujas a $14.500. En el sistema quedaría como $145 por aguja, y el portafolio que se envíe a los clientes podría mostrar el precio por caja calculado. ¿Es así?
-2. **Código interno.** ¿Lo escribe la persona al crear el producto (como hoy, `2-A`, `16-D-VET`), o lo genera el sistema (`P00001`)?
+Ninguna. Unidad de venta y código resueltos por el usuario el 2026-12-01.

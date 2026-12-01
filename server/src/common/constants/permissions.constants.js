@@ -9,6 +9,17 @@
 export const PERMISSIONS = Object.freeze({
   app: Object.freeze({
     dashboard: Object.freeze({ view: 1 }),
+    settings: Object.freeze({ view: 2, edit: 3 }),
+  }),
+  // Catálogos del dominio (DEC-039, docs/specs/SPEC_CATALOGO_PRODUCTOS.md).
+  admin: Object.freeze({
+    products: Object.freeze({ view: 100, create: 101, edit: 102, delete: 103, changeStatus: 104, export: 105 }),
+    categories: Object.freeze({ view: 110, create: 111, edit: 112, delete: 113, changeStatus: 114 }),
+    brands: Object.freeze({ view: 120, create: 121, edit: 122, delete: 123, changeStatus: 124 }),
+    laboratories: Object.freeze({ view: 130, create: 131, edit: 132, delete: 133, changeStatus: 134 }),
+    presentations: Object.freeze({ view: 140, create: 141, edit: 142, delete: 143, changeStatus: 144 }),
+    pharmaceuticalForms: Object.freeze({ view: 150, create: 151, edit: 152, delete: 153, changeStatus: 154 }),
+    administrationRoutes: Object.freeze({ view: 160, create: 161, edit: 162, delete: 163, changeStatus: 164 }),
   }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),

@@ -86,3 +86,7 @@ export const idempotencyKeyRule = (isCreate) =>
   });
 
 export const queryId = (field, label = field) => requiredId(query, field, label);
+
+/** Formato de un reporte (DEC-027): xlsx o pdf. */
+export const exportFormatRule = (field = "format") =>
+  body(field).isIn(["xlsx", "pdf"]).withMessage("El formato del reporte debe ser xlsx o pdf.");

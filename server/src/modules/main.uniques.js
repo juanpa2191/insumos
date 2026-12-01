@@ -5,5 +5,13 @@ import authUniques from "./auth/auth.uniques.js";
 import usersUniques from "./security/users/users.uniques.js";
 import profilesUniques from "./security/profiles/profiles.uniques.js";
 import permissionsUniques from "./security/permissions/permissions.uniques.js";
+import settingsUniques from "./app/settings/settings.uniques.js";
+import productsUniques from "./admin/products/products.uniques.js";
+import categoriesUniques from "./admin/categories/categories.uniques.js";
+import brandsUniques from "./admin/brands/brands.uniques.js";
+import laboratoriesUniques from "./admin/laboratories/laboratories.uniques.js";
+import presentationsUniques from "./admin/presentations/presentations.uniques.js";
+import pharmaceuticalFormsUniques from "./admin/pharmaceuticalForms/pharmaceuticalForms.uniques.js";
+import administrationRoutesUniques from "./admin/administrationRoutes/administrationRoutes.uniques.js";
 
-export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques);
+export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques, settingsUniques, productsUniques, categoriesUniques, brandsUniques, laboratoriesUniques, presentationsUniques, pharmaceuticalFormsUniques, administrationRoutesUniques);

@@ -1,0 +1,106 @@
+import * as service from "./products.service.js";
+import { auditContext } from "../../../common/services/audit.service.js";
+import { IDEMPOTENCY_HEADER } from "../../../common/services/idempotency.service.js";
+import { sendExport } from "../../../common/services/export.service.js";
+
+// El controller solo lee req, arma el contexto desde req.user y delega errores con next(err).
+// El autor nunca sale del body (DEC-005).
+
+const INPUT_FIELDS = [
+  "code",
+  "name",
+  "description",
+  "ptyId",
+  "catId",
+  "braId",
+  "labId",
+  "reference",
+  "sanitaryRegistration",
+  "usage",
+  "saleUnitPrsId",
+  "contentQuantity",
+  "contentPrsId",
+  "salePrice",
+  "hasVat",
+  "vatRate",
+  "tracksLot",
+  "tracksExpiry",
+  "isSterile",
+  "coldChain",
+  "phfId",
+  "ingredients",
+  "routeIds",
+];
+
+export const paginationProductsController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.paginationProducts(req.body));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const exportProductsController = async (req, res, next) => {
+  try {
+    return sendExport(res, await service.exportProducts(req.body));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getProductController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getProduct(req.query.prdId));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getProductsSelectController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getProductsSelect({ includeId: req.query.includeId }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getProductTypesController = (_req, res, next) => {
+  try {
+    return res.status(200).json(service.getProductTypes());
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const saveProductController = async (req, res, next) => {
+  try {
+    const prdId = req.body.prdId || 0;
+    const input = Object.fromEntries(INPUT_FIELDS.map((field) => [field, req.body[field]]));
+    const result = await service.saveProduct({
+      prdId,
+      input,
+      ctx: auditContext(req),
+      idempotencyKey: req.get(IDEMPOTENCY_HEADER) || null,
+    });
+    return res.status(prdId ? 200 : 201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const changeStatusProductController = async (req, res, next) => {
+  try {
+    const { prdId, staId } = req.body;
+    return res.status(200).json(await service.changeStatusProduct({ prdId, staId, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const deleteProductController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.deleteProduct({ prdId: req.body.prdId, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};

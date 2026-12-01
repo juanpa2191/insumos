@@ -4,9 +4,9 @@ React 19 + Vite, MUI 7 con el diseño de Dandelion Pro ([DEC-038](../decisiones/
 
 ## Estado en esta plantilla
 
-Ya existen, y son la referencia: `MainCard`, `SubCard`, `DataTable` (paginado y ordenado en el servidor, tarjetas bajo `md`), `TableActions` (por `tone`, menú ⋮ desde 3 acciones, `confirm`), `StatusChip`, `StatusTabs`, `LastModifiedCell`, `BaseDialog`, `FilterButton` + `FilterPopper`, `GenericFormSection`, `PermissionsTree`, `Loadable`/`Loader`; hooks `useAuth`, `useCanDo`, `useServerList`, `useListFilters`, `useConfirm`. Las páginas de referencia son `views/security/profiles/ProfilePage.jsx` y `components/ProfileDialog.jsx`.
+Ya existen, y son la referencia: `MainCard`, `SubCard`, `DataTable` (paginado y ordenado en el servidor, tarjetas bajo `md`), `TableActions` (por `tone`, menú ⋮ desde 3 acciones, `confirm`), `StatusChip`, `StatusTabs`, `LastModifiedCell`, `BaseDialog`, `FilterButton` + `FilterPopper`, `GenericFormSection`, `PermissionsTree`, `Loadable`/`Loader`, `MasterPage` + `MasterDialog` + `createMasterApi` (catálogos, referencia `views/admin/brands/`), `ExportButton` (reportes, `utils/download.js`); hooks `useAuth`, `useCanDo`, `useServerList`, `useListFilters`, `useConfirm`. Las páginas de referencia son `views/security/profiles/ProfilePage.jsx` y `components/ProfileDialog.jsx`.
 
-Se construyen cuando el primer módulo los necesite, como los describe este estándar: `MasterPage` + `createMasterApi` (catálogos), `SearchSelect`/`SelectSocket`, `MoneyField`, `DateField`, `FormSection`, `EditableList`, `RouteDialog`, `SocketProvider`, `useSchemePalette`, `usePreview`. Mientras no existan, sus reglas aplican igual al código que las reemplace.
+Se construyen cuando el primer módulo los necesite, como los describe este estándar: `SearchSelect`/`SelectSocket`, `MoneyField`, `DateField`, `FormSection`, `EditableList`, `RouteDialog`, `SocketProvider`, `useSchemePalette`, `usePreview`. Mientras no existan, sus reglas aplican igual al código que las reemplace.
 
 ## Reglas
 

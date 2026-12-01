@@ -20,6 +20,7 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | Media | Recuperación de contraseña por correo no implementada: un usuario que olvida la suya depende de un administrador | `auth/` | ADR-0001, decisión 8, sin cumplir | DEC-004 |
 | Baja | `overrides: { effect: "3.22.5" }` en `server/package.json`: `prisma` 7.10.1 fija `effect@3.20.0` (ReDoS, GHSA-7589-6fvf-x4pw). Solo afecta al CLI y a su propia config; quitar el override cuando Prisma suba `effect` | `server/package.json` | Sin el override, `npm audit` del CI falla | CI_STANDARD |
 | Baja | `nodemon` arrastra `minimatch` con una vulnerabilidad moderada (GHSA-g3hv-75wg-m249); solo en desarrollo, no bloquea el CI | `server/package.json` | Revisar al actualizar `nodemon` | CI_STANDARD |
+| Baja | `exceljs` 4.4 arrastra `uuid` < 11.1.1 con una vulnerabilidad moderada (GHSA-w5hq-g745-h8pq, solo v3/v5/v6 con `buf`, que exceljs no usa así); no bloquea el CI | `server/package.json` | Revisar al actualizar `exceljs` | DEC-027 |
 | Baja | `allowPublicKeyRetrieval=true` en la `DATABASE_URL` de desarrollo (MySQL 8+ sin TLS) | `server/.env` | Expone a un MITM la clave pública; en producción usar `?ssl=true` | DEC-037 |
 
 ## Funcionalidad abierta
@@ -27,7 +28,10 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | Prioridad | Qué | Dónde | Por qué importa | Origen |
 | --- | --- | --- | --- | --- |
 | Baja | Pantalla de consulta de la bitácora y política de retención | `app/` | La bitácora crece sin límite y solo se lee por SQL | ADR-0002 |
-| Baja | Socket.IO, notificaciones, cron, reportes y patrón de catálogos no están en la plantilla | `server/`, `client/` | Se construyen al primer módulo que los necesite | PROJECT_STATE |
+| Baja | Socket.IO, notificaciones y cron no están en la plantilla | `server/`, `client/` | Se construyen al primer módulo que los necesite | PROJECT_STATE |
+| Media | Los reportes (DEC-027) salen sin logo ni datos de la organización en el encabezado y el pie | `common/services/export.service.js` | Se completan cuando existan los parámetros de la empresa (`billing/`) | DEC-027 |
+| Media | `deleteProduct` no rechaza un producto con lotes o movimientos: todavía no existe el inventario | `admin/products/products.service.js` | Spec del catálogo, regla 2: se agrega con `inventory/` | SPEC_CATALOGO_PRODUCTOS |
+| Media | Carga inicial del portafolio (~265 productos) pendiente: script con archivo de revisión | `docs/info/` | Sin ella el catálogo arranca vacío | SPEC_CATALOGO_PRODUCTOS |
 
 ## Deriva entre código y documentos
 

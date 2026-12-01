@@ -8,7 +8,7 @@ Los nombres `tbl_x`, `x_` y `ENTIDAD_X` son marcadores: para un maestro real se 
 
 ## Un maestro: se declara ([DEC-020](../decisiones/DEC-020-patron-maestro-servidor.md))
 
-Los maestros no se escriben con el esqueleto de abajo: se declaran. Referencia: `server/src/modules/admin/identityDocuments/`.
+Los maestros no se escriben con el esqueleto de abajo: se declaran. Referencia: `server/src/modules/admin/brands/` (y los otros cinco catálogos de `admin/`).
 
 ```js
 // modules/admin/x/x.service.js
@@ -30,31 +30,32 @@ export const xService = createMasterService(xConfig);
 export default createMasterRouter(xConfig, xService);
 ```
 
-Opciones de un campo: `required` (por defecto sí), `maxLength`, `feminine` ("esa descripción" en los mensajes), `pattern: { regex, message }`, `uppercase`, `editable` (por defecto sí), `unique`, `filter`, `sortable`. Tests: solo lo propio de la config, como en `test/modules/admin/identityDocuments/`. El comportamiento común ya está probado en `test/common/`.
+Opciones de un campo: `required` (por defecto sí), `maxLength`, `feminine` ("esa descripción" en los mensajes), `pattern: { regex, message }`, `uppercase`, `editable` (por defecto sí), `unique`, `filter`, `sortable`. Tests: solo lo propio de la config, como en `test/modules/admin/catalogs.config.test.js`. El comportamiento común ya está probado en `test/common/`.
 
 Cliente ([DEC-021](../decisiones/DEC-021-vista-maestro-cliente.md)):
 
 ```jsx
 // api/requests/xApi.js
-export const xApi = createMasterApi('admin/x', { entity: 'x', plural: 'xs' });
+export const xApi = createMasterApi('admin/x', { entity: 'x', plural: 'xs', idField: 'xId' });
 
 // views/admin/x/XPage.jsx
 export default function XPage() {
-  const { permissionsCatalog } = useAuth();
   return (
     <MasterPage
-      title="Clasificación" idField="xId" api={xApi}
-      permissions={permissionsCatalog.admin?.x}
-      columns={[{ id: 'name', label: 'Nombre', sortable: true }]}
-      filterFields={FILTER_FIELDS}          // un campo por cada filter: true del servidor ([DEC-022](../decisiones/DEC-022-filtros-listados.md))
-      formFields={[{ name: 'name', type: 'text', label: 'Nombre', required: true, validation: { required: 'El nombre es requerido' } }]}
-      defaultSort="name" rowLabel={(row) => row.name}
+      title="Clasificaciones" label="clasificación" plural="clasificaciones" feminine
+      api={xApi} permissionBase="admin.x"        // ruta del permiso para useCanDo
+      columns={COLUMNS}                          // estado y última modificación los agrega MasterPage
+      filterFields={FILTER_FIELDS}               // un campo por cada filter: true del servidor ([DEC-022](../decisiones/DEC-022-filtros-listados.md))
+      formFields={FORM_FIELDS}                   // GenericFormSection: { name, label, type, rules, editable }
+      rowLabel={rowLabel}
+      // dialog={XDialog}                        // diálogo propio con newItem() / editItem(row), como ProductDialog
+      // exportRequest={exportXAPI}              // botón Exportar con el permiso <base>.export (DEC-027)
     />
   );
 }
 ```
 
-Las constantes (`columns`, `formFields`, `rowLabel`) van fuera del componente, como en `IdentityDocumentPage.jsx`, para no recrearlas en cada render.
+Las constantes (`columns`, `formFields`, `rowLabel`) van fuera del componente, como en `views/admin/brands/BrandPage.jsx`, para no recrearlas en cada render.
 
 ## Un CRUD simple que no es maestro: esqueleto
 

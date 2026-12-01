@@ -1,0 +1,468 @@
+// Productos: CRUD complejo (COMPLEX_CRUD, docs/specs/SPEC_CATALOGO_PRODUCTOS.md). Las reglas que
+// dependen del tipo viven en productsTerms.js; aquí, la persistencia: bloqueo del producto y de los
+// catálogos que referencia (DEC-019), hijos sincronizados con el padre, idempotencia (DEC-016) y
+// bitácora en la misma transacción (DEC-007; el precio es un dato que se audita).
+import { prisma } from "../../../common/configs/prismaClient.js";
+import { ACTIVE_STATUS, DELETED_STATUS, STATUS_NAMES } from "../../../common/constants/status.constants.js";
+import { PRODUCT_TYPES, productTypeById } from "../../../common/constants/productTypes.constants.js";
+import { withLockedTransaction } from "../../../common/services/transaction.service.js";
+import { runIdempotent } from "../../../common/services/idempotency.service.js";
+import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../../common/services/audit.service.js";
+import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, paginate, resolveOrderBy } from "../../../common/utils/pagination.utils.js";
+import { moneyText, percentText } from "../../../common/utils/money.utils.js";
+import { findExportRows, renderExport } from "../../../common/services/export.service.js";
+import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
+import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
+import { ingredientsText, MESSAGES, resolveProduct, USAGE_NAMES } from "./productsTerms.js";
+
+const NOT_FOUND = "No se encontró el producto.";
+const DUPLICATE_CODE = "Ya existe un producto con ese código.";
+
+/** Columnas auditadas, más dos campos derivados de los hijos ("ingredients" y "routes"). */
+const AUDITED_FIELDS = [
+  "prd_code",
+  "prd_name",
+  "prd_description",
+  "pty_id",
+  "cat_id",
+  "bra_id",
+  "lab_id",
+  "prd_reference",
+  "prd_sanitary_registration",
+  "prd_usage",
+  "prd_sale_unit_prs_id",
+  "prd_content_quantity",
+  "prd_content_prs_id",
+  "prd_sale_price",
+  "prd_has_vat",
+  "prd_vat_rate",
+  "prd_tracks_lot",
+  "prd_tracks_expiry",
+  "prd_is_sterile",
+  "prd_cold_chain",
+  "phf_id",
+  "sta_id",
+  "ingredients",
+  "routes",
+];
+
+export const PRODUCT_SORT_FIELDS = Object.freeze({
+  code: (dir) => [{ prd_code: dir }, { prd_id: "asc" }],
+  name: (dir) => [{ prd_name: dir }, { prd_id: "asc" }],
+  salePrice: (dir) => [{ prd_sale_price: dir }, { prd_id: "asc" }],
+  updatedAt: (dir) => [{ prd_update_at: dir }, { prd_id: "asc" }],
+  status: (dir) => [{ sta_id: dir }, { prd_name: "asc" }],
+});
+
+const NAME = (prefix) => ({ select: { [`${prefix}_name`]: true } });
+
+const LIST_SELECT = Object.freeze({
+  prd_id: true,
+  prd_code: true,
+  prd_name: true,
+  prd_description: true,
+  pty_id: true,
+  cat_id: true,
+  bra_id: true,
+  lab_id: true,
+  prd_reference: true,
+  prd_sanitary_registration: true,
+  prd_usage: true,
+  prd_sale_unit_prs_id: true,
+  prd_content_quantity: true,
+  prd_content_prs_id: true,
+  prd_sale_price: true,
+  prd_has_vat: true,
+  prd_vat_rate: true,
+  prd_tracks_lot: true,
+  prd_tracks_expiry: true,
+  prd_is_sterile: true,
+  prd_cold_chain: true,
+  phf_id: true,
+  sta_id: true,
+  prd_update_at: true,
+  prd_update_by: true,
+  tbl_categories: NAME("cat"),
+  tbl_brands: NAME("bra"),
+  tbl_laboratories: NAME("lab"),
+  sale_unit_presentation: NAME("prs"),
+  content_presentation: NAME("prs"),
+  tbl_pharmaceutical_forms: NAME("phf"),
+  updated_by_user: USER_NAME_SELECT,
+});
+
+const DETAIL_SELECT = Object.freeze({
+  ...LIST_SELECT,
+  tbl_product_ingredients: { select: { pin_name: true, pin_concentration: true, pin_order: true }, orderBy: { pin_order: "asc" } },
+  tbl_product_routes: { select: { adr_id: true, tbl_administration_routes: NAME("adr") }, orderBy: { adr_id: "asc" } },
+});
+
+const toDto = (row) => {
+  const type = productTypeById(row.pty_id);
+  return {
+    prdId: row.prd_id,
+    code: row.prd_code,
+    name: row.prd_name,
+    description: row.prd_description,
+    ptyId: row.pty_id,
+    typeName: type?.name ?? null,
+    catId: row.cat_id,
+    categoryName: row.tbl_categories?.cat_name ?? null,
+    braId: row.bra_id,
+    brandName: row.tbl_brands?.bra_name ?? null,
+    labId: row.lab_id,
+    laboratoryName: row.tbl_laboratories?.lab_name ?? null,
+    reference: row.prd_reference,
+    sanitaryRegistration: row.prd_sanitary_registration,
+    usage: row.prd_usage,
+    usageName: USAGE_NAMES[row.prd_usage] ?? null,
+    saleUnitPrsId: row.prd_sale_unit_prs_id,
+    saleUnitName: row.sale_unit_presentation?.prs_name ?? null,
+    contentQuantity: row.prd_content_quantity,
+    contentPrsId: row.prd_content_prs_id,
+    contentName: row.content_presentation?.prs_name ?? null,
+    salePrice: moneyText(row.prd_sale_price),
+    hasVat: row.prd_has_vat,
+    vatRate: percentText(row.prd_vat_rate),
+    tracksLot: row.prd_tracks_lot,
+    tracksExpiry: row.prd_tracks_expiry,
+    isSterile: row.prd_is_sterile,
+    coldChain: row.prd_cold_chain,
+    phfId: row.phf_id,
+    pharmaceuticalFormName: row.tbl_pharmaceutical_forms?.phf_name ?? null,
+    staId: row.sta_id,
+    statusName: STATUS_NAMES[row.sta_id],
+    updatedAt: row.prd_update_at,
+    updatedBy: row.prd_update_by,
+    updatedByName: userFullName(row.updated_by_user),
+  };
+};
+
+const toDetailDto = (row) => ({
+  ...toDto(row),
+  ingredients: row.tbl_product_ingredients.map((i) => ({ name: i.pin_name, concentration: i.pin_concentration })),
+  routeIds: row.tbl_product_routes.map((r) => r.adr_id),
+  routeNames: row.tbl_product_routes.map((r) => r.tbl_administration_routes.adr_name),
+});
+
+/**
+ * Filtros y orden del listado. Los usa el listado paginado y el reporte (DEC-027): no hay un segundo
+ * camino de filtrado.
+ */
+export const productListQuery = ({ staId, sortField, sortOrder, code, name, ptyId, catId, braId, labId, usage, prdId }) => {
+  const where = filtersWhere({ sta_id: { not: DELETED_STATUS } }, [
+    containsFilter("prd_code", code),
+    containsFilter("prd_name", name),
+    idFilter("pty_id", ptyId),
+    idFilter("cat_id", catId),
+    idFilter("bra_id", braId),
+    idFilter("lab_id", labId),
+    usage ? { prd_usage: usage } : null,
+    idFilter("prd_id", prdId),
+  ]);
+  return {
+    where,
+    whereWithStatus: staId ? { AND: [where, { sta_id: staId }] } : where,
+    orderBy: resolveOrderBy(PRODUCT_SORT_FIELDS, sortField, sortOrder, "name"),
+  };
+};
+
+export const paginationProducts = async ({ first, rows, page, limit, ...filters }) => {
+  const { where, whereWithStatus, orderBy } = productListQuery(filters);
+  const [result, statusCounts] = await Promise.all([
+    paginate(prisma.tbl_products, { where: whereWithStatus, select: LIST_SELECT, orderBy }, { first, rows, page, limit }),
+    countByStatus(prisma.tbl_products, where),
+  ]);
+  return { ...result, results: result.results.map(toDto), statusCounts };
+};
+
+// — Reporte (DEC-027): mismos filtros que el listado, sin paginar, con tope. —
+
+const EXPORT_COLUMNS = Object.freeze([
+  { header: "Código", key: "code", width: 12 },
+  { header: "Nombre", key: "name", width: 34, wrap: true },
+  { header: "Descripción", key: "description", width: 40, wrap: true },
+  { header: "Tipo", key: "typeName", width: 16 },
+  { header: "Categoría", key: "categoryName", width: 18 },
+  { header: "Marca", key: "brandName", width: 16 },
+  { header: "Laboratorio", key: "laboratoryName", width: 16 },
+  { header: "Referencia", key: "reference", width: 14 },
+  { header: "Registro sanitario", key: "sanitaryRegistration", width: 20 },
+  { header: "Uso", key: "usageName", width: 11 },
+  { header: "Unidad de venta", key: "saleUnitName", width: 13 },
+  { header: "Contenido", key: "contentText", width: 16 },
+  { header: "Precio", key: "salePrice", width: 13, type: "money" },
+  { header: "IVA", key: "vatText", width: 8 },
+  { header: "Maneja lote", key: "tracksLot", width: 8, type: "boolean" },
+  { header: "Maneja vencimiento", key: "tracksExpiry", width: 11, type: "boolean" },
+  { header: "Estéril", key: "isSterile", width: 8, type: "boolean" },
+  { header: "Cadena de frío", key: "coldChain", width: 9, type: "boolean" },
+  { header: "Forma farmacéutica", key: "pharmaceuticalFormName", width: 16 },
+  { header: "Principios activos", key: "ingredientsText", width: 30, wrap: true },
+  { header: "Vías", key: "routesText", width: 14 },
+  { header: "Estado", key: "statusName", width: 10 },
+]);
+
+const toExportRow = (row) => {
+  const dto = toDetailDto(row);
+  return {
+    ...dto,
+    contentText: dto.contentQuantity ? `${dto.contentQuantity} ${dto.contentName ?? ""}`.trim() : "",
+    vatText: dto.hasVat ? `${dto.vatRate} %` : "No",
+    ingredientsText: ingredientsText(dto.ingredients),
+    routesText: dto.routeNames.join(", "),
+  };
+};
+
+/** Los filtros del reporte en palabras, para el encabezado. */
+const describeFilters = async ({ code, name, ptyId, catId, braId, labId, usage, staId }) => {
+  const nameOf = async (model, idColumn, nameColumn, id) =>
+    id ? (await prisma[model].findUnique({ where: { [idColumn]: id }, select: { [nameColumn]: true } }))?.[nameColumn] ?? `#${id}` : null;
+  const entries = [
+    ["Código", code],
+    ["Nombre", name],
+    ["Tipo", ptyId ? productTypeById(ptyId)?.name : null],
+    ["Categoría", await nameOf("tbl_categories", "cat_id", "cat_name", catId)],
+    ["Marca", await nameOf("tbl_brands", "bra_id", "bra_name", braId)],
+    ["Laboratorio", await nameOf("tbl_laboratories", "lab_id", "lab_name", labId)],
+    ["Uso", usage ? USAGE_NAMES[usage] : null],
+    ["Estado", staId ? STATUS_NAMES[staId] : null],
+  ];
+  return entries.filter(([, value]) => value).map(([label, value]) => ({ label, value: String(value) }));
+};
+
+export const exportProducts = async ({ format, first, rows, page, limit, ...filters }) => {
+  const { whereWithStatus, orderBy } = productListQuery(filters);
+  const found = await findExportRows(prisma.tbl_products, { where: whereWithStatus, select: DETAIL_SELECT, orderBy });
+  return renderExport({
+    format,
+    title: "Productos",
+    columns: EXPORT_COLUMNS,
+    rows: found.map(toExportRow),
+    filters: await describeFilters(filters),
+  });
+};
+
+
+export const getProduct = async (prdId) => {
+  const row = await prisma.tbl_products.findFirst({ where: { prd_id: prdId, sta_id: { not: DELETED_STATUS } }, select: DETAIL_SELECT });
+  if (!row) throw notFound(NOT_FOUND);
+  return toDetailDto(row);
+};
+
+/** Selector (DEC-018): solo activos, más includeId si no está eliminado; sin paginar, tope fijo. */
+export const getProductsSelect = async ({ includeId }) => {
+  const rows = await prisma.tbl_products.findMany({
+    where: { OR: [{ sta_id: ACTIVE_STATUS }, ...(includeId ? [{ prd_id: includeId, sta_id: { not: DELETED_STATUS } }] : [])] },
+    select: { prd_id: true, prd_code: true, prd_name: true, sta_id: true },
+    orderBy: { prd_name: "asc" },
+    take: MAX_ROWS,
+  });
+  return rows.map((row) => ({ value: row.prd_id, label: `${row.prd_code} · ${row.prd_name}`, staId: row.sta_id }));
+};
+
+/** Tipos de producto con sus indicadores: el formulario los usa para mostrar u ocultar campos. */
+export const getProductTypes = () =>
+  Object.values(PRODUCT_TYPES).map((t) => ({
+    ptyId: t.id,
+    key: t.key,
+    name: t.name,
+    usesSerial: t.usesSerial,
+    isMedication: t.isMedication,
+    tracksStock: t.tracksStock,
+    defaultTracksLot: t.defaultTracksLot,
+    defaultTracksExpiry: t.defaultTracksExpiry,
+  }));
+
+// — Referencias a catálogos: se bloquean junto con el producto y deben estar disponibles. —
+
+const REFERENCES = Object.freeze([
+  { lock: "CATEGORIA", model: "tbl_categories", idColumn: "cat_id", unavailable: "La categoría seleccionada no está disponible. Elige otra.", pick: (d) => [d.cat_id] },
+  { lock: "MARCA", model: "tbl_brands", idColumn: "bra_id", unavailable: "La marca seleccionada no está disponible. Elige otra.", pick: (d) => [d.bra_id] },
+  { lock: "LABORATORIO", model: "tbl_laboratories", idColumn: "lab_id", unavailable: "El laboratorio seleccionado no está disponible. Elige otro.", pick: (d) => [d.lab_id] },
+  {
+    lock: "PRESENTACION",
+    model: "tbl_presentations",
+    idColumn: "prs_id",
+    unavailable: "La presentación seleccionada no está disponible. Elige otra.",
+    pick: (d) => [d.prd_sale_unit_prs_id, d.prd_content_prs_id],
+  },
+  { lock: "FORMA_FARMACEUTICA", model: "tbl_pharmaceutical_forms", idColumn: "phf_id", unavailable: "La forma farmacéutica seleccionada no está disponible. Elige otra.", pick: (d) => [d.phf_id] },
+  { lock: "VIA_ADMINISTRACION", model: "tbl_administration_routes", idColumn: "adr_id", unavailable: "La vía de administración seleccionada no está disponible. Elige otra.", pick: (_d, r) => r },
+]);
+
+const referencedIds = (ref, data, routeIds) => [...new Set(ref.pick(data, routeIds).filter((id) => id !== null && id !== undefined))];
+
+const lockPlan = (prdId, data, routeIds) => {
+  const plan = prdId ? { PRODUCTO: prdId } : {};
+  for (const ref of REFERENCES) {
+    const ids = referencedIds(ref, data, routeIds);
+    if (ids.length) plan[ref.lock] = ids;
+  }
+  return plan;
+};
+
+/**
+ * Cada catálogo referenciado existe y está activo. Un inactivo solo se acepta si el producto ya lo
+ * tenía (el selector lo muestra con includeId); un eliminado nunca.
+ */
+const assertReferences = async (tx, data, routeIds, before) => {
+  for (const ref of REFERENCES) {
+    const ids = referencedIds(ref, data, routeIds);
+    if (!ids.length) continue;
+    const kept = new Set(before ? referencedIds(ref, before.data, before.routeIds) : []);
+    const rows = await tx[ref.model].findMany({ where: { [ref.idColumn]: { in: ids } }, select: { [ref.idColumn]: true, sta_id: true } });
+    const status = new Map(rows.map((row) => [row[ref.idColumn], row.sta_id]));
+    for (const id of ids) {
+      const sta = status.get(id);
+      const available = sta === ACTIVE_STATUS || (sta !== undefined && sta !== DELETED_STATUS && kept.has(id));
+      if (!available) throw httpError(400, ref.unavailable);
+    }
+  }
+};
+
+const assertCodeAvailable = async (tx, code, exceptId) => {
+  const duplicate = await tx.tbl_products.findFirst({
+    where: { prd_code: code, sta_id: { not: DELETED_STATUS }, ...(exceptId ? { prd_id: { not: exceptId } } : {}) },
+    select: { prd_id: true },
+  });
+  if (duplicate) throw httpError(409, DUPLICATE_CODE);
+};
+
+/** Los principios activos se reemplazan enteros (no tienen clave natural); las vías, por diferencia. */
+const syncChildren = async (tx, prdId, ingredients, routeIds, currentRouteIds) => {
+  await tx.tbl_product_ingredients.deleteMany({ where: { prd_id: prdId } });
+  if (ingredients.length) {
+    await tx.tbl_product_ingredients.createMany({
+      data: ingredients.map((item, index) => ({ prd_id: prdId, pin_name: item.name, pin_concentration: item.concentration, pin_order: index + 1 })),
+    });
+  }
+  const toDelete = currentRouteIds.filter((id) => !routeIds.includes(id));
+  const toInsert = routeIds.filter((id) => !currentRouteIds.includes(id));
+  if (toDelete.length) await tx.tbl_product_routes.deleteMany({ where: { prd_id: prdId, adr_id: { in: toDelete } } });
+  if (toInsert.length) await tx.tbl_product_routes.createMany({ data: toInsert.map((adr_id) => ({ prd_id: prdId, adr_id })) });
+};
+
+/** Vista auditable: columnas más los hijos como texto. */
+const auditView = (data, ingredients, routeIds) => ({
+  ...data,
+  prd_sale_price: moneyText(data.prd_sale_price),
+  prd_vat_rate: percentText(data.prd_vat_rate),
+  ingredients: ingredientsText(ingredients),
+  routes: routeIds.join(","),
+});
+
+const idempotencyTarget = {
+  model: "tbl_products",
+  keyField: "prd_idempotency_key",
+  hashField: "prd_idempotency_hash",
+  ownerField: "prd_create_by",
+  replay: (row) => ({ message: "Producto creado.", prdId: row.prd_id }),
+};
+
+const loadCurrent = async (tx, prdId) => {
+  const before = await tx.tbl_products.findUnique({
+    where: { prd_id: prdId },
+    include: { tbl_product_ingredients: { orderBy: { pin_order: "asc" } }, tbl_product_routes: true },
+  });
+  if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
+  const ingredients = before.tbl_product_ingredients.map((i) => ({ name: i.pin_name, concentration: i.pin_concentration }));
+  const routeIds = before.tbl_product_routes.map((r) => r.adr_id).sort((a, b) => a - b);
+  return { data: before, ingredients, routeIds };
+};
+
+/** Crea (prdId 0 o ausente) o edita. `save` no toca el estado (DEC-020). */
+export const saveProduct = async ({ prdId, input, ctx, idempotencyKey }) => {
+  const { data, ingredients, routeIds } = resolveProduct(input);
+
+  if (!prdId) {
+    return runIdempotent({
+      target: idempotencyTarget,
+      key: idempotencyKey,
+      ownerId: ctx.useId,
+      payload: auditView(data, ingredients, routeIds),
+      execute: (idempotencyData) =>
+        withLockedTransaction(lockPlan(0, data, routeIds), async (tx) => {
+          await assertReferences(tx, data, routeIds, null);
+          await assertCodeAvailable(tx, data.prd_code);
+          const created = await tx.tbl_products.create({
+            data: { ...data, ...idempotencyData, sta_id: ACTIVE_STATUS, prd_create_by: ctx.useId, prd_update_by: ctx.useId },
+            select: { prd_id: true },
+          });
+          await syncChildren(tx, created.prd_id, ingredients, routeIds, []);
+          await writeAudit(tx, {
+            entity: AUDIT_ENTITIES.PRODUCT,
+            recordId: created.prd_id,
+            operation: AUDIT_OPERATIONS.CREATE,
+            ctx,
+            changes: diffFields({}, { ...auditView(data, ingredients, routeIds), sta_id: ACTIVE_STATUS }, AUDITED_FIELDS),
+          });
+          return { message: "Producto creado.", prdId: created.prd_id };
+        }),
+    });
+  }
+
+  return withLockedTransaction(
+    lockPlan(prdId, data, routeIds),
+    async (tx) => {
+      const before = await loadCurrent(tx, prdId);
+      if (before.data.pty_id !== data.pty_id) throw httpError(400, MESSAGES.typeChanged);
+      await assertReferences(tx, data, routeIds, before);
+      await assertCodeAvailable(tx, data.prd_code, prdId);
+      await tx.tbl_products.update({ where: { prd_id: prdId }, data: { ...data, prd_update_by: ctx.useId } });
+      await syncChildren(tx, prdId, ingredients, routeIds, before.routeIds);
+      const changes = diffFields(
+        auditView(before.data, before.ingredients, before.routeIds),
+        auditView(data, ingredients, routeIds),
+        AUDITED_FIELDS
+      );
+      if (changes.length) {
+        await writeAudit(tx, { entity: AUDIT_ENTITIES.PRODUCT, recordId: prdId, operation: AUDIT_OPERATIONS.UPDATE, ctx, changes });
+      }
+      return { message: "Producto actualizado." };
+    },
+    { idempotent: true }
+  );
+};
+
+export const changeStatusProduct = ({ prdId, staId, ctx }) =>
+  withLockedTransaction(
+    { PRODUCTO: prdId },
+    async (tx) => {
+      const before = await tx.tbl_products.findUnique({ where: { prd_id: prdId } });
+      if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
+      if (before.sta_id === staId) return { message: "El producto ya tenía ese estado." };
+      await tx.tbl_products.update({ where: { prd_id: prdId }, data: { sta_id: staId, prd_update_by: ctx.useId } });
+      await writeAudit(tx, {
+        entity: AUDIT_ENTITIES.PRODUCT,
+        recordId: prdId,
+        operation: AUDIT_OPERATIONS.CHANGE_STATUS,
+        ctx,
+        changes: diffFields(before, { sta_id: staId }, AUDITED_FIELDS),
+      });
+      return { message: staId === ACTIVE_STATUS ? "Producto activado." : "Producto desactivado." };
+    },
+    { idempotent: true }
+  );
+
+/**
+ * Eliminación lógica con evidencia (DEC-006). Cuando exista el inventario, aquí se rechaza el producto
+ * con lotes o movimientos (spec, regla 2).
+ */
+export const deleteProduct = ({ prdId, ctx }) =>
+  withLockedTransaction({ PRODUCTO: prdId }, async (tx) => {
+    const before = await tx.tbl_products.findUnique({ where: { prd_id: prdId } });
+    if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
+    await tx.tbl_products.update({
+      where: { prd_id: prdId },
+      data: { sta_id: DELETED_STATUS, prd_delete_by: ctx.useId, prd_delete_at: new Date(), prd_update_by: ctx.useId },
+    });
+    await writeAudit(tx, {
+      entity: AUDIT_ENTITIES.PRODUCT,
+      recordId: prdId,
+      operation: AUDIT_OPERATIONS.DELETE,
+      ctx,
+      changes: diffFields(before, { sta_id: DELETED_STATUS }, AUDITED_FIELDS),
+    });
+    return { message: "Producto eliminado." };
+  });

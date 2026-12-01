@@ -3,17 +3,33 @@ import express from "express";
 import authRoutes from "./auth/auth.routes.js";
 import healthRoutes from "./app/health/health.routes.js";
 import generalRoutes from "./app/general/general.routes.js";
+import settingsRoutes from "./app/settings/settings.routes.js";
 import usersRoutes from "./security/users/users.routes.js";
 import profilesRoutes from "./security/profiles/profiles.routes.js";
 import permissionsRoutes from "./security/permissions/permissions.routes.js";
+import productsRoutes from "./admin/products/products.routes.js";
+import categoriesRoutes from "./admin/categories/categories.routes.js";
+import brandsRoutes from "./admin/brands/brands.routes.js";
+import laboratoriesRoutes from "./admin/laboratories/laboratories.routes.js";
+import presentationsRoutes from "./admin/presentations/presentations.routes.js";
+import pharmaceuticalFormsRoutes from "./admin/pharmaceuticalForms/pharmaceuticalForms.routes.js";
+import administrationRoutesRoutes from "./admin/administrationRoutes/administrationRoutes.routes.js";
 
 const router = express.Router();
 
 router.use("/auth", authRoutes);
 router.use("/app/health", healthRoutes);
+router.use("/app/settings", settingsRoutes);
 router.use("/app", generalRoutes);
 router.use("/security/users", usersRoutes);
 router.use("/security/profiles", profilesRoutes);
 router.use("/security/permissions", permissionsRoutes);
+router.use("/admin/products", productsRoutes);
+router.use("/admin/categories", categoriesRoutes);
+router.use("/admin/brands", brandsRoutes);
+router.use("/admin/laboratories", laboratoriesRoutes);
+router.use("/admin/presentations", presentationsRoutes);
+router.use("/admin/pharmaceuticalForms", pharmaceuticalFormsRoutes);
+router.use("/admin/administrationRoutes", administrationRoutesRoutes);
 
 export default router;

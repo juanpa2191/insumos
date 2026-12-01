@@ -16,6 +16,17 @@ const MODELS = [
   "tbl_sessions",
   "tbl_login_attempts",
   "tbl_audit_log",
+  "tbl_product_types",
+  "tbl_categories",
+  "tbl_brands",
+  "tbl_laboratories",
+  "tbl_presentations",
+  "tbl_pharmaceutical_forms",
+  "tbl_administration_routes",
+  "tbl_products",
+  "tbl_product_ingredients",
+  "tbl_product_routes",
+  "tbl_settings",
 ];
 
 export const createPrismaMock = () => {

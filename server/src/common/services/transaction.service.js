@@ -19,14 +19,30 @@ export const LOCK_ORDER = Object.freeze([
   // — raíces del dominio del proyecto —
   "PERFIL",
   "USUARIO",
-  // — catálogos (DEC-019) —
+  // — catálogos (DEC-019): el producto primero, porque al guardarlo bloquea los catálogos que referencia —
+  "PRODUCTO",
+  "CATEGORIA",
+  "MARCA",
+  "LABORATORIO",
+  "PRESENTACION",
+  "FORMA_FARMACEUTICA",
+  "VIA_ADMINISTRACION",
   // — configuración —
+  "PARAMETRO",
 ]);
 
 /** Tabla y columna id de cada entidad bloqueable. Nombres fijos: nunca vienen de la petición. */
 export const LOCKABLE = Object.freeze({
   PERFIL: { table: "tbl_profiles", idColumn: "pro_id" },
   USUARIO: { table: "tbl_users", idColumn: "use_id" },
+  PRODUCTO: { table: "tbl_products", idColumn: "prd_id" },
+  CATEGORIA: { table: "tbl_categories", idColumn: "cat_id" },
+  MARCA: { table: "tbl_brands", idColumn: "bra_id" },
+  LABORATORIO: { table: "tbl_laboratories", idColumn: "lab_id" },
+  PRESENTACION: { table: "tbl_presentations", idColumn: "prs_id" },
+  FORMA_FARMACEUTICA: { table: "tbl_pharmaceutical_forms", idColumn: "phf_id" },
+  VIA_ADMINISTRACION: { table: "tbl_administration_routes", idColumn: "adr_id" },
+  PARAMETRO: { table: "tbl_settings", idColumn: "set_id" },
 });
 
 export const LOCK_WAIT_TIMEOUT_SECONDS = 3;

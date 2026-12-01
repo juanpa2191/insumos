@@ -23,4 +23,5 @@ La primera pantalla de catálogo tenía unas 280 líneas entre página y diálog
 
 ## Qué implica
 
+- **Implementado el 2026-12-01** con dos ajustes de interfaz: `permissionBase` (la ruta del permiso, `'admin.brands'`, que resuelve `useCanDo`) en lugar de la entrada del catálogo, y `createMasterApi` recibe también `idField`. `MasterPage` agrega solas las columnas de estado y última modificación.
 - Una pantalla de catálogo nuevo es su archivo de API más una página declarativa. Lo que `MasterPage` no cubre se agrega a `MasterPage` si sirve a varios, o se compone a mano con el motivo en la spec.

@@ -12,7 +12,9 @@ Estas decisiones mandan sobre las recomendaciones de las secciones 2 a 4 cuando 
 | Registro sanitario | **Un campo de texto en el producto.** No hay tabla de registros ni relación entre registros y productos: no se hace nada más con ese dato |
 | Precios | Las "listas" (lista 1, lista 4, lista final) son borradores manuales, no listas por cliente. **Cada producto tiene un precio de venta.** Los portafolios para enviar a los clientes se generan desde el sistema |
 | Precios dudosos | Se cargan como están y se revisan a mano (por ejemplo, el tubo 5.0 a 45.900 puede ser una caja x 10 o un error) |
-| Unidad de venta | **Un solo producto, manejado por unidad mínima** (ampolla, aguja). El empaque (caja x 5) es un dato del producto |
+| Unidad de venta | **Cada producto tiene una unidad de venta**: la caja de agujas es 1 unidad (las agujas solo se venden por caja). El contenido (x 100) es informativo |
+| Código | Lo escribe quien crea el producto. La carga inicial usa los códigos actuales; los repetidos se corrigen antes de cargar |
+| Exportar | Los productos se exportan a Excel con los filtros del listado |
 | IVA | Hoy no se cobra. Cada producto indica si lleva IVA; si lleva, la **tarifa es editable** (19 % por defecto). Los medicamentos veterinarios (ICA) van sin IVA |
 | Cadena de frío | Indicador sí o no en el producto, que se marca al crearlo |
 | Vencimiento | **No se bloquea la venta.** Se muestra un **aviso** para vender pronto los lotes que vencen dentro del umbral. El umbral es **único para todos los productos**, por defecto **6 meses**, y se puede cambiar |

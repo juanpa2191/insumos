@@ -8,6 +8,8 @@ import { STATUS } from "../../../src/common/constants/status.constants.js";
 import { mergeUniques, defineUniques } from "../../../src/common/constants/uniqueConstraints.constants.js";
 import { UNIQUES } from "../../../src/modules/main.uniques.js";
 import { SEED_PERMISSIONS, SEED_PAGES, assertSeedMatchesConstants } from "../../../prisma/seed.js";
+import { PRODUCT_TYPES } from "../../../src/common/constants/productTypes.constants.js";
+import { SETTINGS } from "../../../src/common/constants/settings.constants.js";
 
 const DATABASE = fileURLToPath(new URL("../../../../database", import.meta.url));
 const MODULES = fileURLToPath(new URL("../../../src/modules", import.meta.url));
@@ -35,6 +37,18 @@ describe("catálogos del código contra database/ y el seed", () => {
 
   it("los estados de las constantes coinciden con la migración", () => {
     for (const status of Object.values(STATUS)) expect(allSql).toContain(`(${status.id}, '${status.key}', '${status.name}')`);
+  });
+
+  it("los tipos de producto de las constantes coinciden con la migración", () => {
+    const bit = (flag) => (flag ? 1 : 0);
+    for (const t of Object.values(PRODUCT_TYPES)) {
+      const flags = [t.usesSerial, t.isMedication, t.tracksStock, t.defaultTracksLot, t.defaultTracksExpiry].map(bit).join(", ");
+      expect(allSql).toContain(`(${t.id}, '${t.key}', '${t.name}', ${flags})`);
+    }
+  });
+
+  it("los parámetros de las constantes están sembrados con su valor inicial", () => {
+    for (const s of Object.values(SETTINGS)) expect(allSql).toContain(`(${s.id}, '${s.key}', '${s.name}', '${s.defaultValue}')`);
   });
 
   it("todo índice UNIQUE de database/ tiene su mensaje declarado (DEC-036)", () => {
