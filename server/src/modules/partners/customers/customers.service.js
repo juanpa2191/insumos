@@ -4,7 +4,7 @@
 // (DEC-007), con las direcciones como un campo más del cliente.
 import { prisma } from "../../../common/configs/prismaClient.js";
 import { ACTIVE_STATUS, DELETED_STATUS, STATUS_NAMES } from "../../../common/constants/status.constants.js";
-import { IDENTITY_DOCUMENT_TYPES, identityDocumentTypeById } from "../../../common/constants/identityDocumentTypes.constants.js";
+import { identityDocumentTypeById } from "../../../common/constants/identityDocumentTypes.constants.js";
 import { withLockedTransaction, withTransaction } from "../../../common/services/transaction.service.js";
 import { runIdempotent } from "../../../common/services/idempotency.service.js";
 import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../../common/services/audit.service.js";
@@ -12,6 +12,7 @@ import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, pagina
 import { findExportRows, renderExport } from "../../../common/services/export.service.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
+import { assertMunicipalitiesExist } from "../references/references.service.js";
 import { addressesText, formatDocument, MESSAGES, PERSON_TYPE_NAMES, resolveCustomer } from "./customersTerms.js";
 
 /** Columnas auditadas, más las direcciones como texto ("addresses"). */
@@ -233,31 +234,6 @@ export const getCustomersSelect = async ({ includeId }) => {
   }));
 };
 
-/** Tipos de documento con sus indicadores: el formulario los usa para el dígito y el tipo de persona. */
-export const getDocumentTypes = () =>
-  Object.values(IDENTITY_DOCUMENT_TYPES).map((t) => ({
-    idtId: t.id,
-    key: t.key,
-    name: t.name,
-    usesCheckDigit: t.usesCheckDigit,
-    allowsLegalPerson: t.allowsLegalPerson,
-    numericOnly: t.numericOnly,
-  }));
-
-export const getDepartments = async () => {
-  const rows = await prisma.tbl_departments.findMany({ select: { dep_id: true, dep_name: true }, orderBy: { dep_name: "asc" } });
-  return rows.map((row) => ({ value: row.dep_id, label: row.dep_name }));
-};
-
-export const getMunicipalities = async ({ depId }) => {
-  const rows = await prisma.tbl_municipalities.findMany({
-    where: { dep_id: depId },
-    select: { mun_id: true, mun_name: true },
-    orderBy: { mun_name: "asc" },
-  });
-  return rows.map((row) => ({ value: row.mun_id, label: row.mun_name }));
-};
-
 // — Guardado —
 
 const assertDocumentAvailable = async (tx, data, exceptId) => {
@@ -271,12 +247,6 @@ const assertDocumentAvailable = async (tx, data, exceptId) => {
     select: { cus_id: true },
   });
   if (duplicate) throw httpError(409, MESSAGES.duplicateDocument);
-};
-
-const assertMunicipalities = async (tx, addresses) => {
-  const ids = [...new Set(addresses.map((a) => a.data.mun_id))];
-  const found = await tx.tbl_municipalities.findMany({ where: { mun_id: { in: ids } }, select: { mun_id: true } });
-  if (found.length !== ids.length) throw httpError(400, MESSAGES.unknownMunicipality);
 };
 
 /** Toda dirección que viene con cad_id es del cliente. */
@@ -321,7 +291,7 @@ export const saveCustomer = async ({ cusId, input, ctx, idempotencyKey }) => {
       payload: auditView(data, addressData),
       execute: (idempotencyData) =>
         withTransaction(async (tx) => {
-          await assertMunicipalities(tx, addresses);
+          await assertMunicipalitiesExist(tx, addressData.map((a) => a.mun_id));
           await assertDocumentAvailable(tx, data);
           const created = await tx.tbl_customers.create({
             data: { ...data, ...idempotencyData, sta_id: ACTIVE_STATUS, cus_create_by: ctx.useId, cus_update_by: ctx.useId },
@@ -350,7 +320,7 @@ export const saveCustomer = async ({ cusId, input, ctx, idempotencyKey }) => {
       if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
       const currentIds = before.tbl_customer_addresses.map((a) => a.cad_id);
       assertOwnAddresses(addresses, currentIds);
-      await assertMunicipalities(tx, addresses);
+      await assertMunicipalitiesExist(tx, addressData.map((a) => a.mun_id));
       await assertDocumentAvailable(tx, data, cusId);
       await tx.tbl_customers.update({ where: { cus_id: cusId }, data: { ...data, cus_update_by: ctx.useId } });
       await syncAddresses(tx, cusId, addresses, currentIds);

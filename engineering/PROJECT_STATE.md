@@ -28,10 +28,11 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Módulos | `auth`, `app/general` (menú), `app/health`, `security/users`, `security/profiles`, `security/permissions` | [`ARCHITECTURE.md`](ARCHITECTURE.md), "Módulos base" |
 | Catálogo de productos | `admin/products` (7 tipos, datos de medicamento, IVA, exportación a Excel y PDF) y 6 catálogos del patrón maestro: categorías, marcas, laboratorios, presentaciones, formas farmacéuticas, vías de administración | [Spec](../docs/specs/SPEC_CATALOGO_PRODUCTOS.md), DEC-039, DEC-020, DEC-021, DEC-027 |
 | Clientes | `partners/customers`: tipo de documento (NIT, CC, CE, pasaporte) con DV calculado por el servidor, tipo de persona, solicitante, varias direcciones de entrega con una principal en un municipio DANE (DIVIPOLA: 33 departamentos, 1.122 municipios), exportación a Excel y PDF. Probado en vivo por API el 2026-12-01; la pantalla, con lint y build | [Spec](../docs/specs/SPEC_CLIENTES.md), [desglose](../docs/specs/DESGLOSE_CLIENTES.md) |
+| Proveedores | `partners/suppliers`: mismos datos de identificación que el cliente, una dirección con municipio DANE, exportación. Tipos de documento y DIVIPOLA compartidos en `partners/references`. Probado en vivo por API el 2026-12-01 | [Spec](../docs/specs/SPEC_PROVEEDORES.md) |
 | Parámetros generales | `app/settings`: umbral del aviso de vencimiento (6 meses, editable) | Spec del catálogo |
 | Datos reales | 270 productos del portafolio cargados por los services (`server/scripts/importPortfolio.js`, extractor en `docs/info/carga/`), con 6 catálogos poblados | `docs/info/carga/revision.csv` |
 | Cliente | Diseño Dandelion (Mint) en claro y oscuro por usuario; login; inicio; usuarios y perfiles con filtros, pestañas por estado, tabla/tarjetas, diálogos, confirmación, asignación de permisos | DEC-038, DEC-029, FRONTEND_STANDARD |
-| Tests | Servidor: 24 suites, 186 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
+| Tests | Servidor: 27 suites, 200 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
 | CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`) | DEC-030, DEC-035 |
 
 ## Parcial
@@ -44,7 +45,7 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 
 | Área | Referencia |
 | --- | --- |
-| Módulos del dominio: proveedores, compras, inventario por lote, ventas y cuentas de cobro | DEC-039 |
+| Módulos del dominio: compras (con productos por proveedor y precio de compra), inventario por lote, ventas y cuentas de cobro | DEC-039 |
 | Facturación electrónica (a futuro, convive con la cuenta de cobro) | DEC-039 |
 | Recuperación de contraseña por correo (necesita `nodemailer` y `tbl_password_resets`) | DEC-004 |
 | Socket.IO (tiempo real, refresco de selectores) | ARCHITECTURE, "Tiempo real" |

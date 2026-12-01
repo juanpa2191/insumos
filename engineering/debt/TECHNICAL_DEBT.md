@@ -34,7 +34,6 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | Media | Revisar los productos cargados del portafolio con observaciones (147 de 270): vías o formas "SIN ESPECIFICAR", principios activos sin identificar, códigos con sufijo por repetidos, tipo cambiado por registro DM. 4 filas sin precio no se cargaron | `docs/info/carga/revision.csv` | Datos extraídos por heurística de texto libre | SPEC_CATALOGO_PRODUCTOS |
 | Media | Lotes y vencimientos del portafolio (262) guardados en `docs/info/carga/lotes.csv` sin cargar: no existe el inventario | `inventory/` | Se cargan con el inventario, junto con las cantidades y los costos | SPEC_CATALOGO_PRODUCTOS |
 | Media | Plantilla de correo de la cuenta de cobro y su envío al correo del cliente (`cus_email`), con el PDF adjunto. Necesita `nodemailer`, una cuenta SMTP y sus variables de entorno (dependencia nueva, con aprobación); sirve también para la recuperación de contraseña (DEC-004) | `billing/`, `common/services/` | Hoy la cuenta de cobro se envía a mano; el correo del cliente queda opcional hasta entonces | SPEC_CLIENTES |
-| Baja | `get_departments` y `get_municipalities` viven en el módulo de clientes; con proveedores pasan a un lugar compartido | `partners/customers/` | Evita duplicarlos en `partners/suppliers` | SPEC_CLIENTES |
 | Media | Las direcciones de entrega se borran físicamente al quitarlas del cliente; cuando `sales/` las referencie, la FK lo impedirá y el service deberá desactivarlas | `partners/customers/customers.service.js` | Un despacho no puede perder su dirección | SPEC_CLIENTES |
 
 ## Deriva entre código y documentos
@@ -49,6 +48,7 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | --- | --- | --- | --- | --- |
 | Media | El cliente no tiene runner de tests | `client/` | La verificación del cliente es lint, build y prueba manual | TESTING_STANDARD |
 | Baja | Sin pruebas automáticas de punta a punta (navegador) | `client/` | La verificación del 2026-12-01 fue con Chrome headless a mano | TESTING_STANDARD |
+| Baja | `requiredText` y `requiredId` arman "<label> es requerido." sin concordancia: con labels femeninos sale "La dirección es requerido." (también "La categoría es requerido." en productos) | `server/src/common/utils/validation.utils.js` | Mensaje al usuario final con error gramatical; corregirlo toca todos los módulos | SPEC_PROVEEDORES |
 | Baja | Bundle principal del cliente de ~780 kB (250 kB gzip) | `client/vite.config.js` | Primera carga más lenta; separar vendor (`manualChunks`) si crece | — |
 
 ## Limpieza

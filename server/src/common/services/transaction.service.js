@@ -19,8 +19,10 @@ export const LOCK_ORDER = Object.freeze([
   // — raíces del dominio del proyecto —
   "PERFIL",
   "USUARIO",
-  // — maestros: el cliente antes que el producto (una venta bloqueará el cliente y luego sus productos) —
+  // — maestros: cliente y proveedor antes que el producto (una venta o una compra bloqueará el
+  //   tercero y luego sus productos) —
   "CLIENTE",
+  "PROVEEDOR",
   // — catálogos (DEC-019): el producto primero, porque al guardarlo bloquea los catálogos que referencia —
   "PRODUCTO",
   "CATEGORIA",
@@ -38,6 +40,7 @@ export const LOCKABLE = Object.freeze({
   PERFIL: { table: "tbl_profiles", idColumn: "pro_id" },
   USUARIO: { table: "tbl_users", idColumn: "use_id" },
   CLIENTE: { table: "tbl_customers", idColumn: "cus_id" },
+  PROVEEDOR: { table: "tbl_suppliers", idColumn: "sup_id" },
   PRODUCTO: { table: "tbl_products", idColumn: "prd_id" },
   CATEGORIA: { table: "tbl_categories", idColumn: "cat_id" },
   MARCA: { table: "tbl_brands", idColumn: "bra_id" },

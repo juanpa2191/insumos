@@ -156,6 +156,7 @@ model tbl_status {
   tbl_presentations         tbl_presentations[]
   tbl_products              tbl_products[]
   tbl_profiles              tbl_profiles[]
+  tbl_suppliers             tbl_suppliers[]
   tbl_users                 tbl_users[]
 }
 
@@ -222,6 +223,9 @@ model tbl_users {
   tbl_profiles_updated              tbl_profiles[]              @relation("ProfileUpdatedBy")
   tbl_sessions                      tbl_sessions[]
   tbl_settings_updated              tbl_settings[]              @relation("SettingUpdatedBy")
+  tbl_suppliers_created             tbl_suppliers[]             @relation("SupplierCreatedBy")
+  tbl_suppliers_deleted             tbl_suppliers[]             @relation("SupplierDeletedBy")
+  tbl_suppliers_updated             tbl_suppliers[]             @relation("SupplierUpdatedBy")
   tbl_user_permissions              tbl_user_permissions[]
   created_by_user                   tbl_users?                  @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
   tbl_users_created                 tbl_users[]                 @relation("UserCreatedBy")
@@ -579,6 +583,7 @@ model tbl_identity_document_types {
   idt_uses_check_digit    Boolean         @default(false)
   idt_allows_legal_person Boolean         @default(false)
   tbl_customers           tbl_customers[]
+  tbl_suppliers           tbl_suppliers[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -589,6 +594,46 @@ model tbl_municipalities {
   mun_name               String                   @db.VarChar(80)
   tbl_customer_addresses tbl_customer_addresses[]
   tbl_departments        tbl_departments          @relation(fields: [dep_id], references: [dep_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_municipalities_dep_id")
+  tbl_suppliers          tbl_suppliers[]
 
   @@index([dep_id, mun_name], map: "idx_municipalities_department")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_suppliers {
+  sup_id                      Int                         @id @default(autoincrement())
+  idt_id                      Int
+  sup_document_number         String                      @db.VarChar(20)
+  sup_check_digit             String?                     @db.Char(1)
+  sup_person_type             String                      @db.VarChar(10)
+  sup_business_name           String                      @db.VarChar(150)
+  sup_trade_name              String?                     @db.VarChar(150)
+  sup_phone                   String?                     @db.VarChar(30)
+  sup_email                   String?                     @db.VarChar(120)
+  sup_address                 String                      @db.VarChar(200)
+  mun_id                      Int
+  sta_id                      Int                         @default(1)
+  sup_document_active         String?                     @unique(map: "uq_suppliers_document_active") @db.VarChar(32)
+  sup_create_by               Int?
+  sup_create_at               DateTime?                   @default(now()) @db.Timestamp(0)
+  sup_update_by               Int?
+  sup_update_at               DateTime?                   @default(now()) @db.Timestamp(0)
+  sup_delete_by               Int?
+  sup_delete_at               DateTime?                   @db.Timestamp(0)
+  sup_idempotency_key         String?                     @unique(map: "uq_suppliers_idempotency_key") @db.Char(36)
+  sup_idempotency_hash        String?                     @db.Char(64)
+  created_by_user             tbl_users?                  @relation("SupplierCreatedBy", fields: [sup_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_create_by")
+  deleted_by_user             tbl_users?                  @relation("SupplierDeletedBy", fields: [sup_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_delete_by")
+  tbl_identity_document_types tbl_identity_document_types @relation(fields: [idt_id], references: [idt_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_idt_id")
+  tbl_municipalities          tbl_municipalities          @relation(fields: [mun_id], references: [mun_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_mun_id")
+  tbl_status                  tbl_status                  @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_sta_id")
+  updated_by_user             tbl_users?                  @relation("SupplierUpdatedBy", fields: [sup_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_update_by")
+
+  @@index([sup_document_number], map: "idx_suppliers_document")
+  @@index([sta_id, sup_business_name], map: "idx_suppliers_status_name")
+  @@index([sup_create_by], map: "tbl_suppliers_create_by")
+  @@index([sup_delete_by], map: "tbl_suppliers_delete_by")
+  @@index([idt_id], map: "tbl_suppliers_idt_id")
+  @@index([mun_id], map: "tbl_suppliers_mun_id")
+  @@index([sup_update_by], map: "tbl_suppliers_update_by")
 }

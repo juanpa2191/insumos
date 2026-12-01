@@ -36,6 +36,8 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 107, pag_parent: 100, pag_name: "Vías de administración", pag_url: "/admin/administrationRoutes", pag_icon: "Route", pag_order: 7, pag_type: "item" },
   // 0020_seed_customer_pages_permissions.sql
   { pag_id: 200, pag_parent: 100, pag_name: "Clientes", pag_url: "/partners/customers", pag_icon: "Storefront", pag_order: 8, pag_type: "item" },
+  // 0022_seed_supplier_pages_permissions.sql
+  { pag_id: 201, pag_parent: 100, pag_name: "Proveedores", pag_url: "/partners/suppliers", pag_icon: "LocalShipping", pag_order: 9, pag_type: "item" },
 ]);
 
 /** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
@@ -80,6 +82,13 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 203, pag_id: 200, per_key: "partners.customers.delete", per_name: "Eliminar clientes" },
   { per_id: 204, pag_id: 200, per_key: "partners.customers.changeStatus", per_name: "Activar o desactivar clientes" },
   { per_id: 205, pag_id: 200, per_key: "partners.customers.export", per_name: "Exportar clientes" },
+  // 0022_seed_supplier_pages_permissions.sql
+  { per_id: 210, pag_id: 201, per_key: "partners.suppliers.view", per_name: "Ver proveedores" },
+  { per_id: 211, pag_id: 201, per_key: "partners.suppliers.create", per_name: "Crear proveedores" },
+  { per_id: 212, pag_id: 201, per_key: "partners.suppliers.edit", per_name: "Editar proveedores" },
+  { per_id: 213, pag_id: 201, per_key: "partners.suppliers.delete", per_name: "Eliminar proveedores" },
+  { per_id: 214, pag_id: 201, per_key: "partners.suppliers.changeStatus", per_name: "Activar o desactivar proveedores" },
+  { per_id: 215, pag_id: 201, per_key: "partners.suppliers.export", per_name: "Exportar proveedores" },
 ]);
 
 /** Qué permiso hace visible cada página del menú. */
@@ -96,6 +105,7 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 106, per_id: 150 },
   { pag_id: 107, per_id: 160 },
   { pag_id: 200, per_id: 200 },
+  { pag_id: 201, per_id: 210 },
 ]);
 
 const isViewPermission = (perKey) => perKey.endsWith(".view");

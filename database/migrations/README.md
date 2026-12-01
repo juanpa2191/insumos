@@ -28,3 +28,4 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D14 | `ck_customers_person_type`: persona `NATURAL` o `LEGAL` | `0018` |
 | INV-D15 | `ck_departments_code` / `ck_municipalities_code`: el id es el código DANE y el municipio pertenece al departamento de su código | `0017` |
 | INV-D16 | `ck_customer_addresses_flags`: principal 0/1 y orden ≥ 1 (al menos una y una sola principal: service) | `0019` |
+| INV-D17 | `uq_suppliers_document_active`: tipo + número de documento de proveedor único entre no eliminados | `0021` |

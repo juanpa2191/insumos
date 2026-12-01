@@ -24,6 +24,7 @@ export const PERMISSIONS = Object.freeze({
   // Terceros (DEC-039, docs/specs/SPEC_CLIENTES.md). Rango 200-299.
   partners: Object.freeze({
     customers: Object.freeze({ view: 200, create: 201, edit: 202, delete: 203, changeStatus: 204, export: 205 }),
+    suppliers: Object.freeze({ view: 210, create: 211, edit: 212, delete: 213, changeStatus: 214, export: 215 }),
   }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),

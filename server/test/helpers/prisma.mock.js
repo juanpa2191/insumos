@@ -32,6 +32,7 @@ const MODELS = [
   "tbl_municipalities",
   "tbl_customers",
   "tbl_customer_addresses",
+  "tbl_suppliers",
 ];
 
 export const createPrismaMock = () => {

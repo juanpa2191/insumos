@@ -217,16 +217,4 @@ describe("customers.service: listado, reporte y selectores", () => {
     prismaMock.tbl_customers.findMany.mockResolvedValue([{ cus_id: 4, cus_document_number: "890900608", cus_check_digit: "9", cus_business_name: "CLÍNICA", sta_id: 1 }]);
     await expect(service.getCustomersSelect({})).resolves.toEqual([{ value: 4, label: "890.900.608-9 · CLÍNICA", staId: 1 }]);
   });
-
-  it("los municipios salen del departamento pedido", async () => {
-    prismaMock.tbl_municipalities.findMany.mockResolvedValue([{ mun_id: 5001, mun_name: "MEDELLÍN" }]);
-    await expect(service.getMunicipalities({ depId: 5 })).resolves.toEqual([{ value: 5001, label: "MEDELLÍN" }]);
-    expect(prismaMock.tbl_municipalities.findMany.mock.calls[0][0].where).toEqual({ dep_id: 5 });
-  });
-
-  it("los tipos de documento salen con sus indicadores", () => {
-    const types = service.getDocumentTypes();
-    expect(types).toHaveLength(4);
-    expect(types.find((t) => t.key === "NIT")).toMatchObject({ usesCheckDigit: true, allowsLegalPerson: true });
-  });
 });

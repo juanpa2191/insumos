@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Stack, Typography } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
-import { customersApi, exportCustomersAPI, getDepartmentsAPI } from 'api/requests/customersApi';
+import { customersApi, exportCustomersAPI } from 'api/requests/customersApi';
+import { getDepartmentsAPI } from 'api/requests/referencesApi';
 import MasterPage from 'ui-component/extended/MasterPage';
 import { apiErrorMessage, showError } from 'services/ToastService';
 import CustomerDialog from './components/CustomerDialog';
-import { PERSON_TYPE_OPTIONS } from './customerOptions';
+import { PERSON_TYPE_OPTIONS } from '../partnerOptions';
 
 const COLUMNS = [
   {

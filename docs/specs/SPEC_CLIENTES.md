@@ -121,12 +121,11 @@ Sigue [`ENDPOINT_STANDARD`](../../engineering/standards/ENDPOINT_STANDARD.md) y 
 | `POST /export_customers` | `partners.customers.export` | Mismo cuerpo que el listado más `format` (`xlsx`/`pdf`), con `export.service.js` ([DEC-027](../../engineering/decisiones/DEC-027-reportes-listados.md)). Columnas: tipo, documento con DV, razón social, nombre comercial, persona, teléfono, correo, solicitante, dirección, municipio y departamento principales, estado |
 | `GET /get_customer?cusId=` | `partners.customers.view` | Cliente con sus direcciones (cada una con municipio y departamento) |
 | `GET /get_customers_select?includeId=` | solo sesión (DEC-018) | Activos para selectores: `value`, `label` = "documento · razón social", `staId` |
-| `GET /get_document_types` | solo sesión | Los cuatro tipos de documento con sus indicadores |
-| `GET /get_departments` | solo sesión | Los 33 departamentos por nombre: `{ value, label }` |
-| `GET /get_municipalities?depId=` | solo sesión | Municipios del departamento por nombre: `{ value, label }`. `depId` obligatorio |
 | `POST /save_customer` | `create` si `cusId` es 0, `edit` si no | Crea (idempotente, `Idempotency-Key`) o edita y sincroniza direcciones. Bloqueo `CLIENTE` |
 | `PUT /change_status_customer` | `partners.customers.changeStatus` | Activar o desactivar |
 | `PUT /delete_customer` | `partners.customers.delete` | Eliminación lógica. Cuando exista `sales/` o `billing/`, se bloqueará si tiene documentos |
+
+Tipos de documento, departamentos y municipios: desde proveedores viven en `/api/partners/references` (`get_document_types`, `get_departments`, `get_municipalities?depId=`), solo sesión ([SPEC_PROVEEDORES](SPEC_PROVEEDORES.md), "Piezas compartidas").
 
 `LOCK_ORDER`: se agrega `CLIENTE` justo antes de `PRODUCTO` (una venta bloqueará el cliente y después los productos; [ADR-0004](../../engineering/adr/0004-integridad-transaccional.md)). Bitácora: entidad `AUDIT_ENTITIES.CUSTOMER = "CLIENTE"`.
 

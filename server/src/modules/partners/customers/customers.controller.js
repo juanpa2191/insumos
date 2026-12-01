@@ -56,30 +56,6 @@ export const getCustomersSelectController = async (req, res, next) => {
   }
 };
 
-export const getDocumentTypesController = (_req, res, next) => {
-  try {
-    return res.status(200).json(service.getDocumentTypes());
-  } catch (err) {
-    return next(err);
-  }
-};
-
-export const getDepartmentsController = async (_req, res, next) => {
-  try {
-    return res.status(200).json(await service.getDepartments());
-  } catch (err) {
-    return next(err);
-  }
-};
-
-export const getMunicipalitiesController = async (req, res, next) => {
-  try {
-    return res.status(200).json(await service.getMunicipalities({ depId: req.query.depId }));
-  } catch (err) {
-    return next(err);
-  }
-};
-
 export const saveCustomerController = async (req, res, next) => {
   try {
     const cusId = req.body.cusId || 0;

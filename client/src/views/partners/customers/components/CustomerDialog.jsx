@@ -7,12 +7,10 @@
 //   departamento; una es la principal.
 // Las reglas las vuelve a aplicar el servidor (customersTerms.js), y el dígito que se guarda es el suyo.
 import PropTypes from 'prop-types';
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Controller, FormProvider, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Controller, FormProvider, useFieldArray, useForm } from 'react-hook-form';
 import {
-  Autocomplete,
   Button,
-  Divider,
   FormControlLabel,
   Grid,
   IconButton,
@@ -22,23 +20,21 @@ import {
   Radio,
   Stack,
   TextField,
-  Tooltip,
-  Typography
+  Tooltip
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { customersApi, getDepartmentsAPI, getDocumentTypesAPI, getMunicipalitiesAPI } from 'api/requests/customersApi';
+import { customersApi } from 'api/requests/customersApi';
+import { getDepartmentsAPI, getDocumentTypesAPI } from 'api/requests/referencesApi';
 import BaseDialog from 'ui-component/extended/BaseDialog';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
-import { PERSON_TYPE_OPTIONS, previewCheckDigit } from '../customerOptions';
+import { isEmail, maxLength, PERSON_TYPE_OPTIONS, previewCheckDigit } from '../../partnerOptions';
+import MunicipalityFields from '../../components/MunicipalityFields';
+import { Section, TextInput } from '../../components/FormFields';
+import useMunicipalities from '../../components/useMunicipalities';
 
 const MAX_ADDRESSES = 30;
-/** Forma básica de un correo (una @, sin espacios, dominio con punto); la validación final es del servidor. */
-const isEmail = (value) => {
-  const parts = value.split('@');
-  return parts.length === 2 && parts[0].length > 0 && !/\s/.test(value) && parts[1].includes('.') && !parts[1].startsWith('.') && !parts[1].endsWith('.');
-};
 
 const EMPTY_ADDRESS = { cadId: null, name: 'PRINCIPAL', address: '', depId: '', munId: null, phone: '', deliveryNotes: '', isMain: true };
 
@@ -100,56 +96,9 @@ const toForm = (data) => ({
   }))
 });
 
-function TextInput({ name, label, rules, required = false, grid = { xs: 12, sm: 6 }, ...props }) {
-  return (
-    <Grid size={grid}>
-      <Controller
-        name={name}
-        rules={rules}
-        render={({ field, fieldState }) => (
-          <TextField
-            {...field}
-            {...props}
-            value={field.value ?? ''}
-            fullWidth
-            label={label}
-            required={required}
-            error={Boolean(fieldState.error)}
-            helperText={fieldState.error?.message ?? props.helperText}
-          />
-        )}
-      />
-    </Grid>
-  );
-}
-
-TextInput.propTypes = {
-  name: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  rules: PropTypes.object,
-  required: PropTypes.bool,
-  grid: PropTypes.object,
-  helperText: PropTypes.node
-};
-
-function Section({ title }) {
-  return (
-    <Grid size={{ xs: 12 }}>
-      <Divider sx={{ mb: 1 }} />
-      <Typography variant="subtitle1">{title}</Typography>
-    </Grid>
-  );
-}
-
-Section.propTypes = { title: PropTypes.string.isRequired };
-
-const maxLength = (value) => ({ value, message: `Máximo ${value} caracteres.` });
 
 /** Una dirección de entrega: sede, dirección, departamento → municipio, teléfono e indicaciones. */
-function AddressRow({ index, departments, municipalitiesOf, loadMunicipalities, onMain, onRemove, canRemove }) {
-  const depId = useWatch({ name: `addresses.${index}.depId` });
-  const options = municipalitiesOf(depId);
-
+function AddressRow({ index, departments, municipalities, onMain, onRemove, canRemove }) {
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Grid container spacing={2}>
@@ -184,50 +133,7 @@ function AddressRow({ index, departments, municipalitiesOf, loadMunicipalities, 
           grid={{ xs: 12, sm: 8 }}
           rules={{ required: 'La dirección es requerida.', maxLength: maxLength(200) }}
         />
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <Controller
-            name={`addresses.${index}.depId`}
-            rules={{ required: 'El departamento es requerido.' }}
-            render={({ field, fieldState }) => (
-              <Autocomplete
-                options={departments}
-                value={departments.find((d) => d.value === Number(field.value)) ?? null}
-                onChange={(_e, option) => {
-                  field.onChange(option?.value ?? '');
-                  loadMunicipalities(option?.value);
-                }}
-                isOptionEqualToValue={(option, value) => option.value === value.value}
-                renderInput={(params) => (
-                  <TextField {...params} label="Departamento" required error={Boolean(fieldState.error)} helperText={fieldState.error?.message} />
-                )}
-              />
-            )}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <Controller
-            name={`addresses.${index}.munId`}
-            rules={{ required: 'El municipio es requerido.' }}
-            render={({ field, fieldState }) => (
-              <Autocomplete
-                options={options}
-                disabled={!depId}
-                value={options.find((m) => m.value === Number(field.value)) ?? null}
-                onChange={(_e, option) => field.onChange(option?.value ?? null)}
-                isOptionEqualToValue={(option, value) => option.value === value.value}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Municipio"
-                    required
-                    error={Boolean(fieldState.error)}
-                    helperText={fieldState.error?.message ?? (depId ? undefined : 'Elige primero el departamento.')}
-                  />
-                )}
-              />
-            )}
-          />
-        </Grid>
+        <MunicipalityFields prefix={`addresses.${index}.`} departments={departments} municipalities={municipalities} />
         <TextInput name={`addresses.${index}.phone`} label="Teléfono de la sede" grid={{ xs: 12, sm: 4 }} rules={{ maxLength: maxLength(30) }} />
         <TextInput
           name={`addresses.${index}.deliveryNotes`}
@@ -244,8 +150,7 @@ function AddressRow({ index, departments, municipalitiesOf, loadMunicipalities, 
 AddressRow.propTypes = {
   index: PropTypes.number.isRequired,
   departments: PropTypes.array.isRequired,
-  municipalitiesOf: PropTypes.func.isRequired,
-  loadMunicipalities: PropTypes.func.isRequired,
+  municipalities: PropTypes.object.isRequired,
   onMain: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
   canRemove: PropTypes.bool.isRequired
@@ -256,7 +161,7 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
   const [loading, setLoading] = useState(false);
   const [types, setTypes] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [municipalities, setMunicipalities] = useState({});
+  const municipalities = useMunicipalities();
   const idempotencyKey = useRef(null);
   const methods = useForm({ defaultValues: EMPTY });
   const { control, setValue, watch } = methods;
@@ -266,32 +171,12 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
   const type = useMemo(() => types.find((t) => t.idtId === Number(idtId)), [types, idtId]);
   const digit = type?.usesCheckDigit ? previewCheckDigit(documentNumber) : null;
 
-  const municipalitiesOf = useCallback((depId) => municipalities[Number(depId)] ?? [], [municipalities]);
-
-  /** Municipios de un departamento, una sola vez por apertura del diálogo. */
-  const loadMunicipalities = useCallback(
-    async (depId) => {
-      if (!depId || municipalities[depId]) return;
-      try {
-        const { data } = await getMunicipalitiesAPI(depId);
-        setMunicipalities((current) => ({ ...current, [depId]: data }));
-      } catch (err) {
-        showError(apiErrorMessage(err, 'No se pudieron cargar los municipios.'));
-      }
-    },
-    [municipalities]
-  );
-
   /** Tipos y departamentos, y los municipios de los departamentos que ya usa el cliente. */
   const loadOptions = async (depIds = []) => {
-    const [typesResponse, departmentsResponse, ...municipalityResponses] = await Promise.all([
-      getDocumentTypesAPI(),
-      getDepartmentsAPI(),
-      ...depIds.map((depId) => getMunicipalitiesAPI(depId))
-    ]);
+    municipalities.reset();
+    const [typesResponse, departmentsResponse] = await Promise.all([getDocumentTypesAPI(), getDepartmentsAPI(), municipalities.preload(depIds)]);
     setTypes(typesResponse.data);
     setDepartments(departmentsResponse.data);
-    setMunicipalities(Object.fromEntries(depIds.map((depId, i) => [depId, municipalityResponses[i].data])));
   };
 
   useImperativeHandle(ref, () => ({
@@ -473,8 +358,7 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
               <AddressRow
                 index={index}
                 departments={departments}
-                municipalitiesOf={municipalitiesOf}
-                loadMunicipalities={loadMunicipalities}
+                municipalities={municipalities}
                 onMain={setMain}
                 onRemove={removeAddress}
                 canRemove={addresses.fields.length > 1}

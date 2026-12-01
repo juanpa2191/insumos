@@ -1,58 +1,22 @@
-// Reglas puras del cliente (docs/specs/SPEC_CLIENTES.md): documento, dígito de verificación, tipo de
-// persona y direcciones de entrega. Sin Prisma ni BD: reciben los valores ya validados en forma por
-// customers.validation.js y devuelven los datos normalizados, o lanzan un 400 con el motivo. Las prueba
-// customersTerms.test.js sin mocks.
-import { identityDocumentTypeById } from "../../../common/constants/identityDocumentTypes.constants.js";
+// Reglas puras del cliente (docs/specs/SPEC_CLIENTES.md): direcciones de entrega y armado de los datos.
+// El documento (dígito de verificación, tipo de persona) sale de common/utils/identityDocument.utils.js.
+// Sin Prisma ni BD: reciben los valores ya validados en forma por customers.validation.js y devuelven
+// los datos normalizados, o lanzan un 400 con el motivo. Las prueba customersTerms.test.js sin mocks.
 import { httpError } from "../../../common/utils/httpError.utils.js";
+import { IDENTITY_MESSAGES, resolveIdentity } from "../../../common/utils/identityDocument.utils.js";
 
-export const PERSON_TYPES = Object.freeze({ NATURAL: "NATURAL", LEGAL: "LEGAL" });
-export const PERSON_TYPE_NAMES = Object.freeze({ NATURAL: "Natural", LEGAL: "Jurídica" });
+export { formatDocument, PERSON_TYPE_NAMES, PERSON_TYPES } from "../../../common/utils/identityDocument.utils.js";
 
 export const MESSAGES = Object.freeze({
+  ...IDENTITY_MESSAGES,
   notFound: "No se encontró el cliente.",
   duplicateDocument: "Ya existe un cliente con ese tipo y número de documento.",
-  unknownType: "El tipo de documento no existe.",
-  numericOnly: "El número de documento solo admite dígitos.",
-  alphanumeric: "El número de documento admite letras y números.",
-  nitTooLong: "El NIT admite hasta 15 dígitos, sin el dígito de verificación.",
   addressRequired: "El cliente necesita al menos una dirección de entrega.",
   singleMain: "Solo una dirección puede ser la principal.",
   foreignAddress: "Una de las direcciones no pertenece al cliente.",
-  unknownMunicipality: "El municipio no existe.",
 });
 
 const badRequest = (message) => httpError(400, message);
-
-/** Pesos de la DIAN para el dígito de verificación, aplicados de derecha a izquierda. */
-const DV_WEIGHTS = Object.freeze([3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71]);
-
-/** Dígito de verificación del NIT (módulo 11 de la DIAN). Recibe solo dígitos; devuelve un carácter. */
-export const checkDigit = (digits) => {
-  const reversed = [...String(digits)].reverse();
-  if (reversed.length > DV_WEIGHTS.length) throw badRequest(MESSAGES.nitTooLong);
-  const sum = reversed.reduce((total, digit, index) => total + Number(digit) * DV_WEIGHTS[index], 0);
-  const remainder = sum % 11;
-  return String(remainder > 1 ? 11 - remainder : remainder);
-};
-
-/** Quita puntos, guiones y espacios y pasa a mayúsculas; valida los caracteres según el tipo. */
-export const cleanDocument = (type, raw) => {
-  const clean = String(raw ?? "")
-    .replaceAll(/[\s.-]/g, "")
-    .toUpperCase();
-  if (type.numericOnly ? !/^\d+$/.test(clean) : !/^[A-Z0-9]+$/.test(clean)) {
-    throw badRequest(type.numericOnly ? MESSAGES.numericOnly : MESSAGES.alphanumeric);
-  }
-  return clean;
-};
-
-/** "900123456" + "7" → "900.123.456-7"; sin dígito, el número tal cual. */
-export const formatDocument = (number, digit) => {
-  if (digit === null || digit === undefined) return number;
-  const groups = [];
-  for (let end = number.length; end > 0; end -= 3) groups.unshift(number.slice(Math.max(end - 3, 0), end));
-  return `${groups.join(".")}-${digit}`;
-};
 
 /**
  * Al menos una dirección y exactamente una principal; con una sola, esa es la principal. El orden es
@@ -83,19 +47,16 @@ export const resolveAddresses = (addresses) => {
  * @returns {{ data: object, addresses: {cadId: number|null, data: object}[], type: object }}
  */
 export const resolveCustomer = (input) => {
-  const type = identityDocumentTypeById(input.idtId);
-  if (!type) throw badRequest(MESSAGES.unknownType);
-  const number = cleanDocument(type, input.documentNumber);
-  const personType = type.allowsLegalPerson && input.personType === PERSON_TYPES.LEGAL ? PERSON_TYPES.LEGAL : PERSON_TYPES.NATURAL;
+  const identity = resolveIdentity(input);
 
   return {
-    type,
+    type: identity.type,
     addresses: resolveAddresses(input.addresses),
     data: {
-      idt_id: type.id,
-      cus_document_number: number,
-      cus_check_digit: type.usesCheckDigit ? checkDigit(number) : null,
-      cus_person_type: personType,
+      idt_id: identity.type.id,
+      cus_document_number: identity.number,
+      cus_check_digit: identity.checkDigit,
+      cus_person_type: identity.personType,
       cus_business_name: input.businessName,
       cus_trade_name: input.tradeName || null,
       cus_phone: input.phone || null,

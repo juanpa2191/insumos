@@ -37,8 +37,6 @@ export const getCustomerSchema = [requiredId(query, "cusId", "El cliente")];
 
 export const getCustomersSelectSchema = [query("includeId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt()];
 
-export const getMunicipalitiesSchema = [requiredId(query, "depId", "El departamento")];
-
 export const saveCustomerSchema = [
   saveId("cusId"),
   requiredId(body, "idtId", "El tipo de documento"),
