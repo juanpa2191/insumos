@@ -27,6 +27,11 @@ const MODELS = [
   "tbl_product_ingredients",
   "tbl_product_routes",
   "tbl_settings",
+  "tbl_identity_document_types",
+  "tbl_departments",
+  "tbl_municipalities",
+  "tbl_customers",
+  "tbl_customer_addresses",
 ];
 
 export const createPrismaMock = () => {

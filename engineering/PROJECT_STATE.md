@@ -27,9 +27,11 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Listados | `paginate` con tope de 100, filtros en `AND`, orden por lista blanca, conteos por estado | DEC-013, DEC-022 |
 | Módulos | `auth`, `app/general` (menú), `app/health`, `security/users`, `security/profiles`, `security/permissions` | [`ARCHITECTURE.md`](ARCHITECTURE.md), "Módulos base" |
 | Catálogo de productos | `admin/products` (7 tipos, datos de medicamento, IVA, exportación a Excel y PDF) y 6 catálogos del patrón maestro: categorías, marcas, laboratorios, presentaciones, formas farmacéuticas, vías de administración | [Spec](../docs/specs/SPEC_CATALOGO_PRODUCTOS.md), DEC-039, DEC-020, DEC-021, DEC-027 |
+| Clientes | `partners/customers`: tipo de documento (NIT, CC, CE, pasaporte) con DV calculado por el servidor, tipo de persona, solicitante, varias direcciones de entrega con una principal en un municipio DANE (DIVIPOLA: 33 departamentos, 1.122 municipios), exportación a Excel y PDF. Probado en vivo por API el 2026-12-01; la pantalla, con lint y build | [Spec](../docs/specs/SPEC_CLIENTES.md), [desglose](../docs/specs/DESGLOSE_CLIENTES.md) |
 | Parámetros generales | `app/settings`: umbral del aviso de vencimiento (6 meses, editable) | Spec del catálogo |
+| Datos reales | 270 productos del portafolio cargados por los services (`server/scripts/importPortfolio.js`, extractor en `docs/info/carga/`), con 6 catálogos poblados | `docs/info/carga/revision.csv` |
 | Cliente | Diseño Dandelion (Mint) en claro y oscuro por usuario; login; inicio; usuarios y perfiles con filtros, pestañas por estado, tabla/tarjetas, diálogos, confirmación, asignación de permisos | DEC-038, DEC-029, FRONTEND_STANDARD |
-| Tests | Servidor: 22 suites, 154 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
+| Tests | Servidor: 24 suites, 186 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
 | CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`) | DEC-030, DEC-035 |
 
 ## Parcial
@@ -37,18 +39,17 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Área | Qué falta | Referencia |
 | --- | --- | --- |
 | Componentes del cliente | `MasterPage`, `MasterDialog` y `ExportButton` existen; `SearchSelect`, `MoneyField`, `DateField`, `FormSection`, `RouteDialog`… se construyen con el primer módulo que los necesite | [`FRONTEND_STANDARD`](standards/FRONTEND_STANDARD.md), "Estado en esta plantilla" |
-| Verificación en vivo del catálogo | Migraciones 0004–0015 sin aplicar contra MySQL, `prisma db pull` sin comparar con el `schema.prisma` escrito a mano, pantallas sin probar en el navegador | DESGLOSE_CATALOGO_PRODUCTOS |
 
 ## No implementado
 
 | Área | Referencia |
 | --- | --- |
-| Módulos del dominio: catálogos de insumos, proveedores y clientes, compras, inventario por lote, ventas y cuentas de cobro | DEC-039 |
+| Módulos del dominio: proveedores, compras, inventario por lote, ventas y cuentas de cobro | DEC-039 |
 | Facturación electrónica (a futuro, convive con la cuenta de cobro) | DEC-039 |
 | Recuperación de contraseña por correo (necesita `nodemailer` y `tbl_password_resets`) | DEC-004 |
 | Socket.IO (tiempo real, refresco de selectores) | ARCHITECTURE, "Tiempo real" |
 | Notificaciones | ARCHITECTURE, "Módulos base" |
-| Inventario, compras, ventas, cuentas de cobro, proveedores y clientes | DEC-039 |
+| Envío de la cuenta de cobro por correo con plantilla (necesita `nodemailer` y SMTP) | `debt/TECHNICAL_DEBT.md` |
 | Tareas programadas (`node-cron`) | ARCHITECTURE, "Procesos automáticos" |
 | Páginas puntuales por usuario (`tbl_user_pages`) | ADR-0003 |
 

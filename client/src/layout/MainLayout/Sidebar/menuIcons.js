@@ -13,6 +13,7 @@ import Route from '@mui/icons-material/Route';
 import Science from '@mui/icons-material/Science';
 import Security from '@mui/icons-material/Security';
 import Settings from '@mui/icons-material/Settings';
+import Storefront from '@mui/icons-material/Storefront';
 import ViewInAr from '@mui/icons-material/ViewInAr';
 
 const MENU_ICONS = {
@@ -29,6 +30,7 @@ const MENU_ICONS = {
   Science,
   Security,
   Settings,
+  Storefront,
   ViewInAr
 };
 

@@ -14,6 +14,7 @@ import { STATUS } from "../src/common/constants/status.constants.js";
 import { flattenPermissions } from "../src/common/constants/permissions.constants.js";
 import { PRODUCT_TYPES, productTypeRow } from "../src/common/constants/productTypes.constants.js";
 import { SETTINGS } from "../src/common/constants/settings.constants.js";
+import { IDENTITY_DOCUMENT_TYPES, identityDocumentTypeRow } from "../src/common/constants/identityDocumentTypes.constants.js";
 
 export const ADMIN_PROFILE_ID = 1;
 
@@ -33,6 +34,8 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 105, pag_parent: 100, pag_name: "Presentaciones", pag_url: "/admin/presentations", pag_icon: "ViewInAr", pag_order: 5, pag_type: "item" },
   { pag_id: 106, pag_parent: 100, pag_name: "Formas farmacéuticas", pag_url: "/admin/pharmaceuticalForms", pag_icon: "Medication", pag_order: 6, pag_type: "item" },
   { pag_id: 107, pag_parent: 100, pag_name: "Vías de administración", pag_url: "/admin/administrationRoutes", pag_icon: "Route", pag_order: 7, pag_type: "item" },
+  // 0020_seed_customer_pages_permissions.sql
+  { pag_id: 200, pag_parent: 100, pag_name: "Clientes", pag_url: "/partners/customers", pag_icon: "Storefront", pag_order: 8, pag_type: "item" },
 ]);
 
 /** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
@@ -70,6 +73,13 @@ export const SEED_PERMISSIONS = Object.freeze([
   ...masterPermissions(140, 105, "presentations", "presentaciones"),
   ...masterPermissions(150, 106, "pharmaceuticalForms", "formas farmacéuticas"),
   ...masterPermissions(160, 107, "administrationRoutes", "vías de administración"),
+  // 0020_seed_customer_pages_permissions.sql
+  { per_id: 200, pag_id: 200, per_key: "partners.customers.view", per_name: "Ver clientes" },
+  { per_id: 201, pag_id: 200, per_key: "partners.customers.create", per_name: "Crear clientes" },
+  { per_id: 202, pag_id: 200, per_key: "partners.customers.edit", per_name: "Editar clientes" },
+  { per_id: 203, pag_id: 200, per_key: "partners.customers.delete", per_name: "Eliminar clientes" },
+  { per_id: 204, pag_id: 200, per_key: "partners.customers.changeStatus", per_name: "Activar o desactivar clientes" },
+  { per_id: 205, pag_id: 200, per_key: "partners.customers.export", per_name: "Exportar clientes" },
 ]);
 
 /** Qué permiso hace visible cada página del menú. */
@@ -85,6 +95,7 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 105, per_id: 140 },
   { pag_id: 106, per_id: 150 },
   { pag_id: 107, per_id: 160 },
+  { pag_id: 200, per_id: 200 },
 ]);
 
 const isViewPermission = (perKey) => perKey.endsWith(".view");
@@ -110,6 +121,10 @@ const seedCatalogs = async (prisma) => {
   for (const productType of Object.values(PRODUCT_TYPES)) {
     const row = productTypeRow(productType);
     await prisma.tbl_product_types.upsert({ where: { pty_id: row.pty_id }, create: row, update: row });
+  }
+  for (const documentType of Object.values(IDENTITY_DOCUMENT_TYPES)) {
+    const row = identityDocumentTypeRow(documentType);
+    await prisma.tbl_identity_document_types.upsert({ where: { idt_id: row.idt_id }, create: row, update: row });
   }
   // Parámetros: crea la clave que falte con su valor inicial; nunca pisa el valor que eligió el usuario.
   for (const setting of Object.values(SETTINGS)) {

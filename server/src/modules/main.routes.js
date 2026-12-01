@@ -14,6 +14,7 @@ import laboratoriesRoutes from "./admin/laboratories/laboratories.routes.js";
 import presentationsRoutes from "./admin/presentations/presentations.routes.js";
 import pharmaceuticalFormsRoutes from "./admin/pharmaceuticalForms/pharmaceuticalForms.routes.js";
 import administrationRoutesRoutes from "./admin/administrationRoutes/administrationRoutes.routes.js";
+import customersRoutes from "./partners/customers/customers.routes.js";
 
 const router = express.Router();
 
@@ -31,5 +32,6 @@ router.use("/admin/laboratories", laboratoriesRoutes);
 router.use("/admin/presentations", presentationsRoutes);
 router.use("/admin/pharmaceuticalForms", pharmaceuticalFormsRoutes);
 router.use("/admin/administrationRoutes", administrationRoutesRoutes);
+router.use("/partners/customers", customersRoutes);
 
 export default router;

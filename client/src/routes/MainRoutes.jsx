@@ -19,6 +19,7 @@ const LaboratoryPage = Loadable(lazy(() => import('views/admin/laboratories/Labo
 const PresentationPage = Loadable(lazy(() => import('views/admin/presentations/PresentationPage')));
 const PharmaceuticalFormPage = Loadable(lazy(() => import('views/admin/pharmaceuticalForms/PharmaceuticalFormPage')));
 const AdministrationRoutePage = Loadable(lazy(() => import('views/admin/administrationRoutes/AdministrationRoutePage')));
+const CustomerPage = Loadable(lazy(() => import('views/partners/customers/CustomerPage')));
 const SettingsPage = Loadable(lazy(() => import('views/app/settings/SettingsPage')));
 
 const guarded = (permission, element) => <RequirePermission permission={permission}>{element}</RequirePermission>;
@@ -38,6 +39,7 @@ const MainRoutes = {
     { path: 'security/profiles', element: guarded('security.profiles.view', <ProfilePage />), handle: { title: 'Perfiles' } },
     { path: 'app/settings', element: guarded('app.settings.view', <SettingsPage />), handle: { title: 'Parámetros' } },
     { path: 'admin/products', element: guarded('admin.products.view', <ProductPage />), handle: { title: 'Productos' } },
+    { path: 'partners/customers', element: guarded('partners.customers.view', <CustomerPage />), handle: { title: 'Clientes' } },
     { path: 'admin/categories', element: guarded('admin.categories.view', <CategoryPage />), handle: { title: 'Categorías' } },
     { path: 'admin/brands', element: guarded('admin.brands.view', <BrandPage />), handle: { title: 'Marcas' } },
     { path: 'admin/laboratories', element: guarded('admin.laboratories.view', <LaboratoryPage />), handle: { title: 'Laboratorios' } },

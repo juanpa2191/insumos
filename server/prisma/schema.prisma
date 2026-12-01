@@ -150,6 +150,7 @@ model tbl_status {
   tbl_administration_routes tbl_administration_routes[]
   tbl_brands                tbl_brands[]
   tbl_categories            tbl_categories[]
+  tbl_customers             tbl_customers[]
   tbl_laboratories          tbl_laboratories[]
   tbl_pharmaceutical_forms  tbl_pharmaceutical_forms[]
   tbl_presentations         tbl_presentations[]
@@ -200,6 +201,9 @@ model tbl_users {
   tbl_categories_created            tbl_categories[]            @relation("CategoryCreatedBy")
   tbl_categories_deleted            tbl_categories[]            @relation("CategoryDeletedBy")
   tbl_categories_updated            tbl_categories[]            @relation("CategoryUpdatedBy")
+  tbl_customers_created             tbl_customers[]             @relation("CustomerCreatedBy")
+  tbl_customers_deleted             tbl_customers[]             @relation("CustomerDeletedBy")
+  tbl_customers_updated             tbl_customers[]             @relation("CustomerUpdatedBy")
   tbl_laboratories_created          tbl_laboratories[]          @relation("LaboratoryCreatedBy")
   tbl_laboratories_deleted          tbl_laboratories[]          @relation("LaboratoryDeletedBy")
   tbl_laboratories_updated          tbl_laboratories[]          @relation("LaboratoryUpdatedBy")
@@ -499,4 +503,92 @@ model tbl_settings {
   updated_by_user tbl_users? @relation("SettingUpdatedBy", fields: [set_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_settings_update_by")
 
   @@index([set_update_by], map: "tbl_settings_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_customer_addresses {
+  cad_id             Int                @id @default(autoincrement())
+  cus_id             Int
+  cad_name           String             @db.VarChar(80)
+  cad_address        String             @db.VarChar(200)
+  mun_id             Int
+  cad_phone          String?            @db.VarChar(30)
+  cad_delivery_notes String?            @db.VarChar(300)
+  cad_is_main        Boolean            @default(false)
+  cad_order          Int
+  tbl_customers      tbl_customers      @relation(fields: [cus_id], references: [cus_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customer_addresses_cus_id")
+  tbl_municipalities tbl_municipalities @relation(fields: [mun_id], references: [mun_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customer_addresses_mun_id")
+
+  @@index([cus_id, cad_order], map: "idx_customer_addresses_customer")
+  @@index([mun_id], map: "idx_customer_addresses_municipality")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_customers {
+  cus_id                      Int                         @id @default(autoincrement())
+  idt_id                      Int
+  cus_document_number         String                      @db.VarChar(20)
+  cus_check_digit             String?                     @db.Char(1)
+  cus_person_type             String                      @db.VarChar(10)
+  cus_business_name           String                      @db.VarChar(150)
+  cus_trade_name              String?                     @db.VarChar(150)
+  cus_phone                   String?                     @db.VarChar(30)
+  cus_email                   String?                     @db.VarChar(120)
+  cus_contact_name            String?                     @db.VarChar(120)
+  cus_contact_phone           String?                     @db.VarChar(30)
+  cus_notes                   String?                     @db.VarChar(500)
+  sta_id                      Int                         @default(1)
+  cus_document_active         String?                     @unique(map: "uq_customers_document_active") @db.VarChar(32)
+  cus_create_by               Int?
+  cus_create_at               DateTime?                   @default(now()) @db.Timestamp(0)
+  cus_update_by               Int?
+  cus_update_at               DateTime?                   @default(now()) @db.Timestamp(0)
+  cus_delete_by               Int?
+  cus_delete_at               DateTime?                   @db.Timestamp(0)
+  cus_idempotency_key         String?                     @unique(map: "uq_customers_idempotency_key") @db.Char(36)
+  cus_idempotency_hash        String?                     @db.Char(64)
+  tbl_customer_addresses      tbl_customer_addresses[]
+  created_by_user             tbl_users?                  @relation("CustomerCreatedBy", fields: [cus_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customers_create_by")
+  deleted_by_user             tbl_users?                  @relation("CustomerDeletedBy", fields: [cus_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customers_delete_by")
+  tbl_identity_document_types tbl_identity_document_types @relation(fields: [idt_id], references: [idt_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customers_idt_id")
+  tbl_status                  tbl_status                  @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customers_sta_id")
+  updated_by_user             tbl_users?                  @relation("CustomerUpdatedBy", fields: [cus_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_customers_update_by")
+
+  @@index([cus_document_number], map: "idx_customers_document")
+  @@index([sta_id, cus_business_name], map: "idx_customers_status_name")
+  @@index([cus_create_by], map: "tbl_customers_create_by")
+  @@index([cus_delete_by], map: "tbl_customers_delete_by")
+  @@index([idt_id], map: "tbl_customers_idt_id")
+  @@index([cus_update_by], map: "tbl_customers_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_departments {
+  dep_id             Int                  @id
+  dep_code           String               @unique(map: "uq_departments_code") @db.Char(2)
+  dep_name           String               @db.VarChar(60)
+  tbl_municipalities tbl_municipalities[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_identity_document_types {
+  idt_id                  Int             @id
+  idt_key                 String          @unique(map: "uq_identity_document_types_key") @db.VarChar(10)
+  idt_name                String          @db.VarChar(60)
+  idt_dian_code           String          @db.Char(2)
+  idt_uses_check_digit    Boolean         @default(false)
+  idt_allows_legal_person Boolean         @default(false)
+  tbl_customers           tbl_customers[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_municipalities {
+  mun_id                 Int                      @id
+  dep_id                 Int
+  mun_code               String                   @unique(map: "uq_municipalities_code") @db.Char(5)
+  mun_name               String                   @db.VarChar(80)
+  tbl_customer_addresses tbl_customer_addresses[]
+  tbl_departments        tbl_departments          @relation(fields: [dep_id], references: [dep_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_municipalities_dep_id")
+
+  @@index([dep_id, mun_name], map: "idx_municipalities_department")
 }

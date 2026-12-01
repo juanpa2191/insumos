@@ -47,9 +47,9 @@ jobs:
     env:
       DATABASE_URL: mysql://root:ci@127.0.0.1:3306/app_ci?allowPublicKeyRetrieval=true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: server/package.json
           cache: npm
@@ -104,9 +104,9 @@ jobs:
       JWT_SECRET: ci-only-not-a-secret-but-long-enough-32
       TZ: UTC
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: server/package.json
           cache: npm
@@ -149,9 +149,9 @@ jobs:
       VITE_APP_BASE_NAME: /
       VITE_API_URL: /api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: client/package.json
           cache: npm

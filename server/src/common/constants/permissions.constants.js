@@ -21,6 +21,10 @@ export const PERMISSIONS = Object.freeze({
     pharmaceuticalForms: Object.freeze({ view: 150, create: 151, edit: 152, delete: 153, changeStatus: 154 }),
     administrationRoutes: Object.freeze({ view: 160, create: 161, edit: 162, delete: 163, changeStatus: 164 }),
   }),
+  // Terceros (DEC-039, docs/specs/SPEC_CLIENTES.md). Rango 200-299.
+  partners: Object.freeze({
+    customers: Object.freeze({ view: 200, create: 201, edit: 202, delete: 203, changeStatus: 204, export: 205 }),
+  }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),
     profiles: Object.freeze({ view: 20, create: 21, edit: 22, delete: 23, changeStatus: 24, assign: 25 }),

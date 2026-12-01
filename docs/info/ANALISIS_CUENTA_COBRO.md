@@ -11,7 +11,7 @@
 | — | **Datos del emisor** | NIT, persona natural, régimen simplificado, "no declarante de IVA", "Formato N.04" | Parámetros de la empresa |
 | — | **Fecha** | Día · mes · año en casillas separadas | Fecha de emisión |
 | 1 | **Debe a** | Nombre del emisor, NIT y razón comercial | Parámetros de la empresa |
-| 2 | **Empresa solicitante** | NIT/CC, empresa, dirección, teléfono, solicitante del servicio | **Cliente** (`partners/`) y **contacto** que pidió |
+| 2 | **Empresa solicitante** | NIT/CC, empresa, dirección, teléfono, solicitante del servicio | **Cliente** (`partners/customers`): documento con DV, razón social, teléfono, la **dirección principal** (con municipio DANE) y el **solicitante**, que es un campo del cliente ([SPEC_CLIENTES](../specs/SPEC_CLIENTES.md)) |
 | 3 | **Descripción** | Tabla: ítem · por concepto de compra · valor · unidad · subtotal | **Líneas** del documento |
 | — | **Total** | Total en número grande | Suma de las líneas |
 | — | **Letras** | "CUATROCIENTOS TREINTA Y CUATRO MIL CIEN PESOS M/CTE" | Total convertido a letras |
@@ -41,7 +41,7 @@ El tramadol aparece como "unidad de empaque x 10 ampollas" a $15.000 con cantida
 4. **El sistema calcula los subtotales y el total.** La muestra tiene un error a mano: la última línea dice $25.600 × 1 = **$26.500**, y el total ($434.100) arrastra $900 de más. Calculado por el sistema, ese error no ocurre.
 5. **Total en letras**, en español y en pesos ("… PESOS M/CTE").
 6. **Datos de la empresa emisora configurables:** nombre, NIT, régimen, condición frente al IVA, descripción, dirección, teléfonos, correo, cuenta bancaria, texto legal, logo y firma. Se guardan en la tabla de parámetros generales (`tbl_settings`), cada uno con su clave.
-7. **Datos del cliente:** NIT/CC, razón social, dirección, teléfono, **contactos** (el "solicitante" es la persona que pidió) y **plazo de pago** en días.
+7. **Datos del cliente:** NIT/CC, razón social, dirección, teléfono y el **solicitante**. Decidido el 2026-12-01 ([SPEC_CLIENTES](../specs/SPEC_CLIENTES.md)): el solicitante es siempre la misma persona, así que es un campo del cliente y no una tabla de contactos; el cliente tiene varias direcciones de entrega y la cuenta de cobro imprime la principal. El plazo de pago es fijo (7 días), no va por cliente.
 8. **Con facturación electrónica**, el mismo documento suma IVA por línea, el CUFE y el QR de la DIAN. El diseño debe dejarle espacio a eso: tipo de documento y columnas de impuesto, vacías en la cuenta de cobro.
 9. **Generación en el servidor** con `pdfkit`, como un "reporte de un registro" ([DEC-027](../../engineering/decisiones/DEC-027-reportes-listados.md)), con encabezado y pie repetidos en cada página.
 
