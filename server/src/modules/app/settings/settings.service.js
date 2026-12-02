@@ -20,6 +20,10 @@ const toDto = (row) => {
     type: definition?.type ?? null,
     min: definition?.min ?? null,
     max: definition?.max ?? null,
+    maxLength: definition?.maxLength ?? null,
+    multiline: definition?.multiline ?? false,
+    required: definition?.required ?? true,
+    group: definition?.group ?? null,
     updatedAt: row.set_update_at,
     updatedByName: userFullName(row.updated_by_user),
   };

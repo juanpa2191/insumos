@@ -17,5 +17,7 @@ import customersUniques from "./partners/customers/customers.uniques.js";
 import suppliersUniques from "./partners/suppliers/suppliers.uniques.js";
 import purchasesUniques from "./purchasing/purchases/purchases.uniques.js";
 import stockUniques from "./inventory/stock/stock.uniques.js";
+import salesUniques from "./sales/sales/sales.uniques.js";
+import billingDocumentsUniques from "./billing/documents/documents.uniques.js";
 
-export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques, settingsUniques, productsUniques, categoriesUniques, brandsUniques, laboratoriesUniques, presentationsUniques, pharmaceuticalFormsUniques, administrationRoutesUniques, customersUniques, suppliersUniques, purchasesUniques, stockUniques);
+export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques, settingsUniques, productsUniques, categoriesUniques, brandsUniques, laboratoriesUniques, presentationsUniques, pharmaceuticalFormsUniques, administrationRoutesUniques, customersUniques, suppliersUniques, purchasesUniques, stockUniques, salesUniques, billingDocumentsUniques);

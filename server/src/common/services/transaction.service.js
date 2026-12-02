@@ -16,8 +16,12 @@ import { isDeadlock } from "../utils/dbErrors.utils.js";
  * posición y se registra en LOCKABLE (y se actualiza ADR-0004).
  */
 export const LOCK_ORDER = Object.freeze([
-  // — documentos: la compra antes que todo lo que toca (proveedor, productos, lotes) —
+  // — documentos: la compra y la venta antes que todo lo que tocan (tercero, productos, lotes);
+  //   ningún flujo bloquea las dos —
   "COMPRA",
+  "VENTA",
+  // — documentos de cobro: después de la venta de la que salen (SPEC_COBRO) —
+  "DOCUMENTO_COBRO",
   // — raíces del dominio del proyecto —
   "PERFIL",
   "USUARIO",
@@ -42,6 +46,8 @@ export const LOCK_ORDER = Object.freeze([
 /** Tabla y columna id de cada entidad bloqueable. Nombres fijos: nunca vienen de la petición. */
 export const LOCKABLE = Object.freeze({
   COMPRA: { table: "tbl_purchases", idColumn: "pur_id" },
+  VENTA: { table: "tbl_sales", idColumn: "sal_id" },
+  DOCUMENTO_COBRO: { table: "tbl_billing_documents", idColumn: "bdo_id" },
   PERFIL: { table: "tbl_profiles", idColumn: "pro_id" },
   USUARIO: { table: "tbl_users", idColumn: "use_id" },
   CLIENTE: { table: "tbl_customers", idColumn: "cus_id" },

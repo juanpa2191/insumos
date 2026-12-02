@@ -3,6 +3,7 @@
 import { body, header, query } from "express-validator";
 import { EDITABLE_STATUS_VALUES } from "../constants/status.constants.js";
 import { IDEMPOTENCY_HEADER } from "../services/idempotency.service.js";
+import { MONEY_PATTERN, PROFIT_PERCENT_PATTERN } from "./money.utils.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -90,3 +91,25 @@ export const queryId = (field, label = field) => requiredId(query, field, label)
 /** Formato de un reporte (DEC-027): xlsx o pdf. */
 export const exportFormatRule = (field = "format") =>
   body(field).isIn(["xlsx", "pdf"]).withMessage("El formato del reporte debe ser xlsx o pdf.");
+
+const asText = (value) => (typeof value === "number" ? String(value) : value);
+
+/** Importe opcional (nulo o vacío = sin valor), como texto con hasta 2 decimales. */
+export const optionalMoneyRule = (field, label) =>
+  body(field)
+    .optional({ values: "falsy" })
+    .customSanitizer(asText)
+    .isString()
+    .trim()
+    .matches(MONEY_PATTERN)
+    .withMessage(`${label} debe ser un número positivo con hasta 2 decimales, sin separador de miles.`);
+
+/** Porcentaje de ganancia opcional, con signo (SPEC_PRECIO_GANANCIA). El rango lo revisa el service. */
+export const optionalProfitPercentRule = (field) =>
+  body(field)
+    .optional({ values: "falsy" })
+    .customSanitizer(asText)
+    .isString()
+    .trim()
+    .matches(PROFIT_PERCENT_PATTERN)
+    .withMessage("El porcentaje de ganancia debe ser un número con hasta 2 decimales.");

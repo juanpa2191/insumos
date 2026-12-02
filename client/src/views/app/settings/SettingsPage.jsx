@@ -1,24 +1,38 @@
 // Parámetros generales (docs/specs/SPEC_CATALOGO_PRODUCTOS.md). Cada parámetro se edita por separado;
-// las claves y su rango los define el servidor (settings.constants.js). Sin permiso de edición, solo lectura.
+// las claves, su tipo, su rango y su sección los define el servidor (settings.constants.js). Sección
+// "Empresa: cuenta de cobro": los datos que imprime la cuenta de cobro, más el logo, la firma y el QR
+// (DESGLOSE_COBRO_ETAPA1). Sin permiso de edición, solo lectura.
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
-import { Button, CircularProgress, Grid, Stack, TextField, Typography } from '@mui/material';
+import { Button, CircularProgress, Divider, Grid, Stack, TextField, Typography } from '@mui/material';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { getSettingsAPI, saveSettingAPI } from 'api/requests/settingsApi';
 import useCanDo from 'hooks/useCanDo';
 import MainCard from 'ui-component/cards/MainCard';
 import LastModifiedCell from 'ui-component/extended/LastModifiedCell';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
+import CompanyImages from './CompanyImages';
 
 const HELP = {
-  EXPIRY_WARNING_MONTHS: 'Los lotes que vencen dentro de este plazo se muestran con aviso para venderlos pronto. Aplica a todos los productos.'
+  EXPIRY_WARNING_MONTHS: 'Los lotes que vencen dentro de este plazo se muestran con aviso para venderlos pronto. Aplica a todos los productos.',
+  PAYMENT_TERM_DAYS: 'Se imprime como "Plazo máximo de pago" y define la fecha de vencimiento de la cuenta.',
+  CHARGE_ACCOUNT_FIRST_NUMBER:
+    'La siguiente cuenta toma el mayor entre este número y la última emitida + 1. Súbelo si emitiste cuentas a mano; nunca reutiliza un número.',
+  COMPANY_DESCRIPTION: 'Texto del encabezado, junto al logo.',
+  CHARGE_ACCOUNT_LEGAL_TEXT: 'Garantías, devoluciones y aspectos legales, al final de la cuenta.'
 };
+
+const GENERAL = 'General';
 
 function SettingRow({ setting, canEdit, onSaved }) {
   const [value, setValue] = useState(setting.value);
   const [saving, setSaving] = useState(false);
   const changed = String(value).trim() !== setting.value;
-  const range = setting.type === 'integer' ? `Entre ${setting.min} y ${setting.max}.` : '';
+  const isText = setting.type === 'text';
+  let range = '';
+  if (setting.type === 'integer') range = `Entre ${setting.min} y ${setting.max}.`;
+  else if (isText) range = `${String(value).length} de ${setting.maxLength}${setting.required ? '' : ' · opcional'}`;
+  const wide = isText && setting.multiline;
 
   const save = async () => {
     setSaving(true);
@@ -35,25 +49,27 @@ function SettingRow({ setting, canEdit, onSaved }) {
 
   return (
     <Grid container spacing={2} sx={{ alignItems: 'center', py: 1 }}>
-      <Grid size={{ xs: 12, md: 6 }}>
+      <Grid size={{ xs: 12, md: wide ? 12 : 6 }}>
         <Typography variant="subtitle1">{setting.name}</Typography>
         <Typography variant="body2" color="text.secondary">
           {HELP[setting.key] ?? ''}
         </Typography>
       </Grid>
-      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+      <Grid size={{ xs: 12, sm: isText ? 12 : 6, md: wide ? 9 : 3 }}>
         <TextField
           fullWidth
           size="small"
           label="Valor"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => setValue(isText ? e.target.value.slice(0, setting.maxLength) : e.target.value)}
           disabled={!canEdit || saving}
           helperText={range}
+          multiline={wide}
+          minRows={wide ? 3 : undefined}
           slotProps={{ htmlInput: { inputMode: setting.type === 'integer' ? 'numeric' : 'text' } }}
         />
       </Grid>
-      <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+      <Grid size={{ xs: 12, sm: isText ? 12 : 6, md: 3 }}>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           {canEdit && (
             <Button variant="contained" onClick={save} disabled={!changed || saving}>
@@ -90,6 +106,9 @@ export default function SettingsPage() {
     load();
   }, [load]);
 
+  const canEdit = canDo('app.settings.edit');
+  const groups = [...settings.reduce((map, s) => map.set(s.group ?? GENERAL, [...(map.get(s.group ?? GENERAL) ?? []), s]), new Map())];
+
   return (
     <MainCard icon={SettingsIcon} title="Parámetros" description="Valores generales que cambian el comportamiento del sistema.">
       {loading ? (
@@ -97,8 +116,27 @@ export default function SettingsPage() {
           <CircularProgress />
         </Stack>
       ) : (
-        settings.map((setting) => (
-          <SettingRow key={`${setting.key}-${setting.value}`} setting={setting} canEdit={canDo('app.settings.edit')} onSaved={load} />
+        groups.map(([group, rows]) => (
+          <Stack key={group} sx={{ mb: 3 }}>
+            <Typography variant="h5" sx={{ mb: 0.5 }}>
+              {group}
+            </Typography>
+            <Divider sx={{ mb: 1 }} />
+            {rows.map((setting) => (
+              <SettingRow key={`${setting.key}-${setting.value}`} setting={setting} canEdit={canEdit} onSaved={load} />
+            ))}
+            {group !== GENERAL && (
+              <>
+                <Typography variant="subtitle1" sx={{ mt: 2 }}>
+                  Imágenes de la cuenta de cobro
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  PNG o JPG de hasta 500 KB.
+                </Typography>
+                <CompanyImages canEdit={canEdit} />
+              </>
+            )}
+          </Stack>
         ))
       )}
     </MainCard>

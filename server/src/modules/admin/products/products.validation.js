@@ -5,6 +5,8 @@ import {
   exportFormatRule,
   idempotencyKeyRule,
   isNewRecord,
+  optionalMoneyRule,
+  optionalProfitPercentRule,
   optionalText,
   paginationRules,
   requiredId,
@@ -66,6 +68,7 @@ export const saveProductSchema = [
     .trim()
     .matches(MONEY_PATTERN)
     .withMessage("El precio de venta debe ser un número positivo con hasta 2 decimales, sin separador de miles."),
+  optionalProfitPercentRule("profitPercent"),
   flag("hasVat", "Lleva IVA"),
   body("vatRate")
     .optional({ values: "null" })
@@ -102,3 +105,25 @@ export const getProductByBarcodeSchema = [scannedCode(query)];
 export const addProductBarcodeSchema = [requiredId(body, "prdId", "El producto"), scannedCode(body)];
 
 export const getProductSuppliersSchema = [requiredId(query, "prdId", "El producto")];
+
+// Vista previa del precio y el porcentaje (SPEC_PRECIO_GANANCIA): costo y uno de los dos.
+export const calculateSalePriceSchema = [
+  optionalMoneyRule("cost", "El costo"),
+  optionalProfitPercentRule("percent"),
+  optionalMoneyRule("price", "El precio de venta"),
+  body().custom((value) => {
+    const hasPercent = value.percent !== undefined && value.percent !== null && value.percent !== "";
+    const hasPrice = value.price !== undefined && value.price !== null && value.price !== "";
+    if (hasPercent === hasPrice) throw new Error("Envía el porcentaje o el precio de venta, uno de los dos.");
+    return true;
+  }),
+];
+
+// Historial de precios (SPEC_HISTORIAL_PRECIOS).
+export const getPriceHistorySchema = [requiredId(query, "prdId", "El producto")];
+
+export const paginationPriceChangesSchema = [
+  ...paginationRules(),
+  optionalText("search", "La búsqueda", 120),
+  body("trend").optional({ values: "falsy" }).isIn(["UP", "DOWN", "SAME"]).withMessage("Tendencia inválida."),
+];

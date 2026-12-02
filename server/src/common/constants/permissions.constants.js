@@ -13,7 +13,7 @@ export const PERMISSIONS = Object.freeze({
   }),
   // Catálogos del dominio (DEC-039, docs/specs/SPEC_CATALOGO_PRODUCTOS.md).
   admin: Object.freeze({
-    products: Object.freeze({ view: 100, create: 101, edit: 102, delete: 103, changeStatus: 104, export: 105 }),
+    products: Object.freeze({ view: 100, create: 101, edit: 102, delete: 103, changeStatus: 104, export: 105, editPrice: 106, priceHistory: 107 }),
     categories: Object.freeze({ view: 110, create: 111, edit: 112, delete: 113, changeStatus: 114 }),
     brands: Object.freeze({ view: 120, create: 121, edit: 122, delete: 123, changeStatus: 124 }),
     laboratories: Object.freeze({ view: 130, create: 131, edit: 132, delete: 133, changeStatus: 134 }),
@@ -33,6 +33,14 @@ export const PERMISSIONS = Object.freeze({
   // Inventario (DEC-039, docs/specs/SPEC_COMPRAS.md). Rango 400-499.
   inventory: Object.freeze({
     stock: Object.freeze({ view: 400, export: 401 }),
+  }),
+  // Ventas (DEC-039, docs/specs/SPEC_VENTAS.md). Rango 500-599.
+  sales: Object.freeze({
+    sales: Object.freeze({ view: 500, create: 501, delete: 502, dispatch: 503, cancel: 504, export: 505 }),
+  }),
+  // Cobro (DEC-039, docs/specs/SPEC_COBRO.md). Rango 600-699.
+  billing: Object.freeze({
+    documents: Object.freeze({ view: 600, issue: 601, cancel: 602 }),
   }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),

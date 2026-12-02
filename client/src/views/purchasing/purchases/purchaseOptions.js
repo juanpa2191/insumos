@@ -40,6 +40,12 @@ export const lineFromProduct = (product, extra = {}) => ({
   lotNumber: '',
   expiryDate: '',
   serials: [],
+  // Precio de venta (SPEC_PRECIO_GANANCIA): el actual del producto y el nuevo (vacío = no cambia).
+  currentSalePrice: product.salePrice ?? null,
+  currentProfitPercent: product.profitPercent ?? null,
+  newSalePrice: '',
+  newProfitPercent: '',
+  priceDriver: '',
   ...extra
 });
 
@@ -57,11 +63,19 @@ export const lineFromDetail = (line) => ({
   vatRate: line.vatRate,
   lotNumber: line.lotNumber ?? '',
   expiryDate: line.expiryDate ?? '',
-  serials: line.serials ?? []
+  serials: line.serials ?? [],
+  currentSalePrice: line.currentSalePrice,
+  currentProfitPercent: line.currentProfitPercent,
+  newSalePrice: line.newSalePrice ?? '',
+  newProfitPercent: line.newProfitPercent ?? '',
+  priceDriver: ''
 });
 
-/** Del formulario al cuerpo de save_purchase. */
-export const toPayload = (values) => ({
+/**
+ * Del formulario al cuerpo de save_purchase. El precio nuevo solo va con el permiso: sin él, el servidor
+ * conserva el que el borrador ya tenía.
+ */
+export const toPayload = (values, { canEditPrice = false } = {}) => ({
   purId: values.purId || 0,
   supId: values.supId,
   invoiceNumber: values.invoiceNumber.trim().toUpperCase(),
@@ -74,6 +88,7 @@ export const toPayload = (values) => ({
     vatRate: String(line.vatRate).trim() || '0',
     lotNumber: line.tracksLot ? line.lotNumber.trim().toUpperCase() || null : null,
     expiryDate: line.tracksExpiry ? line.expiryDate || null : null,
-    serials: line.usesSerial ? line.serials : []
+    serials: line.usesSerial ? line.serials : [],
+    ...(canEditPrice ? { newSalePrice: line.newSalePrice || null, newProfitPercent: line.newSalePrice ? line.newProfitPercent || null : null } : {})
   }))
 });

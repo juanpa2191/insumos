@@ -1,7 +1,17 @@
 // Forma de cada campo de compras (ENDPOINT_STANDARD, paso 3). Las reglas que dependen del producto o
 // del estado están en purchasesTerms.js.
 import { body, query } from "express-validator";
-import { exportFormatRule, idempotencyKeyRule, isNewRecord, optionalText, paginationRules, requiredId, saveId } from "../../../common/utils/validation.utils.js";
+import {
+  exportFormatRule,
+  idempotencyKeyRule,
+  isNewRecord,
+  optionalMoneyRule,
+  optionalProfitPercentRule,
+  optionalText,
+  paginationRules,
+  requiredId,
+  saveId,
+} from "../../../common/utils/validation.utils.js";
 import { MONEY_PATTERN, PERCENT_PATTERN } from "../../../common/utils/money.utils.js";
 import { MAX_LINES, MAX_SERIALS_PER_LINE, STATES } from "./purchasesTerms.js";
 
@@ -56,6 +66,8 @@ export const savePurchaseSchema = [
   body("lines.*.quantity").isInt({ min: 1, max: 1_000_000 }).withMessage("La cantidad debe ser un entero mayor que 0.").toInt(),
   body("lines.*.unitCost").customSanitizer(asText).isString().withMessage("El costo unitario es requerido.").trim().matches(MONEY_PATTERN).withMessage("El costo unitario debe ser un número positivo con hasta 2 decimales, sin separador de miles."),
   body("lines.*.vatRate").optional({ values: "null" }).customSanitizer(asText).isString().trim().matches(PERCENT_PATTERN).withMessage("La tarifa de IVA debe ser un número con hasta 2 decimales."),
+  optionalMoneyRule("lines.*.newSalePrice", "El precio de venta nuevo"),
+  optionalProfitPercentRule("lines.*.newProfitPercent"),
   upper(body("lines.*.lotNumber").optional({ values: "falsy" }).isString().trim().isLength({ max: 40 }).withMessage("El lote admite hasta 40 caracteres."))
     .optional({ values: "falsy" })
     .matches(LOT_PATTERN)

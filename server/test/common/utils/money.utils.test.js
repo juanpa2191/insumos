@@ -1,4 +1,16 @@
-import { isPercentInRange, MONEY_PATTERN, moneyText, PERCENT_PATTERN, percentText, toMoney } from "../../../src/common/utils/money.utils.js";
+import {
+  isPercentInRange,
+  isProfitPercentInRange,
+  markupFromPrice,
+  MONEY_PATTERN,
+  moneyText,
+  PERCENT_PATTERN,
+  percentText,
+  priceFromMarkup,
+  PROFIT_PERCENT_PATTERN,
+  toMoney,
+  weightedUnitCost,
+} from "../../../src/common/utils/money.utils.js";
 
 describe("money.utils (DEC-024)", () => {
   it("redondea medio hacia arriba solo cuando sobran decimales", () => {
@@ -31,5 +43,52 @@ describe("money.utils (DEC-024)", () => {
     expect(isPercentInRange("100")).toBe(true);
     expect(isPercentInRange("0")).toBe(false);
     expect(isPercentInRange("100.01")).toBe(false);
+  });
+});
+
+describe("weightedUnitCost", () => {
+  it("pondera por cantidad y redondea una vez", () => {
+    expect(weightedUnitCost([{ quantity: 10, unitCost: "1000" }, { quantity: 5, unitCost: "1300" }]).toFixed(2)).toBe("1100.00");
+    expect(weightedUnitCost([{ quantity: 2, unitCost: "1" }, { quantity: 1, unitCost: "2" }]).toFixed(2)).toBe("1.33");
+  });
+
+  it("una anulación resta su cantidad y su importe", () => {
+    expect(weightedUnitCost([{ quantity: 10, unitCost: "1000" }, { quantity: 5, unitCost: "1300" }, { quantity: -5, unitCost: "1300" }]).toFixed(2)).toBe("1000.00");
+  });
+
+  it("sin cantidad o sin costos: null", () => {
+    expect(weightedUnitCost([])).toBeNull();
+    expect(weightedUnitCost([{ quantity: 3, unitCost: null }])).toBeNull();
+    expect(weightedUnitCost([{ quantity: 4, unitCost: "10" }, { quantity: -4, unitCost: "10" }])).toBeNull();
+  });
+});
+
+describe("precio y porcentaje de ganancia (SPEC_PRECIO_GANANCIA)", () => {
+  test("el precio sale del costo y el porcentaje, redondeado a peso entero", () => {
+    expect(priceFromMarkup("50000.00", "20").toFixed(2)).toBe("60000.00");
+    // 33.333 × 1,2 = 39.999,6 → 40.000; 0,5 sube.
+    expect(priceFromMarkup("33333.00", "20").toFixed(2)).toBe("40000.00");
+    expect(priceFromMarkup("1001.00", "-50").toFixed(2)).toBe("501.00");
+    expect(priceFromMarkup("1000.00", "12.35").toFixed(2)).toBe("1124.00");
+  });
+
+  test("el porcentaje sale del precio con 2 decimales, también negativo", () => {
+    expect(markupFromPrice("50000.00", "60000").toFixed(2)).toBe("20.00");
+    expect(markupFromPrice("50000.00", "48500").toFixed(2)).toBe("-3.00");
+    expect(markupFromPrice("30000.00", "40000").toFixed(2)).toBe("33.33");
+  });
+
+  test("sin costo o fuera de rango no hay porcentaje", () => {
+    expect(markupFromPrice(null, "100")).toBeNull();
+    expect(markupFromPrice("0.00", "100")).toBeNull();
+    expect(markupFromPrice("100.00", "1000000")).toBeNull();
+  });
+
+  test("rango y formato del porcentaje de ganancia", () => {
+    expect(isProfitPercentInRange("-99.99")).toBe(true);
+    expect(isProfitPercentInRange("999.99")).toBe(true);
+    expect(isProfitPercentInRange("-100")).toBe(false);
+    expect(PROFIT_PERCENT_PATTERN.test("-3.5")).toBe(true);
+    expect(PROFIT_PERCENT_PATTERN.test("1000")).toBe(false);
   });
 });

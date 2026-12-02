@@ -43,6 +43,14 @@ const MODELS = [
   "tbl_inventory_movements",
   "tbl_inventory_serials",
   "tbl_supplier_products",
+  "tbl_sales",
+  "tbl_sale_lines",
+  "tbl_sale_line_serials",
+  "tbl_sale_status_history",
+  "tbl_billing_documents",
+  "tbl_billing_document_lines",
+  "tbl_billing_document_history",
+  "tbl_company_images",
 ];
 
 export const createPrismaMock = () => {

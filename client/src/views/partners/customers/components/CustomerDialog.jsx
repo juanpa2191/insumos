@@ -1,5 +1,6 @@
 // Diálogo de cliente (docs/specs/SPEC_CLIENTES.md). Misma interfaz que MasterDialog (newItem /
-// editItem) para usarse en MasterPage. Tres secciones:
+// editItem) para usarse en MasterPage; también se abre desde la venta para crear un cliente sin salir de
+// ella (`newItem({ businessName })` y `onCreated(cusId)`). Tres secciones:
 // - Identificación: el tipo de documento decide si hay dígito de verificación (se muestra en vivo) y si
 //   se puede elegir persona jurídica;
 // - Contacto: teléfono, correo y el solicitante del servicio que imprime la cuenta de cobro;
@@ -156,7 +157,7 @@ AddressRow.propTypes = {
   canRemove: PropTypes.bool.isRequired
 };
 
-const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
+const CustomerDialog = forwardRef(function CustomerDialog({ onSaved, onCreated }, ref) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [types, setTypes] = useState([]);
@@ -180,9 +181,10 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
   };
 
   useImperativeHandle(ref, () => ({
-    async newItem() {
+    // `initial` precarga lo escrito en el buscador de la venta (razón social o documento).
+    async newItem(initial = {}) {
       idempotencyKey.current = newIdempotencyKey();
-      methods.reset(EMPTY);
+      methods.reset({ ...EMPTY, ...initial });
       setOpen(true);
       setLoading(true);
       try {
@@ -235,7 +237,8 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
       const { data } = await customersApi.save(toPayload(values), idempotencyKey.current);
       showSuccess(data.message);
       setOpen(false);
-      onSaved();
+      onSaved?.();
+      if (!values.cusId && data.cusId) onCreated?.(data.cusId);
     } catch (err) {
       showError(apiErrorMessage(err, 'No se pudo guardar el cliente.'));
     }
@@ -380,6 +383,10 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
   );
 });
 
-CustomerDialog.propTypes = { onSaved: PropTypes.func.isRequired };
+CustomerDialog.propTypes = {
+  onSaved: PropTypes.func,
+  /** Al crear (no al editar), con el id del cliente nuevo: la venta lo deja elegido. */
+  onCreated: PropTypes.func
+};
 
 export default CustomerDialog;

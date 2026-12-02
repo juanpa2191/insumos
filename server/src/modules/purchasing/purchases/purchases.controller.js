@@ -2,12 +2,13 @@ import * as service from "./purchases.service.js";
 import { auditContext } from "../../../common/services/audit.service.js";
 import { IDEMPOTENCY_HEADER } from "../../../common/services/idempotency.service.js";
 import { sendExport } from "../../../common/services/export.service.js";
+import { canEditSalePrice } from "../../admin/products/products.service.js";
 
 // El controller solo lee req, arma el contexto desde req.user y delega errores con next(err).
 // El autor nunca sale del body (DEC-005).
 
 const INPUT_FIELDS = ["supId", "invoiceNumber", "invoiceDate", "notes", "lines"];
-const LINE_FIELDS = ["prdId", "quantity", "unitCost", "vatRate", "lotNumber", "expiryDate", "serials"];
+const LINE_FIELDS = ["prdId", "quantity", "unitCost", "vatRate", "lotNumber", "expiryDate", "serials", "newSalePrice", "newProfitPercent"];
 
 const handle = (work, status = 200) => async (req, res, next) => {
   try {
@@ -38,10 +39,11 @@ export const exportPurchasesController = async (req, res, next) => {
 };
 
 export const savePurchaseController = handle(
-  (req) => {
+  async (req) => {
     const input = Object.fromEntries(INPUT_FIELDS.map((field) => [field, req.body[field]]));
     input.lines = (req.body.lines ?? []).map((line) => Object.fromEntries(LINE_FIELDS.map((field) => [field, line?.[field]])));
-    return service.savePurchase({ purId: req.body.purId || 0, input, ctx: auditContext(req), idempotencyKey: keyOf(req) });
+    const canEditPrice = await canEditSalePrice(req.user);
+    return service.savePurchase({ purId: req.body.purId || 0, input, canEditPrice, ctx: auditContext(req), idempotencyKey: keyOf(req) });
   },
   (req) => (req.body.purId ? 200 : 201)
 );

@@ -6,7 +6,8 @@
 // Extensiones: `dialog` (un diálogo propio con la misma interfaz que MasterDialog: newItem() y
 // editItem(row)), `exportRequest` (botón Exportar, DEC-027, con su permiso `<base>.export`) y
 // `filterOptionsRequest` (DEC-040: los campos de filtro con `facet: true` toman sus opciones del
-// servidor, según los datos y los demás filtros, y se vuelven a pedir con cada recarga del listado).
+// servidor, según los datos y los demás filtros, y se vuelven a pedir con cada recarga del listado) y
+// `extraActions` ((row) => acciones propias del catálogo, antes de las de siempre).
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Stack } from '@mui/material';
@@ -57,7 +58,8 @@ export default function MasterPage({
   dialog: CustomDialog,
   exportRequest,
   exportFileName,
-  filterOptionsRequest
+  filterOptionsRequest,
+  extraActions
 }) {
   const canDo = useCanDo();
   const dialog = useRef(null);
@@ -109,6 +111,7 @@ export default function MasterPage({
       const active = row.staId === STATUS.ACTIVE;
       const id = row[api.idField];
       return [
+        ...(extraActions ? extraActions(row) : []),
         {
           label: 'Editar',
           icon: <EditIcon fontSize="small" />,
@@ -144,7 +147,7 @@ export default function MasterPage({
         }
       ];
     },
-    [api, canDo, feminine, label, permissionBase, rowLabel, run, the]
+    [api, canDo, extraActions, feminine, label, permissionBase, rowLabel, run, the]
   );
 
   const canCreate = canDo(`${permissionBase}.create`);
@@ -237,5 +240,6 @@ MasterPage.propTypes = {
   dialog: PropTypes.elementType,
   exportRequest: PropTypes.func,
   exportFileName: PropTypes.string,
-  filterOptionsRequest: PropTypes.func
+  filterOptionsRequest: PropTypes.func,
+  extraActions: PropTypes.func
 };

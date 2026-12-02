@@ -51,7 +51,7 @@ const KardexDialog = forwardRef(function KardexDialog(_props, ref) {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2">{m.typeName}</Typography>
                   <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
-                    {[m.document, m.supplierName].filter(Boolean).join(' · ')}
+                    {[m.document, m.supplierName, m.customerName].filter(Boolean).join(' · ')}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" component="div">
                     {m.createdByName} · {fDateTime(m.createdAt)}

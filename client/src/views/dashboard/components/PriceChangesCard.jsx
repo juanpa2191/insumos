@@ -1,0 +1,102 @@
+// Inicio: "Variación de precios" (docs/specs/SPEC_HISTORIAL_PRECIOS.md). Los productos comprados con su
+// último costo, cuánto subió o bajó frente a la compra anterior y su precio de venta actual; tocar uno
+// abre su historial. Solo con admin.products.priceHistory.
+import { useMemo, useRef, useState } from 'react';
+import { Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import { paginationPriceChangesAPI } from 'api/requests/productsApi';
+import useServerList from 'hooks/useServerList';
+import MainCard from 'ui-component/cards/MainCard';
+import DataTable from 'ui-component/extended/DataTable';
+import SearchInput from 'ui-component/forms/SearchInput';
+import { fDateOnly } from 'utils/formatDate';
+import { fMoneyText, fPercentText } from 'utils/formatMoney';
+import PriceHistoryDialog from 'views/admin/products/components/PriceHistoryDialog';
+import PriceVariation from 'views/admin/products/components/PriceVariation';
+
+const TRENDS = [
+  { value: '', label: 'Todos' },
+  { value: 'UP', label: 'Subieron' },
+  { value: 'DOWN', label: 'Bajaron' },
+  { value: 'SAME', label: 'Igual' }
+];
+
+const COLUMNS = [
+  {
+    field: 'name',
+    headerName: 'Producto',
+    mobile: 'title',
+    render: (row) => (
+      <Stack sx={{ minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+          {row.code} · {row.name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          {[fDateOnly(row.lastPurchaseDate), row.supplierName].filter(Boolean).join(' · ')}
+        </Typography>
+      </Stack>
+    )
+  },
+  { field: 'lastCost', headerName: 'Último costo', align: 'right', render: (row) => fMoneyText(row.lastCost) },
+  { field: 'previousCost', headerName: 'Anterior', align: 'right', render: (row) => fMoneyText(row.previousCost) },
+  { field: 'variationPercent', headerName: 'Variación', align: 'right', mobile: 'badge', render: (row) => <PriceVariation value={row.variationPercent} /> },
+  {
+    field: 'salePrice',
+    headerName: 'Precio de venta',
+    align: 'right',
+    render: (row) => (
+      <Stack sx={{ alignItems: { xs: 'flex-start', md: 'flex-end' } }}>
+        <span>{fMoneyText(row.salePrice)}</span>
+        {row.marginPercent && (
+          <Typography variant="caption" color={row.marginPercent.startsWith('-') ? 'error.main' : 'text.secondary'} sx={{ whiteSpace: 'nowrap' }}>
+            {row.marginPercent.startsWith('-') ? `${fPercentText(row.marginPercent.slice(1))} por debajo` : `gana ${fPercentText(row.marginPercent)}`}
+          </Typography>
+        )}
+      </Stack>
+    )
+  }
+];
+
+export default function PriceChangesCard() {
+  const history = useRef(null);
+  const [search, setSearch] = useState('');
+  const [trend, setTrend] = useState('');
+  const filters = useMemo(() => ({ ...(search ? { search } : {}), ...(trend ? { trend } : {}) }), [search, trend]);
+  const list = useServerList(paginationPriceChangesAPI, { filters, defaultSort: 'lastPurchaseDate', defaultOrder: -1 });
+
+  return (
+    <MainCard icon={TimelineIcon} title="Variación de precios" description="Lo que cuesta comprar cada producto frente a la compra anterior.">
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mb: 1, justifyContent: 'space-between', alignItems: { md: 'center' } }}>
+        <SearchInput onSearch={setSearch} placeholder="Código o nombre" label="Buscar producto" sx={{ width: { xs: '100%', md: 280 } }} />
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={trend}
+          onChange={(_e, value) => value !== null && setTrend(value)}
+          aria-label="Tendencia del costo"
+          sx={{ flexWrap: 'wrap' }}
+        >
+          {TRENDS.map((t) => (
+            <ToggleButton key={t.value} value={t.value} sx={{ minHeight: 40, px: 1.5 }}>
+              {t.label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Stack>
+      <DataTable
+        columns={COLUMNS}
+        rows={list.rows}
+        rowKey="prdId"
+        total={list.total}
+        page={list.page}
+        rowsPerPage={list.rowsPerPage}
+        onPageChange={list.setPage}
+        onRowsPerPageChange={list.setRowsPerPage}
+        loading={list.loading}
+        actions={(row) => [{ label: 'Historial de precios', icon: <TimelineIcon fontSize="small" />, tone: 'info', onClick: () => history.current.show(row.prdId) }]}
+        emptyMessage={search || trend ? 'Ningún producto coincide.' : 'Todavía no hay compras confirmadas.'}
+      />
+      <PriceHistoryDialog ref={history} />
+    </MainCard>
+  );
+}

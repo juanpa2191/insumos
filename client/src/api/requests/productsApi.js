@@ -22,4 +22,13 @@ export const getProductByBarcodeAPI = (code) => httpCliente.get('/admin/products
 export const addProductBarcodeAPI = (prdId, code) => httpCliente.post('/admin/products/add_product_barcode', { prdId, code });
 
 /** Proveedores del producto con su último costo. */
+/** Vista previa del precio de venta y el porcentaje de ganancia: { cost, percent } o { cost, price } (SPEC_PRECIO_GANANCIA). */
+export const calculateSalePriceAPI = (body) => httpCliente.post('/admin/products/calculate_sale_price', body);
+
 export const getProductSuppliersAPI = (prdId) => httpCliente.get('/admin/products/get_product_suppliers', { params: { prdId } });
+
+/** Historial de precios de un producto: compras confirmadas y cambios del precio de venta (SPEC_HISTORIAL_PRECIOS). */
+export const getPriceHistoryAPI = (prdId) => httpCliente.get('/admin/products/get_price_history', { params: { prdId } });
+
+/** Productos comprados con su último costo y la variación frente a la compra anterior (inicio). */
+export const paginationPriceChangesAPI = (params) => httpCliente.post('/admin/products/pagination_price_changes', params);

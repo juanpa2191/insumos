@@ -18,7 +18,7 @@ const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
 let refreshing = null;
 
 export const refreshSession = () => {
-  refreshing ??= httpCliente.post('/auth/refresh', null, { _skipRefresh: true }).finally(() => {
+  refreshing ??= httpCliente.post('/auth/refresh', {}, { _skipRefresh: true }).finally(() => {
     refreshing = null;
   });
   return refreshing;

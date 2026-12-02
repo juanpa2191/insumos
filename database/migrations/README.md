@@ -36,3 +36,14 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D22 | `uq_inventory_lots_product_number`: un lote por producto y número (INV-I2) | `0024` |
 | INV-D23 | `ck_inventory_movements_quantity`: una entrada suma y una anulación resta (nunca 0) | `0024` |
 | INV-D24 | `uq_inventory_serials_active`: serial único por producto entre no anulados (INV-I6) | `0024` |
+| INV-D25 | `ck_sales_state`, `ck_sales_dispatched_at`, `ck_sales_delete_draft`, `ck_sales_amounts`: estado del workflow, fecha de despacho ⇔ no borrador (INV-V1), solo un borrador se elimina, importes ≥ 0 | `0026` |
+| INV-D26 | `ck_sale_lines_values`: cantidad ≥ 1, precio ≥ 0, IVA entre 0 y 100, total = subtotal + IVA; `ck_sale_status_history_states` | `0026` |
+| INV-D27 | `ck_inventory_movements_type` y `ck_inventory_movements_quantity` ampliados: `PURCHASE` y `SALE_CANCEL` suman, `PURCHASE_CANCEL` y `SALE` restan (nunca 0) | `0026` |
+| INV-D28 | `ck_customer_addresses_active`: una dirección inactiva no puede ser la principal | `0026` |
+| INV-D29 | `ck_products_profit_percent`: el porcentaje de ganancia de referencia está entre −99,99 y 999,99 | `0028` |
+| INV-D30 | `ck_purchase_lines_new_price`: el precio nuevo de una línea de compra es ≥ 0, y su porcentaje solo existe con precio y en rango | `0028` |
+| INV-D31 | `ck_sale_lines_profit_percent`: la casilla es 0 o 1 y el porcentaje de la línea está en rango | `0028` |
+| INV-D32 | `uq_billing_documents_active_sale` sobre `bdo_active_sal_id` (columna generada: la venta si es cuenta de cobro no anulada): una venta, a lo sumo una cuenta vigente (INV-B1) | `0031` |
+| INV-D33 | `uq_billing_documents_number` (`bdo_type`, `bdo_number`): número único por tipo (INV-B2) | `0031` |
+| INV-D34 | `ck_billing_documents_type`, `_state`, `_issued` (número y fecha de emisión ⇔ no borrador), `_number`, `_origin`, `_delete_draft`, `_amounts` (total = subtotal + IVA); `ck_billing_document_lines_values`; `ck_billing_document_history_states` | `0031` |
+| INV-D35 | `tbl_company_images`: clave `LOGO`, `SIGNATURE` o `PAYMENT_QR`, tipo PNG o JPG, máximo 512.000 bytes | `0031` |

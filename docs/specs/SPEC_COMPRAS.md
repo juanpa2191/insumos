@@ -62,6 +62,7 @@ Mensaje del `UNIQUE`: "Esa factura de ese proveedor ya está registrada."
 | `pul_subtotal`, `pul_vat`, `pul_total` | decimal(18,2) | `cantidad × costo`, `percentOf(subtotal, tarifa)`, suma. Las calcula el servidor |
 | `pul_lot_number` | varchar(40), nulo | **Obligatorio si el producto maneja lote**; nulo si no |
 | `pul_expiry_date` | date, nulo | **Obligatoria si maneja vencimiento**; nula si no. Puede estar vencida (se avisa, no se bloquea) |
+| `pul_new_sale_price`, `pul_new_profit_percent` | decimal(18,2) y decimal(5,2), nulos | Precio de venta y porcentaje de ganancia que pasan al producto **al confirmar**; nulos = el producto no cambia. Exigen `admin.products.editPrice` ([SPEC_PRECIO_GANANCIA](SPEC_PRECIO_GANANCIA.md)) |
 
 Un mismo producto puede ir en varias líneas (lotes distintos). Las líneas no tienen autoría propia: se guardan enteras con la compra mientras es borrador.
 
@@ -82,8 +83,8 @@ Estado anterior, nuevo, acción, motivo (`trr_id`), observación, autor, fecha y
 | Tabla | Qué es | Columnas clave |
 | --- | --- | --- |
 | `tbl_inventory_lots` (`lot`) | Un lote de un producto. Para un producto sin lote, un único "lote" con número nulo | `prd_id`, `lot_number` (nulo), `lot_expiry_date` (nula), `lot_created_by_pur_id`. `UNIQUE` (`prd_id`, número o `''`) |
-| `tbl_inventory_movements` (`mov`) | Kardex: cada entrada o salida | `lot_id`, `mov_type` (`PURCHASE`, `PURCHASE_CANCEL`; ventas y ajustes después), `mov_quantity` (con signo), `mov_unit_cost`, `pur_id`/`pul_id`, fecha, autor |
-| `tbl_inventory_serials` (`ser`) | Una unidad de un equipo | `prd_id`, `lot_id`, `ser_serial`, `ser_state` (`IN_STOCK`, `CANCELLED`; `SOLD` con ventas), `pul_id`. `UNIQUE` (`prd_id`, serial) entre no anulados |
+| `tbl_inventory_movements` (`mov`) | Kardex: cada entrada o salida | `lot_id`, `mov_type` (`PURCHASE`, `PURCHASE_CANCEL`, `SALE`, `SALE_CANCEL` desde [SPEC_VENTAS](SPEC_VENTAS.md); ajustes después), `mov_quantity` (con signo), `mov_unit_cost`, `pur_id`/`pul_id`, fecha, autor |
+| `tbl_inventory_serials` (`ser`) | Una unidad de un equipo | `prd_id`, `lot_id`, `ser_serial`, `ser_state` (`IN_STOCK`, `CANCELLED`, `SOLD` al despachar una venta), `pul_id`. `UNIQUE` (`prd_id`, serial) entre no anulados |
 
 **La existencia no se guarda: se calcula** sumando los movimientos del lote (CROSS_MODULE_OPERATION, regla 3). Un lote del mismo número con otro vencimiento se rechaza: "El lote {n} de {producto} ya existe con vencimiento {fecha}."
 

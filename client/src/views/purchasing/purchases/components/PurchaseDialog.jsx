@@ -103,6 +103,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
 
   const canConfirm = canDo('purchasing.purchases.confirm');
   const canAssign = canDo('admin.products.edit');
+  const canEditPrice = canDo('admin.products.editPrice');
   const canCreateSupplier = canDo('partners.suppliers.create');
   const supplierDialog = useRef(null);
 
@@ -300,7 +301,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   );
 
   const save = async (values) => {
-    const { data } = await savePurchaseAPI(toPayload(values), saveKey.current);
+    const { data } = await savePurchaseAPI(toPayload(values, { canEditPrice }), saveKey.current);
     if (!values.purId) {
       // Creada: los siguientes intentos editan el mismo borrador.
       setValue('purId', data.purId);
@@ -506,7 +507,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
               </Stack>
 
               <Box sx={{ order: { lg: 1 }, minWidth: 0 }}>
-                <PurchaseLines fieldArray={lines} amounts={amounts} lotsByProduct={lotsByProduct} highlight={highlight} />
+                <PurchaseLines fieldArray={lines} amounts={amounts} lotsByProduct={lotsByProduct} highlight={highlight} canEditPrice={canEditPrice} />
               </Box>
             </Box>
           </FormProvider>

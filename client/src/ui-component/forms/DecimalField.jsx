@@ -18,6 +18,7 @@ export default function DecimalField({
   startAdornment,
   endAdornment,
   helperText,
+  onUserChange,
   ...rest
 }) {
   const { control } = useFormContext();
@@ -34,7 +35,10 @@ export default function DecimalField({
   const handleChange = (event) => {
     const next = sanitizeDecimalTyping(event.target.value);
     setTyped(next);
-    field.onChange(parseDecimalInput(next, { scale, allowNegative }));
+    const value = parseDecimalInput(next, { scale, allowNegative });
+    field.onChange(value);
+    // Solo lo que escribe la persona, no un setValue: lo usan los campos enlazados (precio ↔ porcentaje).
+    onUserChange?.(value);
   };
 
   return (
@@ -78,5 +82,6 @@ DecimalField.propTypes = {
   invalidMessage: PropTypes.string.isRequired,
   startAdornment: PropTypes.node,
   endAdornment: PropTypes.node,
-  helperText: PropTypes.node
+  helperText: PropTypes.node,
+  onUserChange: PropTypes.func
 };

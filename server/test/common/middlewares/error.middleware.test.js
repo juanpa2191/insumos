@@ -35,6 +35,13 @@ describe("error.middleware (ERROR_HANDLING_STANDARD)", () => {
     expect(run(err).body.data).toEqual({ proId: 3 });
   });
 
+  it("no filtra el texto de JSON.parse cuando el cuerpo no es JSON válido", () => {
+    const err = Object.assign(new SyntaxError("Unexpected token 'n', \"null\" is not valid JSON"), { status: 400, statusCode: 400, type: "entity.parse.failed" });
+    expect(run(err)).toEqual({ status: 400, body: { success: false, message: "El cuerpo de la petición no es JSON válido." } });
+    const big = Object.assign(new Error("request entity too large"), { status: 413, type: "entity.too.large" });
+    expect(run(big)).toEqual({ status: 413, body: { success: false, message: "La petición es demasiado grande." } });
+  });
+
   it("un error sin código responde 500", () => {
     expect(run(new Error("boom")).status).toBe(500);
   });

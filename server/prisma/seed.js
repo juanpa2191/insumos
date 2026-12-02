@@ -43,6 +43,10 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 300, pag_parent: null, pag_name: "Operación", pag_url: null, pag_icon: null, pag_order: 20, pag_type: "group" },
   { pag_id: 301, pag_parent: 300, pag_name: "Compras", pag_url: "/purchasing/purchases", pag_icon: "ShoppingCart", pag_order: 1, pag_type: "item" },
   { pag_id: 302, pag_parent: 300, pag_name: "Existencias", pag_url: "/inventory/stock", pag_icon: "Warehouse", pag_order: 2, pag_type: "item" },
+  { pag_id: 303, pag_parent: 300, pag_name: "Ventas", pag_url: "/sales/sales", pag_icon: "PointOfSale", pag_order: 3, pag_type: "item" },
+  // 0032_seed_billing_pages_settings.sql
+  { pag_id: 600, pag_parent: null, pag_name: "Cobro", pag_url: null, pag_icon: null, pag_order: 30, pag_type: "group" },
+  { pag_id: 601, pag_parent: 600, pag_name: "Cuentas de cobro", pag_url: "/billing/documents", pag_icon: "ReceiptLong", pag_order: 1, pag_type: "item" },
 ]);
 
 /** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
@@ -74,6 +78,8 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 3, pag_id: 3, per_key: "app.settings.edit", per_name: "Editar parámetros" },
   ...masterPermissions(100, 101, "products", "productos"),
   { per_id: 105, pag_id: 101, per_key: "admin.products.export", per_name: "Exportar productos" },
+  { per_id: 106, pag_id: 101, per_key: "admin.products.editPrice", per_name: "Cambiar precio de venta y ganancia" },
+  { per_id: 107, pag_id: 101, per_key: "admin.products.priceHistory", per_name: "Ver historial de precios" },
   ...masterPermissions(110, 102, "categories", "categorías"),
   ...masterPermissions(120, 103, "brands", "marcas"),
   ...masterPermissions(130, 104, "laboratories", "laboratorios"),
@@ -103,6 +109,16 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 305, pag_id: 301, per_key: "purchasing.purchases.export", per_name: "Exportar compras" },
   { per_id: 400, pag_id: 302, per_key: "inventory.stock.view", per_name: "Ver existencias" },
   { per_id: 401, pag_id: 302, per_key: "inventory.stock.export", per_name: "Exportar existencias" },
+  { per_id: 500, pag_id: 303, per_key: "sales.sales.view", per_name: "Ver ventas" },
+  { per_id: 501, pag_id: 303, per_key: "sales.sales.create", per_name: "Registrar ventas" },
+  { per_id: 502, pag_id: 303, per_key: "sales.sales.delete", per_name: "Eliminar borradores de ventas" },
+  { per_id: 503, pag_id: 303, per_key: "sales.sales.dispatch", per_name: "Despachar ventas" },
+  { per_id: 504, pag_id: 303, per_key: "sales.sales.cancel", per_name: "Anular ventas" },
+  { per_id: 505, pag_id: 303, per_key: "sales.sales.export", per_name: "Exportar ventas" },
+  // 0032_seed_billing_pages_settings.sql
+  { per_id: 600, pag_id: 601, per_key: "billing.documents.view", per_name: "Ver cuentas de cobro" },
+  { per_id: 601, pag_id: 601, per_key: "billing.documents.issue", per_name: "Emitir cuentas de cobro" },
+  { per_id: 602, pag_id: 601, per_key: "billing.documents.cancel", per_name: "Anular cuentas de cobro" },
 ]);
 
 /** Qué permiso hace visible cada página del menú. */
@@ -122,6 +138,8 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 201, per_id: 210 },
   { pag_id: 301, per_id: 300 },
   { pag_id: 302, per_id: 400 },
+  { pag_id: 303, per_id: 500 },
+  { pag_id: 601, per_id: 600 },
 ]);
 
 const isViewPermission = (perKey) => perKey.endsWith(".view");

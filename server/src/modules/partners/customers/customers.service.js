@@ -77,7 +77,8 @@ const LIST_SELECT = Object.freeze({
 
 const DETAIL_SELECT = Object.freeze({
   ...LIST_SELECT,
-  tbl_customer_addresses: { select: ADDRESS_SELECT, orderBy: { cad_order: "asc" } },
+  // Las inactivas (quitadas del cliente pero usadas por una venta) no se muestran ni se editan.
+  tbl_customer_addresses: { where: { cad_active: true }, select: ADDRESS_SELECT, orderBy: { cad_order: "asc" } },
 });
 
 const cityText = (municipality) => (municipality ? `${municipality.mun_name} (${municipality.tbl_departments.dep_name})` : null);
@@ -138,8 +139,8 @@ export const customerListQuery = ({ staId, sortField, sortOrder, document, name,
   const where = filtersWhere({ sta_id: { not: DELETED_STATUS } }, [
     containsFilter("cus_document_number", typeof document === "string" ? document.replaceAll(/[\s.-]/g, "") : document),
     text ? { OR: [{ cus_business_name: { contains: text } }, { cus_trade_name: { contains: text } }] } : null,
-    department ? { tbl_customer_addresses: { some: { tbl_municipalities: department } } } : null,
-    municipality ? { tbl_customer_addresses: { some: municipality } } : null,
+    department ? { tbl_customer_addresses: { some: { cad_active: true, tbl_municipalities: department } } } : null,
+    municipality ? { tbl_customer_addresses: { some: { cad_active: true, ...municipality } } } : null,
     personType ? { cus_person_type: personType } : null,
     idFilter("cus_id", cusId),
   ]);
@@ -167,7 +168,7 @@ const LOCATION_SELECT = Object.freeze({
 
 /** Direcciones de los clientes que cumplen `where`, como filas para locationFacets. */
 const addressRows = async (where) => {
-  const rows = await prisma.tbl_customer_addresses.findMany({ where: { tbl_customers: where }, select: LOCATION_SELECT });
+  const rows = await prisma.tbl_customer_addresses.findMany({ where: { cad_active: true, tbl_customers: where }, select: LOCATION_SELECT });
   return rows.map((row) => ({
     ownerId: row.cus_id,
     munId: row.mun_id,
@@ -292,11 +293,23 @@ const assertOwnAddresses = (addresses, currentIds) => {
   if (addresses.some((a) => a.cadId && !current.has(a.cadId))) throw httpError(400, MESSAGES.foreignAddress);
 };
 
-/** Sincroniza por cad_id: actualiza las que vienen con id, crea las nuevas y borra las ausentes. */
+/**
+ * Sincroniza por cad_id: actualiza las que vienen con id, crea las nuevas y quita las ausentes. Una
+ * dirección quitada que ya usa una venta se desactiva (la venta no puede perder su dirección); las
+ * demás se borran (SPEC_VENTAS, "Dirección de entrega").
+ */
 const syncAddresses = async (tx, cusId, addresses, currentIds) => {
   const kept = new Set(addresses.filter((a) => a.cadId).map((a) => a.cadId));
-  const toDelete = currentIds.filter((id) => !kept.has(id));
-  if (toDelete.length) await tx.tbl_customer_addresses.deleteMany({ where: { cus_id: cusId, cad_id: { in: toDelete } } });
+  const removed = currentIds.filter((id) => !kept.has(id));
+  if (removed.length) {
+    const used = await tx.tbl_sales.findMany({ where: { cad_id: { in: removed } }, select: { cad_id: true }, distinct: ["cad_id"] });
+    const usedIds = used.map((u) => u.cad_id);
+    const toDelete = removed.filter((id) => !usedIds.includes(id));
+    if (usedIds.length) {
+      await tx.tbl_customer_addresses.updateMany({ where: { cus_id: cusId, cad_id: { in: usedIds } }, data: { cad_active: false, cad_is_main: false } });
+    }
+    if (toDelete.length) await tx.tbl_customer_addresses.deleteMany({ where: { cus_id: cusId, cad_id: { in: toDelete } } });
+  }
   for (const address of addresses.filter((a) => a.cadId)) {
     await tx.tbl_customer_addresses.update({ where: { cad_id: address.cadId }, data: address.data });
   }
@@ -352,7 +365,7 @@ export const saveCustomer = async ({ cusId, input, ctx, idempotencyKey }) => {
     async (tx) => {
       const before = await tx.tbl_customers.findUnique({
         where: { cus_id: cusId },
-        include: { tbl_customer_addresses: { orderBy: { cad_order: "asc" } } },
+        include: { tbl_customer_addresses: { where: { cad_active: true }, orderBy: { cad_order: "asc" } } },
       });
       if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
       const currentIds = before.tbl_customer_addresses.map((a) => a.cad_id);
@@ -391,14 +404,13 @@ export const changeStatusCustomer = ({ cusId, staId, ctx }) =>
     { idempotent: true }
   );
 
-/**
- * Eliminación lógica con evidencia (DEC-006). Cuando existan ventas o cuentas de cobro, aquí se
- * rechaza el cliente con documentos.
- */
+/** Eliminación lógica con evidencia (DEC-006). Un cliente con ventas no se elimina: se desactiva. */
 export const deleteCustomer = ({ cusId, ctx }) =>
   withLockedTransaction({ CLIENTE: cusId }, async (tx) => {
     const before = await tx.tbl_customers.findUnique({ where: { cus_id: cusId } });
     if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
+    const sales = await tx.tbl_sales.count({ where: { cus_id: cusId, sta_id: { not: DELETED_STATUS } } });
+    if (sales > 0) throw httpError(409, MESSAGES.hasSales);
     await tx.tbl_customers.update({
       where: { cus_id: cusId },
       data: { sta_id: DELETED_STATUS, cus_delete_by: ctx.useId, cus_delete_at: new Date(), cus_update_by: ctx.useId },

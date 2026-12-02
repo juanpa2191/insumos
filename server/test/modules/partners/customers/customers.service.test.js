@@ -61,6 +61,8 @@ const municipalitiesExist = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   prismaMock.tbl_audit_log.createMany.mockResolvedValue({ count: 1 });
+  prismaMock.tbl_sales.findMany.mockResolvedValue([]);
+  prismaMock.tbl_sales.count.mockResolvedValue(0);
   municipalitiesExist();
 });
 
@@ -141,6 +143,18 @@ describe("customers.service.saveCustomer: editar", () => {
     expect(rows.map((r) => r.aud_field)).toEqual(["addresses"]);
   });
 
+  it("una dirección quitada que ya usa una venta se desactiva en vez de borrarse", async () => {
+    prismaMock.tbl_customers.findUnique.mockResolvedValue(
+      stored({ tbl_customer_addresses: [storedAddress(), storedAddress({ cad_id: 12, cad_name: "SEDE VIEJA", cad_is_main: false, cad_order: 2 })] })
+    );
+    prismaMock.tbl_customers.findFirst.mockResolvedValue(null);
+    prismaMock.tbl_sales.findMany.mockResolvedValue([{ cad_id: 12 }]);
+    await service.saveCustomer({ cusId: 4, input: input({ addresses: [address({ cadId: 11, isMain: true })] }), ctx });
+    expect(prismaMock.tbl_sales.findMany.mock.calls[0][0].where).toEqual({ cad_id: { in: [12] } });
+    expect(prismaMock.tbl_customer_addresses.updateMany).toHaveBeenCalledWith({ where: { cus_id: 4, cad_id: { in: [12] } }, data: { cad_active: false, cad_is_main: false } });
+    expect(prismaMock.tbl_customer_addresses.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("una dirección de otro cliente: 400", async () => {
     prismaMock.tbl_customers.findUnique.mockResolvedValue(stored());
     prismaMock.tbl_customers.findFirst.mockResolvedValue(null);
@@ -172,6 +186,16 @@ describe("customers.service: estado y eliminación", () => {
     expect(prismaMock.tbl_customers.update.mock.calls[0][0].data).toMatchObject({ sta_id: 3, cus_delete_by: 1, cus_delete_at: expect.any(Date) });
   });
 
+  it("un cliente con ventas no se elimina: 409", async () => {
+    prismaMock.tbl_customers.findUnique.mockResolvedValue(stored());
+    prismaMock.tbl_sales.count.mockResolvedValue(2);
+    await expect(service.deleteCustomer({ cusId: 4, ctx })).rejects.toMatchObject({
+      statusCode: 409,
+      message: "No se puede eliminar el cliente: tiene ventas registradas. Desactívalo.",
+    });
+    expect(prismaMock.tbl_customers.update).not.toHaveBeenCalled();
+  });
+
   it("desactivar audita el cambio de estado", async () => {
     prismaMock.tbl_customers.findUnique.mockResolvedValue(stored());
     await expect(service.changeStatusCustomer({ cusId: 4, staId: 2, ctx })).resolves.toEqual({ message: "Cliente desactivado." });
@@ -190,8 +214,8 @@ describe("customers.service: listado, reporte y selectores", () => {
         { sta_id: { not: 3 } },
         { cus_document_number: { contains: "890900" } },
         { OR: [{ cus_business_name: { contains: "clínica" } }, { cus_trade_name: { contains: "clínica" } }] },
-        { tbl_customer_addresses: { some: { tbl_municipalities: { dep_id: 5 } } } },
-        { tbl_customer_addresses: { some: { mun_id: 5001 } } },
+        { tbl_customer_addresses: { some: { cad_active: true, tbl_municipalities: { dep_id: 5 } } } },
+        { tbl_customer_addresses: { some: { cad_active: true, mun_id: 5001 } } },
         { cus_person_type: "LEGAL" },
       ],
     });
@@ -230,6 +254,6 @@ describe("customers.service.getCustomerFilterOptions (DEC-040)", () => {
     const options = await service.getCustomerFilterOptions({ depId: 5 });
     expect(options.depId.map((o) => o.label)).toEqual(["ANTIOQUIA", "BOGOTÁ, D.C."]);
     expect(options.munId).toEqual([{ value: 5001, label: "MEDELLÍN", count: 1 }]);
-    expect(prismaMock.tbl_customer_addresses.findMany.mock.calls[0][0].where).toEqual({ tbl_customers: { sta_id: { not: 3 } } });
+    expect(prismaMock.tbl_customer_addresses.findMany.mock.calls[0][0].where).toEqual({ cad_active: true, tbl_customers: { sta_id: { not: 3 } } });
   });
 });

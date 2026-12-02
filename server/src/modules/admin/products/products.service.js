@@ -3,13 +3,15 @@
 // catálogos que referencia (DEC-019), hijos sincronizados con el padre, idempotencia (DEC-016) y
 // bitácora en la misma transacción (DEC-007; el precio es un dato que se audita).
 import { prisma } from "../../../common/configs/prismaClient.js";
+import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
+import { hasEffectivePermission } from "../../../common/services/effectivePermissions.service.js";
 import { ACTIVE_STATUS, DELETED_STATUS, STATUS_NAMES } from "../../../common/constants/status.constants.js";
 import { PRODUCT_TYPES, productTypeById } from "../../../common/constants/productTypes.constants.js";
 import { withLockedTransaction } from "../../../common/services/transaction.service.js";
 import { runIdempotent } from "../../../common/services/idempotency.service.js";
 import { AUDIT_ENTITIES, AUDIT_OPERATIONS, diffFields, writeAudit } from "../../../common/services/audit.service.js";
 import { containsFilter, countByStatus, filtersWhere, idFilter, MAX_ROWS, paginate, resolveOrderBy } from "../../../common/utils/pagination.utils.js";
-import { moneyText, percentText } from "../../../common/utils/money.utils.js";
+import { moneyText, percentText, toMoney, toPercent } from "../../../common/utils/money.utils.js";
 import { findExportRows, renderExport } from "../../../common/services/export.service.js";
 import { countBy, facetOptions, withoutFilters } from "../../../common/utils/facets.utils.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
@@ -48,6 +50,7 @@ const AUDITED_FIELDS = [
   "prd_content_quantity",
   "prd_content_prs_id",
   "prd_sale_price",
+  "prd_profit_percent",
   "prd_has_vat",
   "prd_vat_rate",
   "prd_tracks_lot",
@@ -87,6 +90,7 @@ const LIST_SELECT = Object.freeze({
   prd_content_quantity: true,
   prd_content_prs_id: true,
   prd_sale_price: true,
+  prd_profit_percent: true,
   prd_has_vat: true,
   prd_vat_rate: true,
   prd_tracks_lot: true,
@@ -138,6 +142,7 @@ const toDto = (row) => {
     contentPrsId: row.prd_content_prs_id,
     contentName: row.content_presentation?.prs_name ?? null,
     salePrice: moneyText(row.prd_sale_price),
+    profitPercent: percentText(row.prd_profit_percent),
     hasVat: row.prd_has_vat,
     vatRate: percentText(row.prd_vat_rate),
     tracksLot: row.prd_tracks_lot,
@@ -314,7 +319,17 @@ export const getProductsSelect = async ({ includeId, search }) => {
     : {};
   const rows = await prisma.tbl_products.findMany({
     where: { OR: [{ sta_id: ACTIVE_STATUS, ...matches }, ...(includeId ? [{ prd_id: includeId, sta_id: { not: DELETED_STATUS } }] : [])] },
-    select: { prd_id: true, prd_code: true, prd_name: true, sta_id: true, pty_id: true, prd_tracks_lot: true, prd_tracks_expiry: true },
+    select: {
+      prd_id: true,
+      prd_code: true,
+      prd_name: true,
+      sta_id: true,
+      pty_id: true,
+      prd_tracks_lot: true,
+      prd_tracks_expiry: true,
+      prd_sale_price: true,
+      prd_profit_percent: true,
+    },
     orderBy: { prd_name: "asc" },
     take: MAX_ROWS,
   });
@@ -330,6 +345,8 @@ export const getProductsSelect = async ({ includeId, search }) => {
       tracksExpiry: row.prd_tracks_expiry,
       usesSerial: Boolean(type?.usesSerial),
       tracksStock: Boolean(type?.tracksStock),
+      salePrice: moneyText(row.prd_sale_price),
+      profitPercent: percentText(row.prd_profit_percent),
     };
   });
 };
@@ -420,6 +437,7 @@ const syncChildren = async (tx, prdId, ingredients, routeIds, currentRouteIds) =
 const auditView = (data, ingredients, routeIds, barcodes) => ({
   ...data,
   prd_sale_price: moneyText(data.prd_sale_price),
+  prd_profit_percent: percentText(data.prd_profit_percent),
   prd_vat_rate: percentText(data.prd_vat_rate),
   ingredients: ingredientsText(ingredients),
   routes: routeIds.join(","),
@@ -582,6 +600,8 @@ const BARCODE_PRODUCT_SELECT = Object.freeze({
   prd_tracks_lot: true,
   prd_tracks_expiry: true,
   prd_vat_rate: true,
+  prd_sale_price: true,
+  prd_profit_percent: true,
   sta_id: true,
 });
 
@@ -597,6 +617,8 @@ const toScanDto = (row, read) => {
     usesSerial: Boolean(type?.usesSerial),
     tracksStock: Boolean(type?.tracksStock),
     vatRate: percentText(row.prd_vat_rate),
+    salePrice: moneyText(row.prd_sale_price),
+    profitPercent: percentText(row.prd_profit_percent),
     barcode: read.code,
     lotNumber: row.prd_tracks_lot ? read.lotNumber : null,
     expiryDate: row.prd_tracks_expiry ? read.expiryDate : null,
@@ -673,4 +695,42 @@ export const getProductSuppliers = async (prdId) => {
     lastInvoiceDate: row.spr_last_invoice_date.toISOString().slice(0, 10),
     purId: row.pur_id,
   }));
+};
+
+// — Precio de venta desde la compra y la venta (SPEC_PRECIO_GANANCIA) —
+
+const PRICE_FIELDS = ["prd_sale_price", "prd_profit_percent"];
+
+/** ¿El usuario puede cambiar el precio de venta desde la compra o la venta? (admin.products.editPrice) */
+export const canEditSalePrice = (user) => hasEffectivePermission(user, PERMISSIONS.admin.products.editPrice);
+
+/**
+ * Pasa el precio y el porcentaje al producto, con bitácora (INV-P1). Una entrada por producto (la
+ * primera gana si se repite). Solo escribe si algo cambió.
+ * @param {{ prdId: number, price: import("@prisma/client").Prisma.Decimal, percent: import("@prisma/client").Prisma.Decimal|null }[]} entries
+ */
+export const applySalePrices = async (tx, entries, ctx) => {
+  const byProduct = new Map();
+  for (const entry of entries) if (!byProduct.has(entry.prdId)) byProduct.set(entry.prdId, entry);
+  if (!byProduct.size) return 0;
+
+  const current = await tx.tbl_products.findMany({
+    where: { prd_id: { in: [...byProduct.keys()] } },
+    select: { prd_id: true, prd_sale_price: true, prd_profit_percent: true },
+  });
+  let updated = 0;
+  for (const row of current) {
+    const entry = byProduct.get(row.prd_id);
+    const before = { prd_sale_price: moneyText(row.prd_sale_price), prd_profit_percent: percentText(row.prd_profit_percent) };
+    const after = { prd_sale_price: moneyText(entry.price), prd_profit_percent: percentText(entry.percent) };
+    const changes = diffFields(before, after, PRICE_FIELDS);
+    if (!changes.length) continue;
+    await tx.tbl_products.update({
+      where: { prd_id: row.prd_id },
+      data: { prd_sale_price: toMoney(entry.price), prd_profit_percent: entry.percent === null ? null : toPercent(entry.percent), prd_update_by: ctx.useId },
+    });
+    await writeAudit(tx, { entity: AUDIT_ENTITIES.PRODUCT, recordId: row.prd_id, operation: AUDIT_OPERATIONS.UPDATE, ctx, changes });
+    updated += 1;
+  }
+  return updated;
 };

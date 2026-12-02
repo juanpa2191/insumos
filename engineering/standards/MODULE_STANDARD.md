@@ -58,7 +58,7 @@ Un módulo puede mezclar niveles: una entidad de nivel 3 puede tener operaciones
 | `partners/` | Proveedores y clientes empresa | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
 | `purchasing/` | Órdenes de compra y recepción de mercancía | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
 | `inventory/` | Existencias por lote y vencimiento, movimientos, ajustes | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
-| `sales/` | Cotizaciones, pedidos, despachos y entregas | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
+| `sales/` | Cotizaciones, pedidos, despachos y entregas (primer módulo: `sales/sales`, venta = despacho) | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
 | `billing/` | Cuentas de cobro (factura electrónica a futuro) y cartera | [DEC-039](../decisiones/DEC-039-areas-dominio-insumos.md) |
 
 Nombres de varias palabras: carpeta, archivos y segmento de URL en camelCase (`identityDocuments`); acciones en snake_case (`save_identity_document`). Ver [DEC-017](../decisiones/DEC-017-areas-idioma-nombres.md).

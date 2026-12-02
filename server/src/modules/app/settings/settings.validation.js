@@ -7,6 +7,13 @@ export const saveSettingSchema = [
     .isString()
     .withMessage("El valor es requerido.")
     .trim()
-    .isLength({ min: 1, max: 255 })
-    .withMessage("El valor es requerido."),
+    .isLength({ max: 2000 })
+    .withMessage("El valor admite hasta 2000 caracteres."),
+];
+
+export const companyImageKeySchema = (location) => [location("key").isIn(["LOGO", "SIGNATURE", "PAYMENT_QR"]).withMessage("Imagen inválida.")];
+
+export const saveCompanyImageSchema = [
+  ...companyImageKeySchema(body),
+  body("dataUrl").isString().withMessage("Elige una imagen.").isLength({ min: 1, max: 700_000 }).withMessage("La imagen debe pesar máximo 500 KB."),
 ];

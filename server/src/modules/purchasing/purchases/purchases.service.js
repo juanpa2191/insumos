@@ -20,6 +20,8 @@ import { formatDocument } from "../../../common/utils/identityDocument.utils.js"
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { addMovement, addSerials, MOVEMENT_TYPES, obtainLot, reverseEntries } from "../../inventory/stock/stockLedger.js";
+import { applySalePrices } from "../../admin/products/products.service.js";
+import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 import {
   ACTION_NAMES,
   assertReadyToConfirm,
@@ -27,6 +29,7 @@ import {
   assertTransition,
   dateText,
   historyRow,
+  linesSetPrices,
   linesText,
   MESSAGES,
   parsePurchaseNumber,
@@ -68,7 +71,17 @@ const LIST_SELECT = Object.freeze({
   _count: { select: { tbl_purchase_lines: true } },
 });
 
-const PRODUCT_FIELDS = Object.freeze({ prd_id: true, prd_code: true, prd_name: true, pty_id: true, prd_tracks_lot: true, prd_tracks_expiry: true, sta_id: true });
+const PRODUCT_FIELDS = Object.freeze({
+  prd_id: true,
+  prd_code: true,
+  prd_name: true,
+  pty_id: true,
+  prd_tracks_lot: true,
+  prd_tracks_expiry: true,
+  prd_sale_price: true,
+  prd_profit_percent: true,
+  sta_id: true,
+});
 
 const DETAIL_SELECT = Object.freeze({
   ...LIST_SELECT,
@@ -123,6 +136,11 @@ const lineDto = (line) => {
     lotNumber: line.pul_lot_number,
     expiryDate: dateText(line.pul_expiry_date),
     serials: line.tbl_purchase_line_serials.map((s) => s.pls_serial),
+    // Precio de venta actual del producto y el nuevo que pasa al confirmar (SPEC_PRECIO_GANANCIA).
+    currentSalePrice: moneyText(product.prd_sale_price),
+    currentProfitPercent: percentText(product.prd_profit_percent),
+    newSalePrice: moneyText(line.pul_new_sale_price),
+    newProfitPercent: percentText(line.pul_new_profit_percent),
   };
 };
 
@@ -440,8 +458,23 @@ const idempotencyTarget = {
 
 const lineProductIds = (lines) => [...new Set((lines ?? []).map((l) => l.prdId))];
 
+/**
+ * Sin admin.products.editPrice, las líneas conservan el precio nuevo que el borrador ya tenía para su
+ * producto (lo fijó otro usuario); enviar uno da 403 (SPEC_PRECIO_GANANCIA).
+ */
+const keepStoredPrices = (inputLines, storedLines) => {
+  const stored = new Map();
+  for (const line of storedLines) {
+    if (line.pul_new_sale_price !== null && !stored.has(line.prd_id)) {
+      stored.set(line.prd_id, { newSalePrice: moneyText(line.pul_new_sale_price), newProfitPercent: percentText(line.pul_new_profit_percent) });
+    }
+  }
+  return (inputLines ?? []).map((line) => ({ ...line, ...(stored.get(line.prdId) ?? { newSalePrice: null, newProfitPercent: null }) }));
+};
+
 /** Crea (purId 0 o ausente) o edita un borrador. Las líneas se reemplazan enteras. */
-export const savePurchase = async ({ purId, input, ctx, idempotencyKey }) => {
+export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, idempotencyKey }) => {
+  if (!canEditPrice && linesSetPrices(input.lines)) throw httpError(403, PRICE_MESSAGES.forbidden);
   const header = resolveHeader(input);
   const productIds = lineProductIds(input.lines);
   const locks = { PROVEEDOR: header.sup_id, ...(productIds.length ? { PRODUCTO: productIds } : {}) };
@@ -485,7 +518,8 @@ export const savePurchase = async ({ purId, input, ctx, idempotencyKey }) => {
       if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
       assertStateAllows(before.pur_state, "edit");
       const productsById = await assertReferences(tx, header, productIds, before);
-      const { lines, totals } = resolveLines(input.lines, productsById);
+      const inputLines = canEditPrice ? input.lines : keepStoredPrices(input.lines, before.tbl_purchase_lines);
+      const { lines, totals } = resolveLines(inputLines, productsById);
       await assertInvoiceAvailable(tx, header, purId);
 
       const oldLineIds = before.tbl_purchase_lines.map((l) => l.pul_id);
@@ -648,6 +682,14 @@ export const confirmPurchase = async ({ purId, ctx, idempotencyKey }) => {
             await addSerials(tx, { product, lotId: lot.lot_id, pulId: line.pul_id, serials, ctx });
           }
           await updateSupplierCosts(tx, purchase, ctx);
+          // El precio y el porcentaje nuevos pasan al producto (SPEC_PRECIO_GANANCIA, INV-P1), con bitácora.
+          const pricesUpdated = await applySalePrices(
+            tx,
+            purchase.tbl_purchase_lines
+              .filter((line) => line.pul_new_sale_price !== null && line.pul_new_sale_price !== undefined)
+              .map((line) => ({ prdId: line.prd_id, price: line.pul_new_sale_price, percent: line.pul_new_profit_percent ?? null })),
+            ctx
+          );
 
           await tx.tbl_purchases.update({ where: { pur_id: purId }, data: { pur_state: rule.to, pur_confirmed_at: new Date(), pur_update_by: ctx.useId } });
           await tx.tbl_purchase_status_history.create({ data: { ...historyRow({ purId, action: "confirm", from: purchase.pur_state, ctx }), ...idempotencyData } });
@@ -662,7 +704,7 @@ export const confirmPurchase = async ({ purId, ctx, idempotencyKey }) => {
               { field: "pur_total", oldValue: null, newValue: moneyText(purchase.pur_total) },
             ],
           });
-          return { message: TRANSITION_MESSAGES.confirm, purId, state: rule.to, units: unitsOf(purchase.tbl_purchase_lines) };
+          return { message: TRANSITION_MESSAGES.confirm, purId, state: rule.to, units: unitsOf(purchase.tbl_purchase_lines), pricesUpdated };
         }
       ),
   });

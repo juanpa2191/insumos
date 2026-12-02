@@ -4,6 +4,10 @@
 import { Stack, Tooltip, Typography } from '@mui/material';
 import AcUnitIcon from '@mui/icons-material/AcUnit';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import { useCallback, useRef } from 'react';
+import useCanDo from 'hooks/useCanDo';
+import PriceHistoryDialog from './components/PriceHistoryDialog';
 import { exportProductsAPI, getProductFilterOptionsAPI, productsApi } from 'api/requests/productsApi';
 import MasterPage from 'ui-component/extended/MasterPage';
 import { fMoneyText, fPercentText } from 'utils/formatMoney';
@@ -66,8 +70,26 @@ const FILTER_FIELDS = [
 ];
 
 export default function ProductPage() {
+  const canDo = useCanDo();
+  const history = useRef(null);
+  const canSeeHistory = canDo('admin.products.priceHistory');
+  // Historial de precios (SPEC_HISTORIAL_PRECIOS): costo de compra y precio de venta.
+  const extraActions = useCallback(
+    (row) => [
+      {
+        label: 'Historial de precios',
+        icon: <TimelineIcon fontSize="small" />,
+        tone: 'info',
+        hidden: !canSeeHistory,
+        onClick: () => history.current.show(row.prdId)
+      }
+    ],
+    [canSeeHistory]
+  );
+
   return (
-    <MasterPage
+    <>
+      <MasterPage
       title="Productos"
       description="Insumos, medicamentos, equipos y servicios que se compran y se venden."
       icon={Inventory2Icon}
@@ -82,6 +104,9 @@ export default function ProductPage() {
       dialog={ProductDialog}
       exportRequest={exportProductsAPI}
       exportFileName="productos"
-    />
+        extraActions={extraActions}
+      />
+      <PriceHistoryDialog ref={history} />
+    </>
   );
 }

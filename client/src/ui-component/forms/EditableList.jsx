@@ -44,7 +44,8 @@ function EditableListContent({
   canRemove,
   min,
   emptyText,
-  footer
+  footer,
+  dense = false
 }) {
   const { control } = useFormContext();
   const { errors } = useFormState({ control, name });
@@ -66,15 +67,20 @@ function EditableListContent({
             sx={{
               display: { xs: 'none', md: 'grid' },
               gridTemplateColumns: template,
-              gap: 1.5,
-              px: 1,
+              gap: dense ? 1 : 1.5,
+              px: dense ? 0.5 : 1,
               pb: 1,
               borderBottom: 1,
               borderColor: 'divider'
             }}
           >
             {columns.map((column) => (
-              <Typography key={column.name} variant="subtitle2" color="text.secondary" sx={{ textAlign: column.align ?? 'left' }}>
+              <Typography
+                key={column.name}
+                variant={dense ? 'caption' : 'subtitle2'}
+                color="text.secondary"
+                sx={{ textAlign: column.align ?? 'left', fontWeight: 600, lineHeight: 1.3 }}
+              >
                 {column.label}
               </Typography>
             ))}
@@ -111,7 +117,17 @@ function EditableListContent({
                     bgcolor: highlighted ? 'action.selected' : 'transparent',
                     // La etiqueta ya está en el encabezado: se oculta a la vista, no al lector de pantalla.
                     '& .MuiInputLabel-root, & .MuiFormLabel-root': VISUALLY_HIDDEN,
-                    '& fieldset > legend': { display: 'none' }
+                    '& fieldset > legend': { display: 'none' },
+                    // Filas compactas: todo en una línea con campos más bajos.
+                    ...(dense && {
+                      gap: 1,
+                      py: 0.75,
+                      px: 0.5,
+                      '& .MuiInputBase-input': { py: '5px', fontSize: '0.8125rem' },
+                      '& .MuiPickersInputBase-sectionsContainer': { py: '5px', fontSize: '0.8125rem' },
+                      '& .MuiAutocomplete-root .MuiAutocomplete-inputRoot.MuiInputBase-sizeSmall': { py: '2.5px' },
+                      '& .MuiFormHelperText-root': { mx: 0.5, lineHeight: 1.3 }
+                    })
                   }
                 })}
               >
@@ -223,7 +239,8 @@ EditableListContent.propTypes = {
   canRemove: PropTypes.bool,
   min: PropTypes.number,
   emptyText: PropTypes.node,
-  footer: PropTypes.node
+  footer: PropTypes.node,
+  dense: PropTypes.bool
 };
 
 OwnedEditableList.propTypes = {
@@ -264,5 +281,7 @@ EditableList.propTypes = {
   max: PropTypes.number,
   emptyText: PropTypes.node,
   /** Debajo de las filas: totales, una nota. */
-  footer: PropTypes.node
+  footer: PropTypes.node,
+  /** Desde md, filas y campos más bajos, para que muchas columnas quepan en una línea. */
+  dense: PropTypes.bool
 };

@@ -2,8 +2,9 @@
 // Prisma ni BD: reciben los valores ya validados en forma por products.validation.js y devuelven los
 // datos normalizados, o lanzan un 400 con el motivo. Las prueba productsTerms.test.js sin mocks.
 import { productTypeById } from "../../../common/constants/productTypes.constants.js";
-import { isPercentInRange, toMoney, toPercent } from "../../../common/utils/money.utils.js";
+import { isPercentInRange, isProfitPercentInRange, toMoney, toPercent } from "../../../common/utils/money.utils.js";
 import { httpError } from "../../../common/utils/httpError.utils.js";
+import { hasValue } from "./productPricing.js";
 import { isValidGtin, parseBarcode } from "../../../common/utils/barcode.utils.js";
 
 export const MAX_BARCODES = 20;
@@ -22,6 +23,7 @@ export const MESSAGES = Object.freeze({
   onlyMedication: "Solo los medicamentos tienen forma farmacéutica, principios activos y vías de administración.",
   expiryNeedsLot: "Un producto que maneja vencimiento también debe manejar lote.",
   vatRateRequired: "Indica la tarifa de IVA: mayor que 0 y hasta 100.",
+  profitPercentRange: "El porcentaje de ganancia debe estar entre −99,99 y 999,99.",
   contentIncomplete: "Indica la cantidad y la presentación del contenido, o ninguna de las dos.",
   barcodeTooShort: "El código de barras debe tener al menos 4 caracteres.",
   tooManyBarcodes: `Un producto admite hasta ${MAX_BARCODES} códigos de barras.`,
@@ -94,6 +96,8 @@ export const resolveProduct = (input) => {
   const { tracksLot, tracksExpiry, physical } = resolveTracking(type, input);
   const hasVat = Boolean(input.hasVat);
   if (hasVat && (!input.vatRate || !isPercentInRange(input.vatRate))) throw badRequest(MESSAGES.vatRateRequired);
+  const profitPercent = hasValue(input.profitPercent) ? toPercent(input.profitPercent) : null;
+  if (profitPercent !== null && !isProfitPercentInRange(profitPercent)) throw badRequest(MESSAGES.profitPercentRange);
   const { contentQuantity, contentPrsId } = resolveContent(input);
 
   return {
@@ -116,6 +120,7 @@ export const resolveProduct = (input) => {
       prd_content_quantity: contentQuantity,
       prd_content_prs_id: contentPrsId,
       prd_sale_price: toMoney(input.salePrice),
+      prd_profit_percent: profitPercent,
       prd_has_vat: hasVat,
       prd_vat_rate: hasVat ? toPercent(input.vatRate) : null,
       prd_tracks_lot: tracksLot,

@@ -3,8 +3,9 @@
 // (WORKFLOW_STANDARD, STATE_MACHINE). Nada fuera de TRANSITIONS cambia pur_state.
 import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
 import { productTypeById } from "../../../common/constants/productTypes.constants.js";
-import { isRateInRange, lineAmounts, moneyText, percentText, sumMoney, toMoney, toPercent } from "../../../common/utils/money.utils.js";
+import { isProfitPercentInRange, isRateInRange, lineAmounts, moneyText, percentText, sumMoney, toMoney, toPercent } from "../../../common/utils/money.utils.js";
 import { httpError } from "../../../common/utils/httpError.utils.js";
+import { assertSinglePricePerProduct, hasValue, PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 
 const P = PERMISSIONS.purchasing.purchases;
 
@@ -114,6 +115,21 @@ export const resolveHeader = (input, now = new Date()) => {
 const productLabel = (product) => product.prd_code;
 
 /**
+ * Precio y porcentaje nuevos de la línea, que pasan al producto al confirmar (SPEC_PRECIO_GANANCIA).
+ * Sin precio no hay porcentaje; el porcentaje, en [−99,99, 999,99].
+ */
+const resolveNewPrice = (line, product) => {
+  const newSalePrice = hasValue(line.newSalePrice) ? toMoney(line.newSalePrice) : null;
+  const newProfitPercent = hasValue(line.newProfitPercent) ? toPercent(line.newProfitPercent) : null;
+  if (newProfitPercent !== null && newSalePrice === null) throw badRequest(PRICE_MESSAGES.percentWithoutPrice(productLabel(product)));
+  if (newProfitPercent !== null && !isProfitPercentInRange(newProfitPercent)) throw badRequest(PRICE_MESSAGES.percentRange(productLabel(product)));
+  return { newSalePrice, newProfitPercent };
+};
+
+/** ¿Alguna línea trae precio o porcentaje nuevos? (exige admin.products.editPrice). */
+export const linesSetPrices = (lines) => (lines ?? []).some((l) => hasValue(l.newSalePrice) || hasValue(l.newProfitPercent));
+
+/**
  * Normaliza las líneas contra los productos (leídos bajo bloqueo) y calcula los importes.
  * @param {object[]} lines    Líneas del body, ya validadas en forma.
  * @param {Map} productsById  prd_id → { prd_id, prd_code, prd_name, pty_id, prd_tracks_lot, prd_tracks_expiry }
@@ -140,6 +156,7 @@ export const resolveLines = (lines, productsById) => {
     }
 
     const { subtotal, vat, total } = lineAmounts(line.quantity, line.unitCost, line.vatRate ?? "0");
+    const { newSalePrice, newProfitPercent } = resolveNewPrice(line, product);
     return {
       serials,
       data: {
@@ -153,9 +170,17 @@ export const resolveLines = (lines, productsById) => {
         pul_total: total,
         pul_lot_number: product.prd_tracks_lot ? line.lotNumber || null : null,
         pul_expiry_date: product.prd_tracks_expiry ? toDateValue(line.expiryDate || null) : null,
+        pul_new_sale_price: newSalePrice,
+        pul_new_profit_percent: newProfitPercent,
       },
     };
   });
+
+  assertSinglePricePerProduct(
+    resolved
+      .filter((l) => l.data.pul_new_sale_price !== null)
+      .map((l) => ({ prdId: l.data.prd_id, code: productLabel(productsById.get(l.data.prd_id)), price: l.data.pul_new_sale_price }))
+  );
 
   return { lines: resolved, totals: totalsOf(resolved.map((l) => l.data)) };
 };
@@ -212,6 +237,10 @@ export const linesText = (lineRows, productsById) =>
       if (line.pul_expiry_date) parts.push(`vence ${dateText(line.pul_expiry_date)}`);
       const serials = line.serials ?? (line.tbl_purchase_line_serials ?? []).map((s) => s.pls_serial);
       if (serials.length) parts.push(`[${serials.join(", ")}]`);
+      if (line.pul_new_sale_price !== null && line.pul_new_sale_price !== undefined) {
+        const percent = line.pul_new_profit_percent === null || line.pul_new_profit_percent === undefined ? "" : ` (${percentText(line.pul_new_profit_percent)}%)`;
+        parts.push(`precio nuevo ${moneyText(line.pul_new_sale_price)}${percent}`);
+      }
       return parts.join(" ");
     })
     .join(" | ");

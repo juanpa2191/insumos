@@ -1,4 +1,6 @@
 import * as service from "./products.service.js";
+import { calculateSalePrice } from "./productPricing.js";
+import { getPriceHistory, paginationPriceChanges } from "./productPriceHistory.js";
 import { auditContext } from "../../../common/services/audit.service.js";
 import { IDEMPOTENCY_HEADER } from "../../../common/services/idempotency.service.js";
 import { sendExport } from "../../../common/services/export.service.js";
@@ -21,6 +23,7 @@ const INPUT_FIELDS = [
   "contentQuantity",
   "contentPrsId",
   "salePrice",
+  "profitPercent",
   "hasVat",
   "vatRate",
   "tracksLot",
@@ -134,6 +137,32 @@ export const addProductBarcodeController = async (req, res, next) => {
 export const getProductSuppliersController = async (req, res, next) => {
   try {
     return res.status(200).json(await service.getProductSuppliers(req.query.prdId));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const calculateSalePriceController = (req, res, next) => {
+  try {
+    const { cost, percent, price } = req.body;
+    return res.status(200).json(calculateSalePrice({ cost, percent, price }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getPriceHistoryController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await getPriceHistory(req.query.prdId));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const paginationPriceChangesController = async (req, res, next) => {
+  try {
+    const { first, rows, page, limit, search, trend } = req.body;
+    return res.status(200).json(await paginationPriceChanges({ first, rows, page, limit, search, trend }));
   } catch (err) {
     return next(err);
   }

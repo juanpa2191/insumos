@@ -18,6 +18,9 @@ import {
 
 const classify = (err, duplicateMessages) => {
   const status = err.statusCode ?? err.status;
+  // Los errores de body-parser traen status 400/413 y el texto de JSON.parse: van antes que el mensaje curado.
+  if (err.type === "entity.parse.failed") return { status: 400, message: "El cuerpo de la petición no es JSON válido." };
+  if (err.type === "entity.too.large") return { status: 413, message: "La petición es demasiado grande." };
   if (status && status < 500) return { status, message: err.message, data: err.data };
   if (isLockWaitTimeout(err)) return { status: 503, message: "El registro está ocupado por otra operación. Intenta de nuevo." };
   if (isDeadlock(err)) return { status: 409, message: "Otra operación modificó los mismos datos. Intenta de nuevo." };
@@ -25,8 +28,6 @@ const classify = (err, duplicateMessages) => {
   if (isForeignKeyViolation(err)) return { status: 400, message: "Un dato relacionado no existe o está en uso." };
   if (isRecordNotFound(err)) return { status: 404, message: "No se encontró el registro." };
   if (isConnectionError(err)) return { status: 503, message: "La base de datos no está disponible. Intenta en unos minutos." };
-  if (err.type === "entity.parse.failed") return { status: 400, message: "El cuerpo de la petición no es JSON válido." };
-  if (err.type === "entity.too.large") return { status: 413, message: "La petición es demasiado grande." };
   if (status) return { status, message: err.message };
   return { status: 500, message: err.message };
 };

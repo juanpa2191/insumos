@@ -116,6 +116,55 @@ describe("purchases.service: borrador", () => {
   });
 });
 
+describe("purchases.service: precio de venta nuevo (SPEC_PRECIO_GANANCIA)", () => {
+  const priced = (extra = {}) => ({ prdId: 7, quantity: 10, unitCost: "50000", vatRate: "0", lotNumber: "L1", expiryDate: "2028-01-31", newSalePrice: "60000", newProfitPercent: "20", ...extra });
+
+  it("sin el permiso, enviar un precio nuevo da 403 y no escribe", async () => {
+    purchaseIs(null);
+    await expect(service.savePurchase({ purId: 0, input: input({ lines: [priced()] }), ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 403,
+      message: "No tienes permiso para cambiar el precio de venta.",
+    });
+    expect(prismaMock.tbl_purchases.create).not.toHaveBeenCalled();
+  });
+
+  it("con el permiso, la línea guarda el precio y el porcentaje; el borrador no cambia el producto (INV-P2)", async () => {
+    purchaseIs(null);
+    prismaMock.tbl_purchases.create.mockResolvedValue({ pur_id: 4 });
+    await service.savePurchase({ purId: 0, input: input({ lines: [priced()] }), canEditPrice: true, ctx, idempotencyKey: KEY });
+    const line = prismaMock.tbl_purchase_lines.create.mock.calls[0][0].data;
+    expect(line.pul_new_sale_price.toFixed(2)).toBe("60000.00");
+    expect(line.pul_new_profit_percent.toFixed(2)).toBe("20.00");
+    expect(prismaMock.tbl_products.update).not.toHaveBeenCalled();
+  });
+
+  it("dos precios nuevos distintos del mismo producto: 400", async () => {
+    purchaseIs(null);
+    const lines = [priced(), priced({ lotNumber: "L2", newSalePrice: "61000", newProfitPercent: null })];
+    await expect(service.savePurchase({ purId: 0, input: input({ lines }), canEditPrice: true, ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "35 tiene dos precios de venta distintos.",
+    });
+  });
+
+  it("porcentaje sin precio: 400", async () => {
+    purchaseIs(null);
+    const lines = [priced({ newSalePrice: null })];
+    await expect(service.savePurchase({ purId: 0, input: input({ lines }), canEditPrice: true, ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "El porcentaje de ganancia de 35 necesita el precio de venta.",
+    });
+  });
+
+  it("editar sin el permiso conserva el precio nuevo que el borrador ya tenía para el producto", async () => {
+    purchaseIs(storedPurchase({ tbl_purchase_lines: [storedLine({ pul_new_sale_price: D("60000"), pul_new_profit_percent: D("20") })] }));
+    await service.savePurchase({ purId: 4, input: input(), ctx });
+    const line = prismaMock.tbl_purchase_lines.create.mock.calls[0][0].data;
+    expect(line.pul_new_sale_price.toFixed(2)).toBe("60000.00");
+    expect(line.pul_new_profit_percent.toFixed(2)).toBe("20.00");
+  });
+});
+
 describe("purchases.service: confirmar", () => {
   beforeEach(() => {
     prismaMock.tbl_purchases.findFirst.mockResolvedValue({ sup_id: 3, tbl_purchase_lines: [{ prd_id: 7 }] });
@@ -140,6 +189,24 @@ describe("purchases.service: confirmar", () => {
       psh_idempotency_key: KEY,
     });
     expect(prismaMock.tbl_audit_log.createMany.mock.calls[0][0].data[0]).toMatchObject({ aud_entity: "COMPRA", aud_operation: "CONFIRMAR" });
+  });
+
+  it("confirmar pasa el precio nuevo al producto con bitácora (INV-P1)", async () => {
+    purchaseIs(storedPurchase({ tbl_purchase_lines: [storedLine({ pul_new_sale_price: D("60000"), pul_new_profit_percent: D("20") })] }));
+    prismaMock.tbl_products.findMany.mockResolvedValue([{ ...product, prd_sale_price: D("48500"), prd_profit_percent: null }]);
+    const result = await service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY });
+    expect(result.pricesUpdated).toBe(1);
+    const update = prismaMock.tbl_products.update.mock.calls[0][0];
+    expect(update.where).toEqual({ prd_id: 7 });
+    expect(update.data.prd_sale_price.toFixed(2)).toBe("60000.00");
+    const audits = prismaMock.tbl_audit_log.createMany.mock.calls.flatMap((call) => call[0].data);
+    expect(audits).toContainEqual(expect.objectContaining({ aud_entity: "PRODUCTO", aud_field: "prd_sale_price", aud_old_value: "48500.00", aud_new_value: "60000.00" }));
+  });
+
+  it("sin precio nuevo, confirmar no toca el producto", async () => {
+    const result = await service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY });
+    expect(result.pricesUpdated).toBe(0);
+    expect(prismaMock.tbl_products.update).not.toHaveBeenCalled();
   });
 
   it("un lote existente con otro vencimiento: 409 y no cambia el estado", async () => {

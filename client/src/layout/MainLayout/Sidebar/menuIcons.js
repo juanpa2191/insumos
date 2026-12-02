@@ -10,6 +10,8 @@ import LocalOffer from '@mui/icons-material/LocalOffer';
 import LocalShipping from '@mui/icons-material/LocalShipping';
 import Medication from '@mui/icons-material/Medication';
 import People from '@mui/icons-material/People';
+import PointOfSale from '@mui/icons-material/PointOfSale';
+import ReceiptLong from '@mui/icons-material/ReceiptLong';
 import Route from '@mui/icons-material/Route';
 import Science from '@mui/icons-material/Science';
 import Security from '@mui/icons-material/Security';
@@ -30,6 +32,8 @@ const MENU_ICONS = {
   LocalShipping,
   Medication,
   People,
+  PointOfSale,
+  ReceiptLong,
   Route,
   Science,
   Security,

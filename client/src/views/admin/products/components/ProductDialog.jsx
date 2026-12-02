@@ -46,6 +46,8 @@ import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 const DEFAULT_VAT_RATE = '19';
 const MONEY = /^\d{1,16}(\.\d{1,2})?$/;
 const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
+// Porcentaje de ganancia de referencia: con signo, entre −99,99 y 999,99 (SPEC_PRECIO_GANANCIA).
+const PROFIT_PERCENT = /^(-\d{1,2}(\.\d{1,2})?|\d{1,3}(\.\d{1,2})?)$/;
 
 /** Tarifa en (0, 100], sobre el texto (DEC-024: el cliente no pasa importes ni porcentajes por número). */
 const isVatRateInRange = (text) => !/^0*(\.0*)?$/.test(text) && (/^\d{1,2}(\.\d{1,2})?$/.test(text) || /^100(\.0{1,2})?$/.test(text));
@@ -66,6 +68,7 @@ const EMPTY = {
   contentQuantity: '',
   contentPrsId: '',
   salePrice: '',
+  profitPercent: '',
   hasVat: false,
   vatRate: '',
   tracksLot: true,
@@ -104,6 +107,7 @@ const toPayload = (values, type) => {
     contentQuantity: toId(values.contentQuantity),
     contentPrsId: toId(values.contentPrsId),
     salePrice: String(values.salePrice).trim(),
+    profitPercent: String(values.profitPercent ?? '').trim() || null,
     hasVat: values.hasVat,
     vatRate: values.hasVat ? String(values.vatRate).trim() : null,
     tracksLot: physical && values.tracksLot,
@@ -123,6 +127,7 @@ const toForm = (data) => ({
   ...Object.fromEntries(Object.keys(EMPTY).map((key) => [key, data[key] ?? EMPTY[key]])),
   vatRate: data.vatRate ?? '',
   salePrice: data.salePrice ?? '',
+  profitPercent: data.profitPercent ?? '',
   ingredients: (data.ingredients ?? []).map((i) => ({ name: i.name, concentration: i.concentration ?? '' })),
   routeIds: data.routeIds ?? [],
   barcodes: data.barcodes ?? []
@@ -509,6 +514,14 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
             }}
             slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> } }}
             helperText="Por unidad de venta."
+          />
+          <TextInput
+            name="profitPercent"
+            label="% de ganancia de referencia"
+            grid={{ xs: 12, sm: 4 }}
+            rules={{ pattern: { value: PROFIT_PERCENT, message: 'Entre −99,99 y 999,99, con hasta 2 decimales.' } }}
+            slotProps={{ input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }}
+            helperText="Sobre el costo sin IVA. Lo actualizan la compra y la venta."
           />
           <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
             <Controller

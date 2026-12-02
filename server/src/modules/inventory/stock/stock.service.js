@@ -209,6 +209,13 @@ export const exportStock = async ({ format, first, rows, page, limit, sortField,
   return renderExport({ format, title: "Existencias", columns: EXPORT_COLUMNS, rows: found, filters: described });
 };
 
+/** Documento que originó el movimiento: "C-000012 · FV-001" (compra) o "V-000034" (venta). */
+const movementDocument = (m) => {
+  if (m.pur_id) return `C-${String(m.pur_id).padStart(6, "0")} · ${m.tbl_purchases?.pur_invoice_number ?? ""}`;
+  if (m.sal_id) return `V-${String(m.sal_id).padStart(6, "0")}`;
+  return null;
+};
+
 /** Kardex de un lote: entradas y salidas con el saldo después de cada una. */
 export const getLotMovements = async (lotId) => {
   const lot = await prisma.tbl_inventory_lots.findUnique({ where: { lot_id: lotId }, select: LOT_SELECT });
@@ -225,6 +232,8 @@ export const getLotMovements = async (lotId) => {
       pur_id: true,
       tbl_users: USER_NAME_SELECT,
       tbl_purchases: { select: { pur_invoice_number: true, tbl_suppliers: { select: { sup_business_name: true } } } },
+      sal_id: true,
+      tbl_sales: { select: { tbl_customers: { select: { cus_business_name: true } } } },
     },
   });
   let balance = 0;
@@ -238,8 +247,11 @@ export const getLotMovements = async (lotId) => {
       balance,
       unitCost: moneyText(m.mov_unit_cost),
       purId: m.pur_id,
-      document: m.pur_id ? `C-${String(m.pur_id).padStart(6, "0")} · ${m.tbl_purchases?.pur_invoice_number ?? ""}` : null,
+      salId: m.sal_id,
+      document: movementDocument(m),
       supplierName: m.tbl_purchases?.tbl_suppliers?.sup_business_name ?? null,
+      // Trazabilidad hacia el cliente: a quién se le despachó el lote (SPEC_VENTAS).
+      customerName: m.tbl_sales?.tbl_customers?.cus_business_name ?? null,
       createdAt: m.mov_create_at,
       createdByName: userFullName(m.tbl_users),
     };

@@ -14,6 +14,7 @@ export const MESSAGES = Object.freeze({
   addressRequired: "El cliente necesita al menos una dirección de entrega.",
   singleMain: "Solo una dirección puede ser la principal.",
   foreignAddress: "Una de las direcciones no pertenece al cliente.",
+  hasSales: "No se puede eliminar el cliente: tiene ventas registradas. Desactívalo.",
 });
 
 const badRequest = (message) => httpError(400, message);

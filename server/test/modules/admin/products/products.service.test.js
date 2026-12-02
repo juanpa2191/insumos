@@ -139,6 +139,19 @@ describe("products.service.saveProduct", () => {
     expect(rows).toEqual([expect.objectContaining({ aud_field: "prd_sale_price", aud_old_value: "5000.00", aud_new_value: "5200.00" })]);
   });
 
+  it("el porcentaje de ganancia de referencia se guarda y queda en la bitácora (SPEC_PRECIO_GANANCIA)", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(stored());
+    prismaMock.tbl_products.findFirst.mockResolvedValue(null);
+    await service.saveProduct({ prdId: 9, input: input({ profitPercent: "-3.5" }), ctx });
+    expect(prismaMock.tbl_products.update.mock.calls[0][0].data.prd_profit_percent.toFixed(2)).toBe("-3.50");
+    const rows = prismaMock.tbl_audit_log.createMany.mock.calls[0][0].data;
+    expect(rows).toEqual([expect.objectContaining({ aud_field: "prd_profit_percent", aud_old_value: null, aud_new_value: "-3.50" })]);
+  });
+
+  it("un porcentaje de ganancia fuera de rango da 400", async () => {
+    await expect(service.saveProduct({ prdId: 9, input: input({ profitPercent: "-100" }), ctx })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it("guardar sin cambios no escribe la bitácora", async () => {
     prismaMock.tbl_products.findUnique.mockResolvedValue(stored());
     prismaMock.tbl_products.findFirst.mockResolvedValue(null);

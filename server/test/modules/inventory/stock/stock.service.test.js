@@ -81,4 +81,15 @@ describe("stock.service", () => {
     ]);
     expect(kardex.movements[1].document).toBe("C-000004 · FV-1");
   });
+
+  it("una salida por venta muestra la venta y el cliente (trazabilidad del lote)", async () => {
+    prismaMock.tbl_inventory_lots.findUnique.mockResolvedValue(lots[0]);
+    prismaMock.tbl_inventory_movements.findMany.mockResolvedValue([
+      { mov_id: 1, mov_type: "PURCHASE", mov_quantity: 10, mov_unit_cost: new Prisma.Decimal("1200"), pur_id: 4, tbl_purchases: { pur_invoice_number: "FV-1" } },
+      { mov_id: 2, mov_type: "SALE", mov_quantity: -3, mov_unit_cost: new Prisma.Decimal("1200"), pur_id: null, sal_id: 12, tbl_sales: { tbl_customers: { cus_business_name: "CLÍNICA VET" } } },
+    ]);
+    const kardex = await service.getLotMovements(1);
+    expect(kardex.quantity).toBe(7);
+    expect(kardex.movements[0]).toMatchObject({ typeName: "Venta", balance: 7, document: "V-000012", customerName: "CLÍNICA VET", salId: 12 });
+  });
 });
