@@ -1,5 +1,6 @@
 // Diálogo de proveedor (docs/specs/SPEC_PROVEEDORES.md). Misma interfaz que MasterDialog (newItem /
-// editItem) para usarse en MasterPage. Dos secciones: identificación (como clientes: el tipo de
+// editItem) para usarse en MasterPage; también se abre desde la compra para crear un proveedor sin
+// salir de ella (`newItem({ businessName })` y `onCreated(supId)`). Dos secciones: identificación (como clientes: el tipo de
 // documento decide el dígito de verificación y si se puede elegir persona jurídica) y contacto y
 // ubicación (una sola dirección, en un municipio que se elige después del departamento). Las reglas
 // las vuelve a aplicar el servidor, y el dígito que se guarda es el suyo.
@@ -54,7 +55,7 @@ const toForm = (data) => ({
   ...Object.fromEntries(Object.keys(EMPTY).map((key) => [key, data[key] ?? EMPTY[key]]))
 });
 
-const SupplierDialog = forwardRef(function SupplierDialog({ onSaved }, ref) {
+const SupplierDialog = forwardRef(function SupplierDialog({ onSaved, onCreated }, ref) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [types, setTypes] = useState([]);
@@ -81,9 +82,10 @@ const SupplierDialog = forwardRef(function SupplierDialog({ onSaved }, ref) {
   };
 
   useImperativeHandle(ref, () => ({
-    async newItem() {
+    /** `initial`: valores que ya se conocen (la razón social que se escribió en el buscador). */
+    async newItem(initial = {}) {
       idempotencyKey.current = newIdempotencyKey();
-      methods.reset(EMPTY);
+      methods.reset({ ...EMPTY, ...initial });
       setOpen(true);
       setLoading(true);
       try {
@@ -126,7 +128,8 @@ const SupplierDialog = forwardRef(function SupplierDialog({ onSaved }, ref) {
       const { data } = await suppliersApi.save(toPayload(values), idempotencyKey.current);
       showSuccess(data.message);
       setOpen(false);
-      onSaved();
+      onSaved?.();
+      if (!values.supId && data.supId) onCreated?.(data.supId);
     } catch (err) {
       showError(apiErrorMessage(err, 'No se pudo guardar el proveedor.'));
     }
@@ -246,6 +249,10 @@ const SupplierDialog = forwardRef(function SupplierDialog({ onSaved }, ref) {
   );
 });
 
-SupplierDialog.propTypes = { onSaved: PropTypes.func.isRequired };
+SupplierDialog.propTypes = {
+  onSaved: PropTypes.func,
+  /** Al crear (no al editar), con el id del proveedor nuevo. */
+  onCreated: PropTypes.func
+};
 
 export default SupplierDialog;

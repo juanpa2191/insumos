@@ -30,6 +30,7 @@ const INPUT_FIELDS = [
   "phfId",
   "ingredients",
   "routeIds",
+  "barcodes",
 ];
 
 export const paginationProductsController = async (req, res, next) => {
@@ -66,7 +67,7 @@ export const getProductController = async (req, res, next) => {
 
 export const getProductsSelectController = async (req, res, next) => {
   try {
-    return res.status(200).json(await service.getProductsSelect({ includeId: req.query.includeId }));
+    return res.status(200).json(await service.getProductsSelect({ includeId: req.query.includeId, search: req.query.search }));
   } catch (err) {
     return next(err);
   }
@@ -108,6 +109,31 @@ export const changeStatusProductController = async (req, res, next) => {
 export const deleteProductController = async (req, res, next) => {
   try {
     return res.status(200).json(await service.deleteProduct({ prdId: req.body.prdId, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getProductByBarcodeController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getProductByBarcode({ code: req.query.code }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const addProductBarcodeController = async (req, res, next) => {
+  try {
+    const { prdId, code } = req.body;
+    return res.status(200).json(await service.addProductBarcode({ prdId, code, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getProductSuppliersController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.getProductSuppliers(req.query.prdId));
   } catch (err) {
     return next(err);
   }

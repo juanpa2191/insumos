@@ -17,6 +17,8 @@ import administrationRoutesRoutes from "./admin/administrationRoutes/administrat
 import customersRoutes from "./partners/customers/customers.routes.js";
 import referencesRoutes from "./partners/references/references.routes.js";
 import suppliersRoutes from "./partners/suppliers/suppliers.routes.js";
+import purchasesRoutes from "./purchasing/purchases/purchases.routes.js";
+import stockRoutes from "./inventory/stock/stock.routes.js";
 
 const router = express.Router();
 
@@ -37,5 +39,7 @@ router.use("/admin/administrationRoutes", administrationRoutesRoutes);
 router.use("/partners/customers", customersRoutes);
 router.use("/partners/suppliers", suppliersRoutes);
 router.use("/partners/references", referencesRoutes);
+router.use("/purchasing/purchases", purchasesRoutes);
+router.use("/inventory/stock", stockRoutes);
 
 export default router;

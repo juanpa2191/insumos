@@ -5,6 +5,7 @@ import { IDENTITY_MESSAGES, resolveIdentity } from "../../../common/utils/identi
 export const MESSAGES = Object.freeze({
   ...IDENTITY_MESSAGES,
   notFound: "No se encontró el proveedor.",
+  hasPurchases: "No se puede eliminar el proveedor: tiene compras registradas. Desactívalo.",
   duplicateDocument: "Ya existe un proveedor con ese tipo y número de documento.",
 });
 

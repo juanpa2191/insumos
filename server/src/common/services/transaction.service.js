@@ -16,6 +16,8 @@ import { isDeadlock } from "../utils/dbErrors.utils.js";
  * posición y se registra en LOCKABLE (y se actualiza ADR-0004).
  */
 export const LOCK_ORDER = Object.freeze([
+  // — documentos: la compra antes que todo lo que toca (proveedor, productos, lotes) —
+  "COMPRA",
   // — raíces del dominio del proyecto —
   "PERFIL",
   "USUARIO",
@@ -25,6 +27,8 @@ export const LOCK_ORDER = Object.freeze([
   "PROVEEDOR",
   // — catálogos (DEC-019): el producto primero, porque al guardarlo bloquea los catálogos que referencia —
   "PRODUCTO",
+  // — lotes de inventario: después del producto (una compra o una venta bloquea el producto y luego sus lotes) —
+  "LOTE",
   "CATEGORIA",
   "MARCA",
   "LABORATORIO",
@@ -37,11 +41,13 @@ export const LOCK_ORDER = Object.freeze([
 
 /** Tabla y columna id de cada entidad bloqueable. Nombres fijos: nunca vienen de la petición. */
 export const LOCKABLE = Object.freeze({
+  COMPRA: { table: "tbl_purchases", idColumn: "pur_id" },
   PERFIL: { table: "tbl_profiles", idColumn: "pro_id" },
   USUARIO: { table: "tbl_users", idColumn: "use_id" },
   CLIENTE: { table: "tbl_customers", idColumn: "cus_id" },
   PROVEEDOR: { table: "tbl_suppliers", idColumn: "sup_id" },
   PRODUCTO: { table: "tbl_products", idColumn: "prd_id" },
+  LOTE: { table: "tbl_inventory_lots", idColumn: "lot_id" },
   CATEGORIA: { table: "tbl_categories", idColumn: "cat_id" },
   MARCA: { table: "tbl_brands", idColumn: "bra_id" },
   LABORATORIO: { table: "tbl_laboratories", idColumn: "lab_id" },

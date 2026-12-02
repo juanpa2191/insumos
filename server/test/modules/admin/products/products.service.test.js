@@ -173,7 +173,12 @@ describe("products.service: listado y reporte", () => {
     prismaMock.tbl_products.groupBy.mockResolvedValue([]);
     const result = await service.paginationProducts({ code: "35", ptyId: 2, usage: "HUMAN" });
     expect(prismaMock.tbl_products.findMany.mock.calls[0][0].where).toEqual({
-      AND: [{ sta_id: { not: 3 } }, { prd_code: { contains: "35" } }, { pty_id: 2 }, { prd_usage: "HUMAN" }],
+      AND: [
+        { sta_id: { not: 3 } },
+        { OR: [{ prd_code: { contains: "35" } }, { tbl_product_barcodes: { some: { pbc_code: "35" } } }] },
+        { pty_id: 2 },
+        { prd_usage: "HUMAN" },
+      ],
     });
     expect(result.results[0]).toMatchObject({ prdId: 9, salePrice: "5000.00", typeName: "Medicamento", usageName: "Humano" });
   });
@@ -215,5 +220,83 @@ describe("products.service.getProductFilterOptions (DEC-040)", () => {
       catId: [{ value: 8, label: "LÍQUIDOS", count: 5 }],
       usage: [{ value: "HUMAN", label: "Humano", count: 5 }],
     });
+  });
+});
+
+describe("products.service: códigos de barras (SPEC_COMPRAS)", () => {
+  it("crear guarda los códigos normalizados a GTIN-14, sin repetidos", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(null);
+    prismaMock.tbl_products.findFirst.mockResolvedValue(null);
+    prismaMock.tbl_product_barcodes.findFirst.mockResolvedValue(null);
+    prismaMock.tbl_products.create.mockResolvedValue({ prd_id: 9 });
+    await service.saveProduct({ prdId: 0, input: input({ barcodes: ["4006381333931", "04006381333931", "int-9"] }), ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_product_barcodes.createMany.mock.calls[0][0].data).toEqual([
+      { prd_id: 9, pbc_code: "04006381333931", pbc_create_by: 1 },
+      { prd_id: 9, pbc_code: "INT-9", pbc_create_by: 1 },
+    ]);
+  });
+
+  it("un EAN con el dígito de control equivocado: 400", async () => {
+    await expect(service.saveProduct({ prdId: 0, input: input({ barcodes: ["4006381333932"] }), ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "El código de barras 4006381333932 no es válido: revisa el dígito de control.",
+    });
+  });
+
+  it("un código que ya es de otro producto: 409 con el producto dueño", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(stored({ tbl_product_barcodes: [] }));
+    prismaMock.tbl_products.findFirst.mockResolvedValue(null);
+    prismaMock.tbl_product_barcodes.findFirst.mockResolvedValue({ pbc_code: "04006381333931", tbl_products: { prd_code: "77" } });
+    await expect(service.saveProduct({ prdId: 9, input: input({ barcodes: ["4006381333931"] }), ctx })).rejects.toMatchObject({
+      statusCode: 409,
+      message: "El código de barras 04006381333931 ya es del producto 77.",
+    });
+  });
+
+  it("editar sincroniza por diferencia y audita la lista", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(stored({ tbl_product_barcodes: [{ pbc_code: "INT-1" }, { pbc_code: "INT-2" }] }));
+    prismaMock.tbl_products.findFirst.mockResolvedValue(null);
+    prismaMock.tbl_product_barcodes.findFirst.mockResolvedValue(null);
+    await service.saveProduct({ prdId: 9, input: input({ barcodes: ["INT-2", "INT-3"] }), ctx });
+    expect(prismaMock.tbl_product_barcodes.deleteMany.mock.calls[0][0].where).toEqual({ prd_id: 9, pbc_code: { in: ["INT-1"] } });
+    expect(prismaMock.tbl_product_barcodes.createMany.mock.calls[0][0].data).toEqual([{ prd_id: 9, pbc_code: "INT-3", pbc_create_by: 1 }]);
+    const audit = prismaMock.tbl_audit_log.createMany.mock.calls[0][0].data.find((row) => row.aud_field === "barcodes");
+    expect(audit).toMatchObject({ aud_old_value: "INT-1, INT-2", aud_new_value: "INT-2, INT-3" });
+  });
+
+  it("buscar por un DataMatrix devuelve el producto con su lote y vencimiento", async () => {
+    prismaMock.tbl_product_barcodes.findUnique.mockResolvedValue({ tbl_products: stored() });
+    const found = await service.getProductByBarcode({ code: "01040063813339311728061510L-9" });
+    expect(prismaMock.tbl_product_barcodes.findUnique.mock.calls[0][0].where).toEqual({ pbc_code: "04006381333931" });
+    expect(found).toMatchObject({ prdId: 9, code: "35", lotNumber: "L-9", expiryDate: "2028-06-15", usesSerial: false });
+  });
+
+  it("leer un EAN con el dígito de control equivocado: 400 sin buscar", async () => {
+    await expect(service.getProductByBarcode({ code: "4006381333932" })).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.tbl_product_barcodes.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("un código que nadie tiene: 404 con el código", async () => {
+    prismaMock.tbl_product_barcodes.findUnique.mockResolvedValue(null);
+    await expect(service.getProductByBarcode({ code: "4006381333931" })).rejects.toMatchObject({ statusCode: 404, message: "Ningún producto tiene el código 04006381333931." });
+  });
+
+  it("asignar un código leído bloquea el producto y lo audita", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(stored({ tbl_product_barcodes: [] }));
+    prismaMock.tbl_product_barcodes.findFirst.mockResolvedValue(null);
+    const result = await service.addProductBarcode({ prdId: 9, code: "4006381333931", ctx });
+    expect(result.message).toBe("Código 04006381333931 asignado a 35.");
+    expect(lockedTables()).toEqual(["tbl_products"]);
+    expect(prismaMock.tbl_audit_log.createMany).toHaveBeenCalled();
+  });
+
+  it("no se elimina un producto con compras o lotes; al eliminar se liberan sus códigos", async () => {
+    prismaMock.tbl_products.findUnique.mockResolvedValue(stored({ tbl_product_barcodes: [{ pbc_code: "INT-1" }] }));
+    prismaMock.tbl_inventory_lots.count.mockResolvedValue(1);
+    prismaMock.tbl_purchase_lines.count.mockResolvedValue(0);
+    await expect(service.deleteProduct({ prdId: 9, ctx })).rejects.toMatchObject({ statusCode: 409 });
+    prismaMock.tbl_inventory_lots.count.mockResolvedValue(0);
+    await service.deleteProduct({ prdId: 9, ctx });
+    expect(prismaMock.tbl_product_barcodes.deleteMany.mock.calls[0][0].where).toEqual({ prd_id: 9 });
   });
 });

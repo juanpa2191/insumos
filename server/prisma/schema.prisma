@@ -156,6 +156,7 @@ model tbl_status {
   tbl_presentations         tbl_presentations[]
   tbl_products              tbl_products[]
   tbl_profiles              tbl_profiles[]
+  tbl_purchases             tbl_purchases[]
   tbl_suppliers             tbl_suppliers[]
   tbl_users                 tbl_users[]
 }
@@ -174,67 +175,77 @@ model tbl_user_permissions {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_users {
-  use_id                            Int                         @id @default(autoincrement())
-  use_name                          String                      @db.VarChar(100)
-  use_lastname                      String                      @db.VarChar(100)
-  use_email                         String                      @db.VarChar(150)
-  use_password                      String                      @db.VarChar(100)
+  use_id                            Int                           @id @default(autoincrement())
+  use_name                          String                        @db.VarChar(100)
+  use_lastname                      String                        @db.VarChar(100)
+  use_email                         String                        @db.VarChar(150)
+  use_password                      String                        @db.VarChar(100)
   pro_id                            Int
-  sta_id                            Int                         @default(1)
-  use_theme_mode                    String                      @default("light") @db.VarChar(5)
+  sta_id                            Int                           @default(1)
+  use_theme_mode                    String                        @default("light") @db.VarChar(5)
   /// Columna generada (VIRTUAL): unicidad del correo entre no eliminados. Nunca se escribe.
-  use_email_active                  String?                     @unique(map: "uq_users_email_active") @db.VarChar(150)
+  use_email_active                  String?                       @unique(map: "uq_users_email_active") @db.VarChar(150)
   use_create_by                     Int?
-  use_create_at                     DateTime?                   @default(now()) @db.Timestamp(0)
+  use_create_at                     DateTime?                     @default(now()) @db.Timestamp(0)
   use_update_by                     Int?
-  use_update_at                     DateTime?                   @default(now()) @db.Timestamp(0)
+  use_update_at                     DateTime?                     @default(now()) @db.Timestamp(0)
   use_delete_by                     Int?
-  use_delete_at                     DateTime?                   @db.Timestamp(0)
-  use_idempotency_key               String?                     @unique(map: "uq_users_idempotency_key") @db.Char(36)
-  use_idempotency_hash              String?                     @db.Char(64)
-  tbl_administration_routes_created tbl_administration_routes[] @relation("AdministrationRouteCreatedBy")
-  tbl_administration_routes_deleted tbl_administration_routes[] @relation("AdministrationRouteDeletedBy")
-  tbl_administration_routes_updated tbl_administration_routes[] @relation("AdministrationRouteUpdatedBy")
+  use_delete_at                     DateTime?                     @db.Timestamp(0)
+  use_idempotency_key               String?                       @unique(map: "uq_users_idempotency_key") @db.Char(36)
+  use_idempotency_hash              String?                       @db.Char(64)
+  tbl_administration_routes_created tbl_administration_routes[]   @relation("AdministrationRouteCreatedBy")
+  tbl_administration_routes_deleted tbl_administration_routes[]   @relation("AdministrationRouteDeletedBy")
+  tbl_administration_routes_updated tbl_administration_routes[]   @relation("AdministrationRouteUpdatedBy")
   tbl_audit_log                     tbl_audit_log[]
-  tbl_brands_created                tbl_brands[]                @relation("BrandCreatedBy")
-  tbl_brands_deleted                tbl_brands[]                @relation("BrandDeletedBy")
-  tbl_brands_updated                tbl_brands[]                @relation("BrandUpdatedBy")
-  tbl_categories_created            tbl_categories[]            @relation("CategoryCreatedBy")
-  tbl_categories_deleted            tbl_categories[]            @relation("CategoryDeletedBy")
-  tbl_categories_updated            tbl_categories[]            @relation("CategoryUpdatedBy")
-  tbl_customers_created             tbl_customers[]             @relation("CustomerCreatedBy")
-  tbl_customers_deleted             tbl_customers[]             @relation("CustomerDeletedBy")
-  tbl_customers_updated             tbl_customers[]             @relation("CustomerUpdatedBy")
-  tbl_laboratories_created          tbl_laboratories[]          @relation("LaboratoryCreatedBy")
-  tbl_laboratories_deleted          tbl_laboratories[]          @relation("LaboratoryDeletedBy")
-  tbl_laboratories_updated          tbl_laboratories[]          @relation("LaboratoryUpdatedBy")
+  tbl_brands_created                tbl_brands[]                  @relation("BrandCreatedBy")
+  tbl_brands_deleted                tbl_brands[]                  @relation("BrandDeletedBy")
+  tbl_brands_updated                tbl_brands[]                  @relation("BrandUpdatedBy")
+  tbl_categories_created            tbl_categories[]              @relation("CategoryCreatedBy")
+  tbl_categories_deleted            tbl_categories[]              @relation("CategoryDeletedBy")
+  tbl_categories_updated            tbl_categories[]              @relation("CategoryUpdatedBy")
+  tbl_customers_created             tbl_customers[]               @relation("CustomerCreatedBy")
+  tbl_customers_deleted             tbl_customers[]               @relation("CustomerDeletedBy")
+  tbl_customers_updated             tbl_customers[]               @relation("CustomerUpdatedBy")
+  tbl_inventory_lots                tbl_inventory_lots[]
+  tbl_inventory_movements           tbl_inventory_movements[]
+  tbl_inventory_serials_created     tbl_inventory_serials[]       @relation("InventorySerialCreatedBy")
+  tbl_inventory_serials_updated     tbl_inventory_serials[]       @relation("InventorySerialUpdatedBy")
+  tbl_laboratories_created          tbl_laboratories[]            @relation("LaboratoryCreatedBy")
+  tbl_laboratories_deleted          tbl_laboratories[]            @relation("LaboratoryDeletedBy")
+  tbl_laboratories_updated          tbl_laboratories[]            @relation("LaboratoryUpdatedBy")
   tbl_login_attempts                tbl_login_attempts?
-  tbl_pharmaceutical_forms_created  tbl_pharmaceutical_forms[]  @relation("PharmaceuticalFormCreatedBy")
-  tbl_pharmaceutical_forms_deleted  tbl_pharmaceutical_forms[]  @relation("PharmaceuticalFormDeletedBy")
-  tbl_pharmaceutical_forms_updated  tbl_pharmaceutical_forms[]  @relation("PharmaceuticalFormUpdatedBy")
-  tbl_presentations_created         tbl_presentations[]         @relation("PresentationCreatedBy")
-  tbl_presentations_deleted         tbl_presentations[]         @relation("PresentationDeletedBy")
-  tbl_presentations_updated         tbl_presentations[]         @relation("PresentationUpdatedBy")
-  tbl_products_created              tbl_products[]              @relation("ProductCreatedBy")
-  tbl_products_deleted              tbl_products[]              @relation("ProductDeletedBy")
-  tbl_products_updated              tbl_products[]              @relation("ProductUpdatedBy")
-  tbl_profiles_created              tbl_profiles[]              @relation("ProfileCreatedBy")
-  tbl_profiles_deleted              tbl_profiles[]              @relation("ProfileDeletedBy")
-  tbl_profiles_updated              tbl_profiles[]              @relation("ProfileUpdatedBy")
+  tbl_pharmaceutical_forms_created  tbl_pharmaceutical_forms[]    @relation("PharmaceuticalFormCreatedBy")
+  tbl_pharmaceutical_forms_deleted  tbl_pharmaceutical_forms[]    @relation("PharmaceuticalFormDeletedBy")
+  tbl_pharmaceutical_forms_updated  tbl_pharmaceutical_forms[]    @relation("PharmaceuticalFormUpdatedBy")
+  tbl_presentations_created         tbl_presentations[]           @relation("PresentationCreatedBy")
+  tbl_presentations_deleted         tbl_presentations[]           @relation("PresentationDeletedBy")
+  tbl_presentations_updated         tbl_presentations[]           @relation("PresentationUpdatedBy")
+  tbl_product_barcodes              tbl_product_barcodes[]
+  tbl_products_created              tbl_products[]                @relation("ProductCreatedBy")
+  tbl_products_deleted              tbl_products[]                @relation("ProductDeletedBy")
+  tbl_products_updated              tbl_products[]                @relation("ProductUpdatedBy")
+  tbl_profiles_created              tbl_profiles[]                @relation("ProfileCreatedBy")
+  tbl_profiles_deleted              tbl_profiles[]                @relation("ProfileDeletedBy")
+  tbl_profiles_updated              tbl_profiles[]                @relation("ProfileUpdatedBy")
+  tbl_purchase_status_history       tbl_purchase_status_history[]
+  tbl_purchases_created             tbl_purchases[]               @relation("PurchaseCreatedBy")
+  tbl_purchases_deleted             tbl_purchases[]               @relation("PurchaseDeletedBy")
+  tbl_purchases_updated             tbl_purchases[]               @relation("PurchaseUpdatedBy")
   tbl_sessions                      tbl_sessions[]
-  tbl_settings_updated              tbl_settings[]              @relation("SettingUpdatedBy")
-  tbl_suppliers_created             tbl_suppliers[]             @relation("SupplierCreatedBy")
-  tbl_suppliers_deleted             tbl_suppliers[]             @relation("SupplierDeletedBy")
-  tbl_suppliers_updated             tbl_suppliers[]             @relation("SupplierUpdatedBy")
+  tbl_settings_updated              tbl_settings[]                @relation("SettingUpdatedBy")
+  tbl_supplier_products             tbl_supplier_products[]
+  tbl_suppliers_created             tbl_suppliers[]               @relation("SupplierCreatedBy")
+  tbl_suppliers_deleted             tbl_suppliers[]               @relation("SupplierDeletedBy")
+  tbl_suppliers_updated             tbl_suppliers[]               @relation("SupplierUpdatedBy")
   tbl_user_permissions              tbl_user_permissions[]
-  created_by_user                   tbl_users?                  @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
-  tbl_users_created                 tbl_users[]                 @relation("UserCreatedBy")
-  deleted_by_user                   tbl_users?                  @relation("UserDeletedBy", fields: [use_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_delete_by")
-  tbl_users_deleted                 tbl_users[]                 @relation("UserDeletedBy")
-  tbl_profiles                      tbl_profiles                @relation("UserProfile", fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_pro_id")
-  tbl_status                        tbl_status                  @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_sta_id")
-  updated_by_user                   tbl_users?                  @relation("UserUpdatedBy", fields: [use_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_update_by")
-  tbl_users_updated                 tbl_users[]                 @relation("UserUpdatedBy")
+  created_by_user                   tbl_users?                    @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
+  tbl_users_created                 tbl_users[]                   @relation("UserCreatedBy")
+  deleted_by_user                   tbl_users?                    @relation("UserDeletedBy", fields: [use_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_delete_by")
+  tbl_users_deleted                 tbl_users[]                   @relation("UserDeletedBy")
+  tbl_profiles                      tbl_profiles                  @relation("UserProfile", fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_pro_id")
+  tbl_status                        tbl_status                    @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_sta_id")
+  updated_by_user                   tbl_users?                    @relation("UserUpdatedBy", fields: [use_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_update_by")
+  tbl_users_updated                 tbl_users[]                   @relation("UserUpdatedBy")
 
   @@index([use_email], map: "idx_users_email")
   @@index([pro_id, sta_id], map: "idx_users_profile")
@@ -470,6 +481,9 @@ model tbl_products {
   prd_delete_at             DateTime?                 @db.Timestamp(0)
   prd_idempotency_key       String?                   @unique(map: "uq_products_idempotency_key") @db.Char(36)
   prd_idempotency_hash      String?                   @db.Char(64)
+  tbl_inventory_lots        tbl_inventory_lots[]
+  tbl_inventory_serials     tbl_inventory_serials[]
+  tbl_product_barcodes      tbl_product_barcodes[]
   tbl_product_ingredients   tbl_product_ingredients[]
   tbl_product_routes        tbl_product_routes[]
   tbl_brands                tbl_brands?               @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_bra_id")
@@ -483,6 +497,8 @@ model tbl_products {
   sale_unit_presentation    tbl_presentations         @relation("ProductSaleUnit", fields: [prd_sale_unit_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sale_unit_prs_id")
   tbl_status                tbl_status                @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sta_id")
   updated_by_user           tbl_users?                @relation("ProductUpdatedBy", fields: [prd_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_update_by")
+  tbl_purchase_lines        tbl_purchase_lines[]
+  tbl_supplier_products     tbl_supplier_products[]
 
   @@index([cat_id, sta_id], map: "idx_products_category")
   @@index([sta_id, prd_name], map: "idx_products_status_name")
@@ -622,6 +638,8 @@ model tbl_suppliers {
   sup_delete_at               DateTime?                   @db.Timestamp(0)
   sup_idempotency_key         String?                     @unique(map: "uq_suppliers_idempotency_key") @db.Char(36)
   sup_idempotency_hash        String?                     @db.Char(64)
+  tbl_purchases               tbl_purchases[]
+  tbl_supplier_products       tbl_supplier_products[]
   created_by_user             tbl_users?                  @relation("SupplierCreatedBy", fields: [sup_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_create_by")
   deleted_by_user             tbl_users?                  @relation("SupplierDeletedBy", fields: [sup_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_delete_by")
   tbl_identity_document_types tbl_identity_document_types @relation(fields: [idt_id], references: [idt_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_idt_id")
@@ -636,4 +654,217 @@ model tbl_suppliers {
   @@index([idt_id], map: "tbl_suppliers_idt_id")
   @@index([mun_id], map: "tbl_suppliers_mun_id")
   @@index([sup_update_by], map: "tbl_suppliers_update_by")
+}
+
+model tbl_inventory_lots {
+  lot_id                  Int                       @id @default(autoincrement())
+  prd_id                  Int
+  lot_number              String?                   @db.VarChar(40)
+  lot_expiry_date         DateTime?                 @db.Date
+  lot_number_key          String?                   @db.VarChar(40)
+  pur_id                  Int?
+  lot_create_by           Int?
+  lot_create_at           DateTime?                 @default(now()) @db.Timestamp(0)
+  tbl_users               tbl_users?                @relation(fields: [lot_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_create_by")
+  tbl_products            tbl_products              @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_prd_id")
+  tbl_purchases           tbl_purchases?            @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_pur_id")
+  tbl_inventory_movements tbl_inventory_movements[]
+  tbl_inventory_serials   tbl_inventory_serials[]
+
+  @@unique([prd_id, lot_number_key], map: "uq_inventory_lots_product_number")
+  @@index([lot_expiry_date], map: "idx_inventory_lots_expiry")
+  @@index([lot_create_by], map: "tbl_inventory_lots_create_by")
+  @@index([pur_id], map: "tbl_inventory_lots_pur_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_inventory_movements {
+  mov_id             Int                 @id @default(autoincrement())
+  lot_id             Int
+  mov_type           String              @db.VarChar(20)
+  mov_quantity       Int
+  mov_unit_cost      Decimal?            @db.Decimal(18, 2)
+  pur_id             Int?
+  pul_id             Int?
+  mov_create_by      Int?
+  mov_create_at      DateTime?           @default(now()) @db.Timestamp(0)
+  tbl_users          tbl_users?          @relation(fields: [mov_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_movements_create_by")
+  tbl_inventory_lots tbl_inventory_lots  @relation(fields: [lot_id], references: [lot_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_movements_lot_id")
+  tbl_purchase_lines tbl_purchase_lines? @relation(fields: [pul_id], references: [pul_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_movements_pul_id")
+  tbl_purchases      tbl_purchases?      @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_movements_pur_id")
+
+  @@index([lot_id, mov_create_at], map: "idx_inventory_movements_lot")
+  @@index([pur_id], map: "idx_inventory_movements_purchase")
+  @@index([mov_create_by], map: "tbl_inventory_movements_create_by")
+  @@index([pul_id], map: "tbl_inventory_movements_pul_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_inventory_serials {
+  ser_id             Int                 @id @default(autoincrement())
+  prd_id             Int
+  lot_id             Int
+  ser_serial         String              @db.VarChar(60)
+  ser_state          String              @default("IN_STOCK") @db.VarChar(12)
+  pul_id             Int?
+  ser_active         String?             @unique(map: "uq_inventory_serials_active") @db.VarChar(72)
+  ser_create_by      Int?
+  ser_create_at      DateTime?           @default(now()) @db.Timestamp(0)
+  ser_update_by      Int?
+  ser_update_at      DateTime?           @default(now()) @db.Timestamp(0)
+  created_by_user    tbl_users?          @relation("InventorySerialCreatedBy", fields: [ser_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_serials_create_by")
+  tbl_inventory_lots tbl_inventory_lots  @relation(fields: [lot_id], references: [lot_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_serials_lot_id")
+  tbl_products       tbl_products        @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_serials_prd_id")
+  tbl_purchase_lines tbl_purchase_lines? @relation(fields: [pul_id], references: [pul_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_serials_pul_id")
+  updated_by_user    tbl_users?          @relation("InventorySerialUpdatedBy", fields: [ser_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_serials_update_by")
+
+  @@index([lot_id, ser_state], map: "idx_inventory_serials_lot")
+  @@index([ser_create_by], map: "tbl_inventory_serials_create_by")
+  @@index([prd_id], map: "tbl_inventory_serials_prd_id")
+  @@index([pul_id], map: "tbl_inventory_serials_pul_id")
+  @@index([ser_update_by], map: "tbl_inventory_serials_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_product_barcodes {
+  pbc_id        Int          @id @default(autoincrement())
+  prd_id        Int
+  pbc_code      String       @unique(map: "uq_product_barcodes_code") @db.VarChar(60)
+  pbc_create_by Int?
+  pbc_create_at DateTime?    @default(now()) @db.Timestamp(0)
+  tbl_users     tbl_users?   @relation(fields: [pbc_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_product_barcodes_create_by")
+  tbl_products  tbl_products @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_product_barcodes_prd_id")
+
+  @@index([prd_id], map: "idx_product_barcodes_product")
+  @@index([pbc_create_by], map: "tbl_product_barcodes_create_by")
+}
+
+model tbl_purchase_line_serials {
+  pls_id             Int                @id @default(autoincrement())
+  pul_id             Int
+  pls_serial         String             @db.VarChar(60)
+  tbl_purchase_lines tbl_purchase_lines @relation(fields: [pul_id], references: [pul_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_line_serials_pul_id")
+
+  @@unique([pul_id, pls_serial], map: "uq_purchase_line_serials_serial")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_purchase_lines {
+  pul_id                    Int                         @id @default(autoincrement())
+  pur_id                    Int
+  pul_order                 Int
+  prd_id                    Int
+  pul_quantity              Int
+  pul_unit_cost             Decimal                     @db.Decimal(18, 2)
+  pul_vat_rate              Decimal                     @default(0.00) @db.Decimal(5, 2)
+  pul_subtotal              Decimal                     @db.Decimal(18, 2)
+  pul_vat                   Decimal                     @db.Decimal(18, 2)
+  pul_total                 Decimal                     @db.Decimal(18, 2)
+  pul_lot_number            String?                     @db.VarChar(40)
+  pul_expiry_date           DateTime?                   @db.Date
+  tbl_inventory_movements   tbl_inventory_movements[]
+  tbl_inventory_serials     tbl_inventory_serials[]
+  tbl_purchase_line_serials tbl_purchase_line_serials[]
+  tbl_products              tbl_products                @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_prd_id")
+  tbl_purchases             tbl_purchases               @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_pur_id")
+
+  @@unique([pur_id, pul_order], map: "uq_purchase_lines_order")
+  @@index([prd_id], map: "idx_purchase_lines_product")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_purchase_status_history {
+  psh_id                 Int                     @id @default(autoincrement())
+  pur_id                 Int
+  psh_action             String                  @db.VarChar(20)
+  psh_from_state         String                  @db.VarChar(12)
+  psh_to_state           String                  @db.VarChar(12)
+  trr_id                 Int?
+  psh_observation        String?                 @db.VarChar(500)
+  psh_create_by          Int?
+  psh_create_at          DateTime?               @default(now()) @db.Timestamp(0)
+  psh_idempotency_key    String?                 @unique(map: "uq_purchase_status_history_idempotency_key") @db.Char(36)
+  psh_idempotency_hash   String?                 @db.Char(64)
+  tbl_users              tbl_users?              @relation(fields: [psh_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_status_history_create_by")
+  tbl_purchases          tbl_purchases           @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_status_history_pur_id")
+  tbl_transition_reasons tbl_transition_reasons? @relation(fields: [trr_id], references: [trr_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_status_history_trr_id")
+
+  @@index([pur_id, psh_create_at], map: "idx_purchase_status_history_purchase")
+  @@index([psh_create_by], map: "tbl_purchase_status_history_create_by")
+  @@index([trr_id], map: "tbl_purchase_status_history_trr_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_purchases {
+  pur_id                      Int                           @id @default(autoincrement())
+  sup_id                      Int
+  pur_invoice_number          String                        @db.VarChar(40)
+  pur_invoice_date            DateTime                      @db.Date
+  pur_state                   String                        @default("DRAFT") @db.VarChar(12)
+  pur_subtotal                Decimal                       @default(0.00) @db.Decimal(18, 2)
+  pur_vat                     Decimal                       @default(0.00) @db.Decimal(18, 2)
+  pur_total                   Decimal                       @default(0.00) @db.Decimal(18, 2)
+  pur_notes                   String?                       @db.VarChar(500)
+  pur_confirmed_at            DateTime?                     @db.DateTime(0)
+  sta_id                      Int                           @default(1)
+  pur_invoice_active          String?                       @unique(map: "uq_purchases_invoice_active") @db.VarChar(52)
+  pur_create_by               Int?
+  pur_create_at               DateTime?                     @default(now()) @db.Timestamp(0)
+  pur_update_by               Int?
+  pur_update_at               DateTime?                     @default(now()) @db.Timestamp(0)
+  pur_delete_by               Int?
+  pur_delete_at               DateTime?                     @db.Timestamp(0)
+  pur_idempotency_key         String?                       @unique(map: "uq_purchases_idempotency_key") @db.Char(36)
+  pur_idempotency_hash        String?                       @db.Char(64)
+  tbl_inventory_lots          tbl_inventory_lots[]
+  tbl_inventory_movements     tbl_inventory_movements[]
+  tbl_purchase_lines          tbl_purchase_lines[]
+  tbl_purchase_status_history tbl_purchase_status_history[]
+  created_by_user             tbl_users?                    @relation("PurchaseCreatedBy", fields: [pur_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_create_by")
+  deleted_by_user             tbl_users?                    @relation("PurchaseDeletedBy", fields: [pur_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_delete_by")
+  tbl_status                  tbl_status                    @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sta_id")
+  tbl_suppliers               tbl_suppliers                 @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sup_id")
+  updated_by_user             tbl_users?                    @relation("PurchaseUpdatedBy", fields: [pur_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_update_by")
+  tbl_supplier_products       tbl_supplier_products[]
+
+  @@index([sta_id, pur_state, pur_invoice_date], map: "idx_purchases_state_date")
+  @@index([sup_id, pur_state], map: "idx_purchases_supplier")
+  @@index([pur_create_by], map: "tbl_purchases_create_by")
+  @@index([pur_delete_by], map: "tbl_purchases_delete_by")
+  @@index([pur_update_by], map: "tbl_purchases_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_supplier_products {
+  spr_id                Int           @id @default(autoincrement())
+  sup_id                Int
+  prd_id                Int
+  spr_last_unit_cost    Decimal       @db.Decimal(18, 2)
+  spr_last_vat_rate     Decimal       @db.Decimal(5, 2)
+  spr_last_invoice_date DateTime      @db.Date
+  pur_id                Int
+  spr_update_by         Int?
+  spr_update_at         DateTime?     @default(now()) @db.Timestamp(0)
+  tbl_products          tbl_products  @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_prd_id")
+  tbl_purchases         tbl_purchases @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_pur_id")
+  tbl_suppliers         tbl_suppliers @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_sup_id")
+  tbl_users             tbl_users?    @relation(fields: [spr_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_update_by")
+
+  @@unique([sup_id, prd_id], map: "uq_supplier_products_supplier_product")
+  @@index([prd_id], map: "idx_supplier_products_product")
+  @@index([pur_id], map: "tbl_supplier_products_pur_id")
+  @@index([spr_update_by], map: "tbl_supplier_products_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_transition_reasons {
+  trr_id                      Int                           @id
+  trr_scope                   String                        @db.VarChar(30)
+  trr_key                     String                        @db.VarChar(30)
+  trr_name                    String                        @db.VarChar(100)
+  trr_requires_observation    Boolean                       @default(false)
+  trr_order                   Int
+  tbl_purchase_status_history tbl_purchase_status_history[]
+
+  @@unique([trr_scope, trr_key], map: "uq_transition_reasons_scope_key")
 }

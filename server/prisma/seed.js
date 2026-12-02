@@ -15,6 +15,7 @@ import { flattenPermissions } from "../src/common/constants/permissions.constant
 import { PRODUCT_TYPES, productTypeRow } from "../src/common/constants/productTypes.constants.js";
 import { SETTINGS } from "../src/common/constants/settings.constants.js";
 import { IDENTITY_DOCUMENT_TYPES, identityDocumentTypeRow } from "../src/common/constants/identityDocumentTypes.constants.js";
+import { TRANSITION_REASONS, transitionReasonRow } from "../src/common/constants/transitionReasons.constants.js";
 
 export const ADMIN_PROFILE_ID = 1;
 
@@ -38,6 +39,10 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 200, pag_parent: 100, pag_name: "Clientes", pag_url: "/partners/customers", pag_icon: "Storefront", pag_order: 8, pag_type: "item" },
   // 0022_seed_supplier_pages_permissions.sql
   { pag_id: 201, pag_parent: 100, pag_name: "Proveedores", pag_url: "/partners/suppliers", pag_icon: "LocalShipping", pag_order: 9, pag_type: "item" },
+  // 0025_seed_purchasing_pages_permissions.sql
+  { pag_id: 300, pag_parent: null, pag_name: "Operación", pag_url: null, pag_icon: null, pag_order: 20, pag_type: "group" },
+  { pag_id: 301, pag_parent: 300, pag_name: "Compras", pag_url: "/purchasing/purchases", pag_icon: "ShoppingCart", pag_order: 1, pag_type: "item" },
+  { pag_id: 302, pag_parent: 300, pag_name: "Existencias", pag_url: "/inventory/stock", pag_icon: "Warehouse", pag_order: 2, pag_type: "item" },
 ]);
 
 /** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
@@ -89,6 +94,15 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 213, pag_id: 201, per_key: "partners.suppliers.delete", per_name: "Eliminar proveedores" },
   { per_id: 214, pag_id: 201, per_key: "partners.suppliers.changeStatus", per_name: "Activar o desactivar proveedores" },
   { per_id: 215, pag_id: 201, per_key: "partners.suppliers.export", per_name: "Exportar proveedores" },
+  // 0025_seed_purchasing_pages_permissions.sql
+  { per_id: 300, pag_id: 301, per_key: "purchasing.purchases.view", per_name: "Ver compras" },
+  { per_id: 301, pag_id: 301, per_key: "purchasing.purchases.create", per_name: "Registrar compras" },
+  { per_id: 302, pag_id: 301, per_key: "purchasing.purchases.delete", per_name: "Eliminar borradores de compras" },
+  { per_id: 303, pag_id: 301, per_key: "purchasing.purchases.confirm", per_name: "Confirmar compras" },
+  { per_id: 304, pag_id: 301, per_key: "purchasing.purchases.cancel", per_name: "Anular compras" },
+  { per_id: 305, pag_id: 301, per_key: "purchasing.purchases.export", per_name: "Exportar compras" },
+  { per_id: 400, pag_id: 302, per_key: "inventory.stock.view", per_name: "Ver existencias" },
+  { per_id: 401, pag_id: 302, per_key: "inventory.stock.export", per_name: "Exportar existencias" },
 ]);
 
 /** Qué permiso hace visible cada página del menú. */
@@ -106,6 +120,8 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 107, per_id: 160 },
   { pag_id: 200, per_id: 200 },
   { pag_id: 201, per_id: 210 },
+  { pag_id: 301, per_id: 300 },
+  { pag_id: 302, per_id: 400 },
 ]);
 
 const isViewPermission = (perKey) => perKey.endsWith(".view");
@@ -135,6 +151,10 @@ const seedCatalogs = async (prisma) => {
   for (const documentType of Object.values(IDENTITY_DOCUMENT_TYPES)) {
     const row = identityDocumentTypeRow(documentType);
     await prisma.tbl_identity_document_types.upsert({ where: { idt_id: row.idt_id }, create: row, update: row });
+  }
+  for (const reason of Object.values(TRANSITION_REASONS)) {
+    const row = transitionReasonRow(reason);
+    await prisma.tbl_transition_reasons.upsert({ where: { trr_id: row.trr_id }, create: row, update: row });
   }
   // Parámetros: crea la clave que falte con su valor inicial; nunca pisa el valor que eligió el usuario.
   for (const setting of Object.values(SETTINGS)) {

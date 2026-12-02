@@ -4,21 +4,27 @@ import { requirePermission } from "../../../common/middlewares/requirePermission
 import { validate } from "../../../common/middlewares/validate.middleware.js";
 import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
 import {
+  addProductBarcodeSchema,
   changeStatusProductSchema,
   deleteProductSchema,
   exportProductsSchema,
+  getProductByBarcodeSchema,
   getProductSchema,
   getProductsSelectSchema,
+  getProductSuppliersSchema,
   paginationProductsSchema,
   productFilterOptionsSchema,
   saveProductSchema,
 } from "./products.validation.js";
 import {
+  addProductBarcodeController,
   changeStatusProductController,
   deleteProductController,
   exportProductsController,
+  getProductByBarcodeController,
   getProductController,
   getProductsSelectController,
+  getProductSuppliersController,
   getProductTypesController,
   paginationProductsController,
   productFilterOptionsController,
@@ -37,6 +43,11 @@ routes.get("/get_product", verifyToken, requirePermission(P.view), getProductSch
 // Selectores (DEC-018): solo sesión. Los tipos son un catálogo versionado con el código.
 routes.get("/get_products_select", verifyToken, getProductsSelectSchema, validate, getProductsSelectController);
 routes.get("/get_product_types", verifyToken, getProductTypesController);
+// Lector de códigos de barras de compras y ventas: selector, solo sesión (DEC-018, SPEC_COMPRAS).
+routes.get("/get_product_by_barcode", verifyToken, getProductByBarcodeSchema, validate, getProductByBarcodeController);
+// Asignar un código leído a un producto sin abrirlo: es editar el producto.
+routes.post("/add_product_barcode", verifyToken, requirePermission(P.edit), addProductBarcodeSchema, validate, addProductBarcodeController);
+routes.get("/get_product_suppliers", verifyToken, requirePermission(P.view), getProductSuppliersSchema, validate, getProductSuppliersController);
 routes.post(
   "/save_product",
   verifyToken,

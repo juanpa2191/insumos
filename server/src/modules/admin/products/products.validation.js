@@ -13,7 +13,7 @@ import {
   statusRule,
 } from "../../../common/utils/validation.utils.js";
 import { MONEY_PATTERN, PERCENT_PATTERN } from "../../../common/utils/money.utils.js";
-import { PRODUCT_USAGES } from "./productsTerms.js";
+import { MAX_BARCODES, PRODUCT_USAGES } from "./productsTerms.js";
 
 const USAGES = Object.values(PRODUCT_USAGES);
 const MAX_CHILDREN = 20;
@@ -42,7 +42,7 @@ export const exportProductsSchema = [...paginationRules(), ...listFilters(), exp
 
 export const getProductSchema = [requiredId(query, "prdId", "El producto")];
 
-export const getProductsSelectSchema = [query("includeId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt()];
+export const getProductsSelectSchema = [query("includeId").optional({ values: "falsy" }).isInt({ min: 1 }).toInt(), optionalText("search", "La búsqueda", 120, query)];
 
 export const saveProductSchema = [
   saveId("prdId"),
@@ -84,9 +84,21 @@ export const saveProductSchema = [
   upper(body("ingredients.*.concentration").optional({ values: "null" }).isString().trim().isLength({ max: 100 }).withMessage("La concentración admite hasta 100 caracteres.")),
   body("routeIds").optional({ values: "null" }).isArray({ max: MAX_CHILDREN }).withMessage(`Hasta ${MAX_CHILDREN} vías de administración.`),
   body("routeIds.*").isInt({ min: 1 }).withMessage("Vía de administración inválida.").toInt(),
+  body("barcodes").optional({ values: "null" }).isArray({ max: MAX_BARCODES }).withMessage(`Hasta ${MAX_BARCODES} códigos de barras.`),
+  body("barcodes.*").isString().withMessage("Código de barras inválido.").trim().isLength({ max: 120 }).withMessage("El código de barras es demasiado largo."),
   idempotencyKeyRule((req) => isNewRecord(req.body.prdId)),
 ];
 
 export const changeStatusProductSchema = [requiredId(body, "prdId", "El producto"), statusRule("staId")];
 
 export const deleteProductSchema = [requiredId(body, "prdId", "El producto")];
+
+// Lo leído por la pistola o la cámara puede traer el separador GS1 (): no se recorta por dentro.
+const scannedCode = (location) =>
+  location("code").isString().withMessage("Lee o escribe un código de barras.").trim().notEmpty().withMessage("Lee o escribe un código de barras.").isLength({ max: 120 }).withMessage("El código leído es demasiado largo.");
+
+export const getProductByBarcodeSchema = [scannedCode(query)];
+
+export const addProductBarcodeSchema = [requiredId(body, "prdId", "El producto"), scannedCode(body)];
+
+export const getProductSuppliersSchema = [requiredId(query, "prdId", "El producto")];

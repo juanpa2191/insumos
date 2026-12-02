@@ -14,8 +14,10 @@ import Route from '@mui/icons-material/Route';
 import Science from '@mui/icons-material/Science';
 import Security from '@mui/icons-material/Security';
 import Settings from '@mui/icons-material/Settings';
+import ShoppingCart from '@mui/icons-material/ShoppingCart';
 import Storefront from '@mui/icons-material/Storefront';
 import ViewInAr from '@mui/icons-material/ViewInAr';
+import Warehouse from '@mui/icons-material/Warehouse';
 
 const MENU_ICONS = {
   Badge,
@@ -32,8 +34,10 @@ const MENU_ICONS = {
   Science,
   Security,
   Settings,
+  ShoppingCart,
   Storefront,
-  ViewInAr
+  ViewInAr,
+  Warehouse
 };
 
 export const menuIcon = (name) => MENU_ICONS[name] ?? Folder;

@@ -49,7 +49,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | --- | --- |
 | UI | `react` 19, `react-dom` 19 |
 | Build | `vite` 7 |
-| Componentes | `@mui/material` 7 + `@mui/icons-material` 7 con el diseño de **Dandelion Pro** migrado ([DEC-038](decisiones/DEC-038-dandelion-base-visual.md)); `@mui/x-date-pickers` *(al agregar)* |
+| Componentes | `@mui/material` 7 + `@mui/icons-material` 7 con el diseño de **Dandelion Pro** migrado ([DEC-038](decisiones/DEC-038-dandelion-base-visual.md)); `@mui/x-date-pickers` 8 con `AdapterDateFns` y `es` (calendarios de `ui-component/forms`) |
 | Fuente | `@fontsource/open-sans` (local, sin Google Fonts) |
 | Rutas | `react-router` / `react-router-dom` 7 (`createBrowserRouter`) |
 | HTTP | `axios`, una sola instancia (`api/services/httpCliente.js`) |
@@ -58,6 +58,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Tiempo real | `socket.io-client` 4 *(al agregar)* |
 | Gráficos | `react-apexcharts` *(al agregar)* |
 | Fechas | `date-fns` 4 |
+| Códigos de barras | `@zxing/browser` 0.2 + `@zxing/library` 0.23: lectura con la cámara (EAN, UPC, Code 128, DataMatrix, QR). Se carga solo al abrir la cámara ([SPEC_COMPRAS](../docs/specs/SPEC_COMPRAS.md)); el iPhone no lee códigos de forma nativa en el navegador |
 | Lint y formato | `eslint` 9 (flat config) + `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-sonarjs`, `prettier` 3 |
 
 No se agrega una dependencia nueva sin motivo escrito en la propuesta de cambio. Antes de sumar una librería, verificar que no la cubra ya lo instalado (por ejemplo, `Prisma.Decimal` ya es `decimal.js`, [DEC-024](decisiones/DEC-024-aritmetica-monetaria.md)).

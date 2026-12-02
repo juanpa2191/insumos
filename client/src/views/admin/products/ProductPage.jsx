@@ -58,7 +58,7 @@ const COLUMNS = [
 const rowLabel = (row) => `${row.code} · ${row.name}`;
 
 const FILTER_FIELDS = [
-  { key: 'code', label: 'Código', type: 'text' },
+  { key: 'code', label: 'Código o código de barras', type: 'text' },
   { key: 'name', label: 'Nombre', type: 'text' },
   { key: 'ptyId', label: 'Tipo', type: 'select', facet: true },
   { key: 'catId', label: 'Categoría', type: 'select', facet: true },

@@ -12,6 +12,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Chip,
   Divider,
   FormControlLabel,
   Grid,
@@ -25,7 +26,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { getProductTypesAPI, productsApi } from 'api/requests/productsApi';
+import { getProductByBarcodeAPI, getProductSuppliersAPI, getProductTypesAPI, productsApi } from 'api/requests/productsApi';
 import { categoriesApi } from 'api/requests/categoriesApi';
 import { brandsApi } from 'api/requests/brandsApi';
 import { laboratoriesApi } from 'api/requests/laboratoriesApi';
@@ -33,6 +34,10 @@ import { presentationsApi } from 'api/requests/presentationsApi';
 import { pharmaceuticalFormsApi } from 'api/requests/pharmaceuticalFormsApi';
 import { administrationRoutesApi } from 'api/requests/administrationRoutesApi';
 import BaseDialog from 'ui-component/extended/BaseDialog';
+import BarcodeInput from 'ui-component/extended/BarcodeInput';
+import { displayBarcode, scanFeedback } from 'utils/barcode';
+import { fDateOnly } from 'utils/formatDate';
+import { fMoneyText, fPercentText } from 'utils/formatMoney';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { USAGE_OPTIONS } from '../productOptions';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
@@ -69,8 +74,11 @@ const EMPTY = {
   coldChain: false,
   phfId: '',
   ingredients: [],
-  routeIds: []
+  routeIds: [],
+  barcodes: []
 };
+
+const MAX_BARCODES = 20;
 
 const NO_OPTIONS = { types: [], categories: [], brands: [], laboratories: [], presentations: [], forms: [], routes: [] };
 
@@ -104,7 +112,8 @@ const toPayload = (values, type) => {
     coldChain: physical && values.coldChain,
     phfId: isMedication ? toId(values.phfId) : null,
     ingredients: isMedication ? values.ingredients.map((i) => ({ name: i.name.trim(), concentration: i.concentration.trim() || null })) : [],
-    routeIds: isMedication ? values.routeIds.map(Number) : []
+    routeIds: isMedication ? values.routeIds.map(Number) : [],
+    barcodes: values.barcodes
   };
 };
 
@@ -115,7 +124,8 @@ const toForm = (data) => ({
   vatRate: data.vatRate ?? '',
   salePrice: data.salePrice ?? '',
   ingredients: (data.ingredients ?? []).map((i) => ({ name: i.name, concentration: i.concentration ?? '' })),
-  routeIds: data.routeIds ?? []
+  routeIds: data.routeIds ?? [],
+  barcodes: data.barcodes ?? []
 });
 
 /** Opciones de un selector, más las que el producto ya tiene aunque estén inactivas. */
@@ -233,12 +243,14 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState(NO_OPTIONS);
+  const [suppliers, setSuppliers] = useState([]);
+  const [scanning, setScanning] = useState(false);
   const idempotencyKey = useRef(null);
   const methods = useForm({ defaultValues: EMPTY });
   const { control, setValue, watch } = methods;
   const ingredients = useFieldArray({ control, name: 'ingredients' });
 
-  const [prdId, ptyId, hasVat, tracksLot] = watch(['prdId', 'ptyId', 'hasVat', 'tracksLot']);
+  const [prdId, ptyId, hasVat, tracksLot, barcodes] = watch(['prdId', 'ptyId', 'hasVat', 'tracksLot', 'barcodes']);
   const type = useMemo(() => options.types.find((t) => t.ptyId === Number(ptyId)), [options.types, ptyId]);
   const isMedication = Boolean(type?.isMedication);
   const physical = type?.tracksStock !== false;
@@ -272,6 +284,7 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
     async newItem() {
       idempotencyKey.current = newIdempotencyKey();
       methods.reset(EMPTY);
+      setSuppliers([]);
       setOpen(true);
       setLoading(true);
       try {
@@ -286,11 +299,16 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
     async editItem(row) {
       idempotencyKey.current = null;
       methods.reset({ ...EMPTY, prdId: row.prdId });
+      setSuppliers([]);
       setOpen(true);
       setLoading(true);
       try {
-        const { data } = await productsApi.get(row.prdId);
+        const [{ data }, supplierList] = await Promise.all([
+          productsApi.get(row.prdId),
+          getProductSuppliersAPI(row.prdId).then((r) => r.data).catch(() => [])
+        ]);
         await loadOptions(data);
+        setSuppliers(supplierList);
         methods.reset(toForm(data));
       } catch (err) {
         showError(apiErrorMessage(err, 'No se pudo cargar el producto.'));
@@ -319,6 +337,45 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
       setValue('routeIds', []);
       ingredients.replace([]);
     }
+  };
+
+  /**
+   * Código leído para este producto. El servidor lo interpreta (GTIN-14, GS1) y dice si ya es de
+   * otro producto; uno libre se agrega a la lista y se guarda con el producto.
+   */
+  const onScanBarcode = async (text) => {
+    const current = methods.getValues('barcodes');
+    if (current.length >= MAX_BARCODES) {
+      showError(`Un producto admite hasta ${MAX_BARCODES} códigos de barras.`);
+      return;
+    }
+    setScanning(true);
+    let code = null;
+    try {
+      const { data } = await getProductByBarcodeAPI(text);
+      if (data.prdId !== methods.getValues('prdId')) {
+        scanFeedback(false);
+        showError(`El código ${displayBarcode(data.barcode)} ya es del producto ${data.code}.`);
+        return;
+      }
+      code = data.barcode;
+    } catch (err) {
+      const found = err?.response?.data?.data;
+      if (err?.response?.status === 404 && found?.code) code = found.code;
+      else {
+        scanFeedback(false);
+        showError(apiErrorMessage(err, 'No se pudo leer el código.'));
+        return;
+      }
+    } finally {
+      setScanning(false);
+    }
+    if (current.includes(code)) {
+      scanFeedback(true);
+      return;
+    }
+    scanFeedback(true);
+    setValue('barcodes', [...current, code], { shouldDirty: true });
   };
 
   const onSubmit = methods.handleSubmit(async (values) => {
@@ -497,6 +554,68 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
                   <Flag name="isSterile" label="Estéril" />
                   <Flag name="coldChain" label="Cadena de frío" />
                 </Stack>
+              </Grid>
+            </>
+          )}
+
+          {physical && (
+            <>
+              <Section title="Códigos de barras" />
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <BarcodeInput
+                  onScan={onScanBarcode}
+                  busy={scanning}
+                  label="Agregar código de barras"
+                  helperText="Lee la caja con la pistola o la cámara, o escribe el código y presiona Enter."
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                {barcodes.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ pt: { sm: 2 } }}>
+                    Sin códigos. Con un código, el producto se encuentra al leerlo en una compra.
+                  </Typography>
+                ) : (
+                  <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, pt: { sm: 1 } }}>
+                    {barcodes.map((code) => (
+                      <Chip
+                        key={code}
+                        label={displayBarcode(code)}
+                        onDelete={() => setValue('barcodes', barcodes.filter((c) => c !== code), { shouldDirty: true })}
+                        sx={{ fontFamily: 'monospace' }}
+                      />
+                    ))}
+                  </Stack>
+                )}
+              </Grid>
+            </>
+          )}
+
+          {prdId > 0 && physical && (
+            <>
+              <Section title="Proveedores" />
+              <Grid size={{ xs: 12 }}>
+                {suppliers.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Todavía no se le ha comprado a ningún proveedor. El costo aparece al confirmar una compra.
+                  </Typography>
+                ) : (
+                  <Stack spacing={1}>
+                    {suppliers.map((s) => (
+                      <Stack
+                        key={s.supId}
+                        direction={{ xs: 'column', sm: 'row' }}
+                        sx={{ justifyContent: 'space-between', gap: 0.5, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1 }}
+                      >
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                          {s.supplierName}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {fMoneyText(s.lastUnitCost)} + IVA {fPercentText(s.lastVatRate)} · {fDateOnly(s.lastInvoiceDate)}
+                        </Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                )}
               </Grid>
             </>
           )}

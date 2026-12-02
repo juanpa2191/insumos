@@ -14,10 +14,23 @@ import { findExportRows, renderExport } from "../../../common/services/export.se
 import { countBy, facetOptions, withoutFilters } from "../../../common/utils/facets.utils.js";
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
-import { ingredientsText, MESSAGES, resolveProduct, USAGE_NAMES } from "./productsTerms.js";
+import {
+  ingredientsText,
+  invalidBarcodeMessage,
+  MAX_BARCODES as MAX_BARCODES_PER_PRODUCT,
+  MESSAGES,
+  resolveBarcode,
+  resolveProduct,
+  USAGE_NAMES,
+} from "./productsTerms.js";
+import { isValidGtin, parseBarcode } from "../../../common/utils/barcode.utils.js";
 
 const NOT_FOUND = "No se encontró el producto.";
 const DUPLICATE_CODE = "Ya existe un producto con ese código.";
+const HAS_MOVEMENTS = "No se puede eliminar el producto: tiene compras o existencias registradas. Desactívalo.";
+
+/** "El código de barras X ya es del producto Y." */
+const barcodeTakenMessage = (code, productCode) => `El código de barras ${code} ya es del producto ${productCode}.`;
 
 /** Columnas auditadas, más dos campos derivados de los hijos ("ingredients" y "routes"). */
 const AUDITED_FIELDS = [
@@ -45,6 +58,7 @@ const AUDITED_FIELDS = [
   "sta_id",
   "ingredients",
   "routes",
+  "barcodes",
 ];
 
 export const PRODUCT_SORT_FIELDS = Object.freeze({
@@ -96,6 +110,7 @@ const DETAIL_SELECT = Object.freeze({
   ...LIST_SELECT,
   tbl_product_ingredients: { select: { pin_name: true, pin_concentration: true, pin_order: true }, orderBy: { pin_order: "asc" } },
   tbl_product_routes: { select: { adr_id: true, tbl_administration_routes: NAME("adr") }, orderBy: { adr_id: "asc" } },
+  tbl_product_barcodes: { select: { pbc_code: true }, orderBy: { pbc_id: "asc" } },
 });
 
 const toDto = (row) => {
@@ -144,7 +159,19 @@ const toDetailDto = (row) => ({
   ingredients: row.tbl_product_ingredients.map((i) => ({ name: i.pin_name, concentration: i.pin_concentration })),
   routeIds: row.tbl_product_routes.map((r) => r.adr_id),
   routeNames: row.tbl_product_routes.map((r) => r.tbl_administration_routes.adr_name),
+  barcodes: (row.tbl_product_barcodes ?? []).map((b) => b.pbc_code),
 });
+
+/**
+ * Filtro "código": el código del producto contiene el texto, o el texto leído es uno de sus códigos
+ * de barras (la pistola escribe en el mismo buscador).
+ */
+const codeFilter = (code) => {
+  const byCode = containsFilter("prd_code", code);
+  if (!byCode) return null;
+  const barcode = parseBarcode(code).code;
+  return barcode ? { OR: [byCode, { tbl_product_barcodes: { some: { pbc_code: barcode } } }] } : byCode;
+};
 
 /**
  * Filtros y orden del listado. Los usa el listado paginado y el reporte (DEC-027): no hay un segundo
@@ -152,7 +179,7 @@ const toDetailDto = (row) => ({
  */
 export const productListQuery = ({ staId, sortField, sortOrder, code, name, ptyId, catId, braId, labId, usage, prdId }) => {
   const where = filtersWhere({ sta_id: { not: DELETED_STATUS } }, [
-    containsFilter("prd_code", code),
+    codeFilter(code),
     containsFilter("prd_name", name),
     idFilter("pty_id", ptyId),
     idFilter("cat_id", catId),
@@ -222,6 +249,7 @@ const EXPORT_COLUMNS = Object.freeze([
   { header: "Forma farmacéutica", key: "pharmaceuticalFormName", width: 16 },
   { header: "Principios activos", key: "ingredientsText", width: 30, wrap: true },
   { header: "Vías", key: "routesText", width: 14 },
+  { header: "Códigos de barras", key: "barcodesText", width: 20, wrap: true },
   { header: "Estado", key: "statusName", width: 10 },
 ]);
 
@@ -233,6 +261,7 @@ const toExportRow = (row) => {
     vatText: dto.hasVat ? `${dto.vatRate} %` : "No",
     ingredientsText: ingredientsText(dto.ingredients),
     routesText: dto.routeNames.join(", "),
+    barcodesText: dto.barcodes.join(", "),
   };
 };
 
@@ -272,15 +301,37 @@ export const getProduct = async (prdId) => {
   return toDetailDto(row);
 };
 
-/** Selector (DEC-018): solo activos, más includeId si no está eliminado; sin paginar, tope fijo. */
-export const getProductsSelect = async ({ includeId }) => {
+/**
+ * Selector (DEC-018): solo activos, más includeId si no está eliminado; sin paginar, tope fijo. Con
+ * `search`, los que tienen el texto en el código o el nombre, o ese código de barras (buscador de las
+ * líneas de compra). Trae lo que la línea necesita saber del producto.
+ */
+export const getProductsSelect = async ({ includeId, search }) => {
+  const text = typeof search === "string" ? search.trim() : "";
+  const barcode = text ? parseBarcode(text).code : "";
+  const matches = text
+    ? { OR: [{ prd_code: { contains: text } }, { prd_name: { contains: text } }, ...(barcode ? [{ tbl_product_barcodes: { some: { pbc_code: barcode } } }] : [])] }
+    : {};
   const rows = await prisma.tbl_products.findMany({
-    where: { OR: [{ sta_id: ACTIVE_STATUS }, ...(includeId ? [{ prd_id: includeId, sta_id: { not: DELETED_STATUS } }] : [])] },
-    select: { prd_id: true, prd_code: true, prd_name: true, sta_id: true },
+    where: { OR: [{ sta_id: ACTIVE_STATUS, ...matches }, ...(includeId ? [{ prd_id: includeId, sta_id: { not: DELETED_STATUS } }] : [])] },
+    select: { prd_id: true, prd_code: true, prd_name: true, sta_id: true, pty_id: true, prd_tracks_lot: true, prd_tracks_expiry: true },
     orderBy: { prd_name: "asc" },
     take: MAX_ROWS,
   });
-  return rows.map((row) => ({ value: row.prd_id, label: `${row.prd_code} · ${row.prd_name}`, staId: row.sta_id }));
+  return rows.map((row) => {
+    const type = productTypeById(row.pty_id);
+    return {
+      value: row.prd_id,
+      label: `${row.prd_code} · ${row.prd_name}`,
+      staId: row.sta_id,
+      code: row.prd_code,
+      name: row.prd_name,
+      tracksLot: row.prd_tracks_lot,
+      tracksExpiry: row.prd_tracks_expiry,
+      usesSerial: Boolean(type?.usesSerial),
+      tracksStock: Boolean(type?.tracksStock),
+    };
+  });
 };
 
 /** Tipos de producto con sus indicadores: el formulario los usa para mostrar u ocultar campos. */
@@ -366,13 +417,32 @@ const syncChildren = async (tx, prdId, ingredients, routeIds, currentRouteIds) =
 };
 
 /** Vista auditable: columnas más los hijos como texto. */
-const auditView = (data, ingredients, routeIds) => ({
+const auditView = (data, ingredients, routeIds, barcodes) => ({
   ...data,
   prd_sale_price: moneyText(data.prd_sale_price),
   prd_vat_rate: percentText(data.prd_vat_rate),
   ingredients: ingredientsText(ingredients),
   routes: routeIds.join(","),
+  barcodes: barcodes.join(", "),
 });
+
+/** Ningún código de la lista es de otro producto (INV-I7): 409 con el código y el producto dueño. */
+const assertBarcodesAvailable = async (tx, codes, prdId) => {
+  if (!codes.length) return;
+  const taken = await tx.tbl_product_barcodes.findFirst({
+    where: { pbc_code: { in: codes }, ...(prdId ? { prd_id: { not: prdId } } : {}) },
+    select: { pbc_code: true, tbl_products: { select: { prd_code: true } } },
+  });
+  if (taken) throw httpError(409, barcodeTakenMessage(taken.pbc_code, taken.tbl_products.prd_code));
+};
+
+/** Los códigos de barras se sincronizan por diferencia: los que se quedan conservan su autoría. */
+const syncBarcodes = async (tx, prdId, codes, currentCodes, ctx) => {
+  const toDelete = currentCodes.filter((code) => !codes.includes(code));
+  const toInsert = codes.filter((code) => !currentCodes.includes(code));
+  if (toDelete.length) await tx.tbl_product_barcodes.deleteMany({ where: { prd_id: prdId, pbc_code: { in: toDelete } } });
+  if (toInsert.length) await tx.tbl_product_barcodes.createMany({ data: toInsert.map((pbc_code) => ({ prd_id: prdId, pbc_code, pbc_create_by: ctx.useId })) });
+};
 
 const idempotencyTarget = {
   model: "tbl_products",
@@ -385,39 +455,42 @@ const idempotencyTarget = {
 const loadCurrent = async (tx, prdId) => {
   const before = await tx.tbl_products.findUnique({
     where: { prd_id: prdId },
-    include: { tbl_product_ingredients: { orderBy: { pin_order: "asc" } }, tbl_product_routes: true },
+    include: { tbl_product_ingredients: { orderBy: { pin_order: "asc" } }, tbl_product_routes: true, tbl_product_barcodes: { orderBy: { pbc_id: "asc" } } },
   });
   if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
   const ingredients = before.tbl_product_ingredients.map((i) => ({ name: i.pin_name, concentration: i.pin_concentration }));
   const routeIds = before.tbl_product_routes.map((r) => r.adr_id).sort((a, b) => a - b);
-  return { data: before, ingredients, routeIds };
+  const barcodes = (before.tbl_product_barcodes ?? []).map((b) => b.pbc_code);
+  return { data: before, ingredients, routeIds, barcodes };
 };
 
 /** Crea (prdId 0 o ausente) o edita. `save` no toca el estado (DEC-020). */
 export const saveProduct = async ({ prdId, input, ctx, idempotencyKey }) => {
-  const { data, ingredients, routeIds } = resolveProduct(input);
+  const { data, ingredients, routeIds, barcodes } = resolveProduct(input);
 
   if (!prdId) {
     return runIdempotent({
       target: idempotencyTarget,
       key: idempotencyKey,
       ownerId: ctx.useId,
-      payload: auditView(data, ingredients, routeIds),
+      payload: auditView(data, ingredients, routeIds, barcodes),
       execute: (idempotencyData) =>
         withLockedTransaction(lockPlan(0, data, routeIds), async (tx) => {
           await assertReferences(tx, data, routeIds, null);
           await assertCodeAvailable(tx, data.prd_code);
+          await assertBarcodesAvailable(tx, barcodes, 0);
           const created = await tx.tbl_products.create({
             data: { ...data, ...idempotencyData, sta_id: ACTIVE_STATUS, prd_create_by: ctx.useId, prd_update_by: ctx.useId },
             select: { prd_id: true },
           });
           await syncChildren(tx, created.prd_id, ingredients, routeIds, []);
+          await syncBarcodes(tx, created.prd_id, barcodes, [], ctx);
           await writeAudit(tx, {
             entity: AUDIT_ENTITIES.PRODUCT,
             recordId: created.prd_id,
             operation: AUDIT_OPERATIONS.CREATE,
             ctx,
-            changes: diffFields({}, { ...auditView(data, ingredients, routeIds), sta_id: ACTIVE_STATUS }, AUDITED_FIELDS),
+            changes: diffFields({}, { ...auditView(data, ingredients, routeIds, barcodes), sta_id: ACTIVE_STATUS }, AUDITED_FIELDS),
           });
           return { message: "Producto creado.", prdId: created.prd_id };
         }),
@@ -431,11 +504,13 @@ export const saveProduct = async ({ prdId, input, ctx, idempotencyKey }) => {
       if (before.data.pty_id !== data.pty_id) throw httpError(400, MESSAGES.typeChanged);
       await assertReferences(tx, data, routeIds, before);
       await assertCodeAvailable(tx, data.prd_code, prdId);
+      await assertBarcodesAvailable(tx, barcodes, prdId);
       await tx.tbl_products.update({ where: { prd_id: prdId }, data: { ...data, prd_update_by: ctx.useId } });
       await syncChildren(tx, prdId, ingredients, routeIds, before.routeIds);
+      await syncBarcodes(tx, prdId, barcodes, before.barcodes, ctx);
       const changes = diffFields(
-        auditView(before.data, before.ingredients, before.routeIds),
-        auditView(data, ingredients, routeIds),
+        auditView(before.data, before.ingredients, before.routeIds, before.barcodes),
+        auditView(data, ingredients, routeIds, barcodes),
         AUDITED_FIELDS
       );
       if (changes.length) {
@@ -468,13 +543,21 @@ export const changeStatusProduct = ({ prdId, staId, ctx }) =>
   );
 
 /**
- * Eliminación lógica con evidencia (DEC-006). Cuando exista el inventario, aquí se rechaza el producto
- * con lotes o movimientos (spec, regla 2).
+ * Eliminación lógica con evidencia (DEC-006). Se rechaza el producto con lotes o con líneas en compras
+ * no eliminadas (spec del catálogo, regla 2). Sus códigos de barras se borran para liberarlos; la
+ * bitácora guarda cuáles tenía (SPEC_COMPRAS).
  */
 export const deleteProduct = ({ prdId, ctx }) =>
   withLockedTransaction({ PRODUCTO: prdId }, async (tx) => {
-    const before = await tx.tbl_products.findUnique({ where: { prd_id: prdId } });
+    const before = await tx.tbl_products.findUnique({ where: { prd_id: prdId }, include: { tbl_product_barcodes: { orderBy: { pbc_id: "asc" } } } });
     if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
+    const [lots, lines] = await Promise.all([
+      tx.tbl_inventory_lots.count({ where: { prd_id: prdId } }),
+      tx.tbl_purchase_lines.count({ where: { prd_id: prdId, tbl_purchases: { sta_id: { not: DELETED_STATUS } } } }),
+    ]);
+    if (lots > 0 || lines > 0) throw httpError(409, HAS_MOVEMENTS);
+    const barcodes = (before.tbl_product_barcodes ?? []).map((b) => b.pbc_code);
+    if (barcodes.length) await tx.tbl_product_barcodes.deleteMany({ where: { prd_id: prdId } });
     await tx.tbl_products.update({
       where: { prd_id: prdId },
       data: { sta_id: DELETED_STATUS, prd_delete_by: ctx.useId, prd_delete_at: new Date(), prd_update_by: ctx.useId },
@@ -484,7 +567,110 @@ export const deleteProduct = ({ prdId, ctx }) =>
       recordId: prdId,
       operation: AUDIT_OPERATIONS.DELETE,
       ctx,
-      changes: diffFields(before, { sta_id: DELETED_STATUS }, AUDITED_FIELDS),
+      changes: diffFields({ ...before, barcodes: barcodes.join(", ") }, { sta_id: DELETED_STATUS, barcodes: "" }, AUDITED_FIELDS),
     });
     return { message: "Producto eliminado." };
   });
+
+// — Códigos de barras al comprar y vender (SPEC_COMPRAS, "Lector") —
+
+const BARCODE_PRODUCT_SELECT = Object.freeze({
+  prd_id: true,
+  prd_code: true,
+  prd_name: true,
+  pty_id: true,
+  prd_tracks_lot: true,
+  prd_tracks_expiry: true,
+  prd_vat_rate: true,
+  sta_id: true,
+});
+
+/** Lo que necesita una línea de compra o de venta para agregar el producto leído. */
+const toScanDto = (row, read) => {
+  const type = productTypeById(row.pty_id);
+  return {
+    prdId: row.prd_id,
+    code: row.prd_code,
+    name: row.prd_name,
+    tracksLot: row.prd_tracks_lot,
+    tracksExpiry: row.prd_tracks_expiry,
+    usesSerial: Boolean(type?.usesSerial),
+    tracksStock: Boolean(type?.tracksStock),
+    vatRate: percentText(row.prd_vat_rate),
+    barcode: read.code,
+    lotNumber: row.prd_tracks_lot ? read.lotNumber : null,
+    expiryDate: row.prd_tracks_expiry ? read.expiryDate : null,
+    serial: type?.usesSerial ? read.serial : null,
+  };
+};
+
+/** Interpreta lo leído y devuelve el producto activo dueño del código, con el lote y el vencimiento del GS1. */
+export const getProductByBarcode = async ({ code }) => {
+  const read = parseBarcode(code);
+  if (!read.code) throw httpError(400, "Lee o escribe un código de barras.");
+  // Un EAN escrito a mano con un dígito equivocado se avisa al leerlo, no al guardar.
+  if (read.isGtin && !isValidGtin(read.code)) throw httpError(400, invalidBarcodeMessage(String(code).trim()));
+  const found = await prisma.tbl_product_barcodes.findUnique({
+    where: { pbc_code: read.code },
+    select: { tbl_products: { select: BARCODE_PRODUCT_SELECT } },
+  });
+  const product = found?.tbl_products;
+  // `data.code`: el código ya interpretado, para que la pantalla lo muestre o lo asigne.
+  if (!product || product.sta_id === DELETED_STATUS) throw httpError(404, `Ningún producto tiene el código ${read.code}.`, { code: read.code });
+  if (product.sta_id !== ACTIVE_STATUS) {
+    throw httpError(409, `El producto ${product.prd_code} está inactivo.`, { code: read.code, prdId: product.prd_id, productCode: product.prd_code });
+  }
+  return toScanDto(product, read);
+};
+
+/** Asocia un código leído a un producto desde la compra, sin abrir el producto. */
+export const addProductBarcode = ({ prdId, code, ctx }) =>
+  withLockedTransaction(
+    { PRODUCTO: prdId },
+    async (tx) => {
+      const barcode = resolveBarcode(code);
+      const before = await tx.tbl_products.findUnique({
+        where: { prd_id: prdId },
+        select: { ...BARCODE_PRODUCT_SELECT, tbl_product_barcodes: { select: { pbc_code: true }, orderBy: { pbc_id: "asc" } } },
+      });
+      if (!before || before.sta_id === DELETED_STATUS) throw notFound(NOT_FOUND);
+      const current = before.tbl_product_barcodes.map((b) => b.pbc_code);
+      const read = parseBarcode(code);
+      if (current.includes(barcode)) return { message: "El producto ya tenía ese código de barras.", product: toScanDto(before, read) };
+      await assertBarcodesAvailable(tx, [barcode], prdId);
+      if (current.length >= MAX_BARCODES_PER_PRODUCT) throw httpError(400, `Un producto admite hasta ${MAX_BARCODES_PER_PRODUCT} códigos de barras.`);
+      await syncBarcodes(tx, prdId, [...current, barcode], current, ctx);
+      await writeAudit(tx, {
+        entity: AUDIT_ENTITIES.PRODUCT,
+        recordId: prdId,
+        operation: AUDIT_OPERATIONS.UPDATE,
+        ctx,
+        changes: [{ field: "barcodes", oldValue: current.join(", "), newValue: [...current, barcode].join(", ") }],
+      });
+      return { message: `Código ${barcode} asignado a ${before.prd_code}.`, product: toScanDto(before, read) };
+    },
+    { idempotent: true }
+  );
+
+/** Proveedores del producto con su último costo (sección de solo lectura del producto). */
+export const getProductSuppliers = async (prdId) => {
+  const rows = await prisma.tbl_supplier_products.findMany({
+    where: { prd_id: prdId },
+    select: {
+      spr_last_unit_cost: true,
+      spr_last_vat_rate: true,
+      spr_last_invoice_date: true,
+      pur_id: true,
+      tbl_suppliers: { select: { sup_id: true, sup_business_name: true, sup_document_number: true, sup_check_digit: true } },
+    },
+    orderBy: { spr_last_invoice_date: "desc" },
+  });
+  return rows.map((row) => ({
+    supId: row.tbl_suppliers.sup_id,
+    supplierName: row.tbl_suppliers.sup_business_name,
+    lastUnitCost: moneyText(row.spr_last_unit_cost),
+    lastVatRate: percentText(row.spr_last_vat_rate),
+    lastInvoiceDate: row.spr_last_invoice_date.toISOString().slice(0, 10),
+    purId: row.pur_id,
+  }));
+};

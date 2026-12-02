@@ -24,6 +24,9 @@ export default function componentsOverrides(theme) {
     MuiTextField: { defaultProps: { size: 'small', fullWidth: true } },
     MuiFormControl: { defaultProps: { size: 'small' } },
     MuiOutlinedInput: { styleOverrides: { root: { borderRadius: config.borderRadius } } },
+    // Calendarios (@mui/x-date-pickers): su campo no es un TextField; se le da el mismo tamaño y borde.
+    MuiPickersTextField: { defaultProps: { size: 'small', fullWidth: true } },
+    MuiPickersOutlinedInput: { styleOverrides: { root: { borderRadius: config.borderRadius } } },
     MuiTable: { defaultProps: { size: 'small' } },
     MuiTableCell: {
       styleOverrides: {

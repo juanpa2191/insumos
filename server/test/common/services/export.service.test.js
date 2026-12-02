@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import ExcelJS from "exceljs";
 import { EXPORT_MAX_ROWS, findExportRows, formatMoneyText, renderExport } from "../../../src/common/services/export.service.js";
 
 const model = (count) => ({ count: jest.fn().mockResolvedValue(count), findMany: jest.fn().mockResolvedValue([]) });
@@ -47,5 +48,46 @@ describe("export.service (DEC-027)", () => {
     expect(formatMoneyText("14500.00")).toBe("14.500,00");
     expect(formatMoneyText("1234567.5")).toBe("1.234.567,50");
     expect(formatMoneyText("0.00")).toBe("0,00");
+  });
+  describe("con detalle (las líneas de cada registro)", () => {
+    const details = {
+      title: "Detalle de compras",
+      columns: [
+        { header: "Número", key: "number" },
+        { header: "Cantidad", key: "quantity", type: "number" },
+        { header: "IVA %", key: "vatRate", type: "percent" },
+        { header: "Total", key: "total", type: "money" },
+      ],
+      rows: [
+        { number: "C-000001", quantity: 2, vatRate: "19.00", total: "119.00" },
+        { number: "C-000001", quantity: 1, vatRate: "0.00", total: "50.00" },
+      ],
+    };
+
+    it("xlsx: una segunda hoja con su encabezado y una fila por línea", async () => {
+      const file = await renderExport({ format: "xlsx", title: "Compras", columns, rows, details });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(file.buffer);
+      expect(workbook.worksheets.map((w) => w.name)).toEqual(["Compras", "Detalle de compras"]);
+      const sheet = workbook.worksheets[1];
+      const header = sheet.getRow(6).values.slice(1);
+      expect(header).toEqual(["Número", "Cantidad", "IVA %", "Total"]);
+      expect(sheet.getRow(7).values.slice(1)).toEqual(["C-000001", 2, 19, 119]);
+      expect(sheet.rowCount).toBe(8);
+    });
+
+    it("pdf: genera el documento con la sección de detalle", async () => {
+      const plain = await renderExport({ format: "pdf", title: "Compras", columns, rows });
+      const file = await renderExport({ format: "pdf", title: "Compras", columns, rows, details });
+      expect(file.buffer.subarray(0, 4).toString()).toBe("%PDF");
+      expect(file.buffer.length).toBeGreaterThan(plain.buffer.length);
+    });
+
+    it("sin detalle, el xlsx sigue con una sola hoja", async () => {
+      const file = await renderExport({ format: "xlsx", title: "Compras", columns, rows });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(file.buffer);
+      expect(workbook.worksheets).toHaveLength(1);
+    });
   });
 });

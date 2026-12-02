@@ -2,6 +2,8 @@
 
 Aplica a toda entidad de nivel 3 ([`MODULE_STANDARD`](MODULE_STANDARD.md)): la que tiene un ciclo de vida con acciones que no son "editar" (aprobar, anular, suspender, cerrar, reabrir). La forma concreta está en [`patterns/STATE_MACHINE.md`](../patterns/STATE_MACHINE.md).
 
+**Módulo de referencia: `purchasing/purchases`** (primer workflow del proyecto, con operación entre módulos sobre `inventory/stock`): `purchasesTerms.js` (estados, `TRANSITIONS`, `STATE_ALLOWS`, `historyRow`), `purchases.service.js` (bloqueo con ids leídos y verificados bajo bloqueo, idempotencia en el historial) e `inventory/stock/stockLedger.js` (escrituras que reciben el `tx`).
+
 ## Reglas
 
 1. **Los estados y las transiciones se declaran en el código**, en una tabla de transiciones: estado origen, acción, estado destino, permiso y guardas. Una transición no declarada se rechaza. No hay un "PUT del estado".

@@ -2,11 +2,11 @@
 
 > Se actualiza cuando un cambio altera lo que está hecho, lo que falta o lo que está pendiente de decidir. No es un README: el detalle está en los documentos enlazados.
 
-**Última actualización:** 2026-12-01.
+**Última actualización:** 2026-12-02.
 
 ## En una línea
 
-**Insumos Médicos**: compra de insumos médicos a proveedores y venta y entrega a clientes empresa (B2B). Base de seguridad completa (Dandelion + Express + Prisma + MySQL); módulos del dominio por construir.
+**Insumos Médicos**: compra de insumos médicos a proveedores y venta y entrega a clientes empresa (B2B). Base de seguridad completa (Dandelion + Express + Prisma + MySQL); maestros, compras e inventario base construidos; ventas y cuentas de cobro por construir.
 
 ## Arquitectura
 
@@ -26,26 +26,28 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Errores | Traducción única de errores de BD con las formas reales del adapter; mensajes de `UNIQUE` declarados | DEC-015, DEC-036 |
 | Listados | `paginate` con tope de 100, filtros en `AND`, orden por lista blanca, conteos por estado; desplegables de filtro con los valores que hay en los datos y dependientes entre sí (productos, clientes, proveedores) | DEC-013, DEC-022, DEC-040 |
 | Módulos | `auth`, `app/general` (menú), `app/health`, `security/users`, `security/profiles`, `security/permissions` | [`ARCHITECTURE.md`](ARCHITECTURE.md), "Módulos base" |
-| Catálogo de productos | `admin/products` (7 tipos, datos de medicamento, IVA, exportación a Excel y PDF) y 6 catálogos del patrón maestro: categorías, marcas, laboratorios, presentaciones, formas farmacéuticas, vías de administración | [Spec](../docs/specs/SPEC_CATALOGO_PRODUCTOS.md), DEC-039, DEC-020, DEC-021, DEC-027 |
+| Catálogo de productos | `admin/products` (7 tipos, datos de medicamento, IVA, varios códigos de barras por producto normalizados a GTIN-14, exportación a Excel y PDF) y 6 catálogos del patrón maestro: categorías, marcas, laboratorios, presentaciones, formas farmacéuticas, vías de administración | [Spec](../docs/specs/SPEC_CATALOGO_PRODUCTOS.md), DEC-039, DEC-020, DEC-021, DEC-027 |
 | Clientes | `partners/customers`: tipo de documento (NIT, CC, CE, pasaporte) con DV calculado por el servidor, tipo de persona, solicitante, varias direcciones de entrega con una principal en un municipio DANE (DIVIPOLA: 33 departamentos, 1.122 municipios), exportación a Excel y PDF. Probado en vivo por API el 2026-12-01; la pantalla, con lint y build | [Spec](../docs/specs/SPEC_CLIENTES.md), [desglose](../docs/specs/DESGLOSE_CLIENTES.md) |
-| Proveedores | `partners/suppliers`: mismos datos de identificación que el cliente, una dirección con municipio DANE, exportación. Tipos de documento y DIVIPOLA compartidos en `partners/references`. Probado en vivo por API el 2026-12-01 | [Spec](../docs/specs/SPEC_PROVEEDORES.md) |
+| Proveedores | `partners/suppliers`: mismos datos de identificación que el cliente, una dirección con municipio DANE, exportación. Tipos de documento y DIVIPOLA compartidos en `partners/references`. No se elimina un proveedor con compras. Probado en vivo por API el 2026-12-01 | [Spec](../docs/specs/SPEC_PROVEEDORES.md) |
+| Compras | `purchasing/purchases`: primer workflow (borrador → confirmada → anulada con motivo), factura del proveedor con su prefijo, líneas con costo + IVA, lote, vencimiento y seriales; confirmar hace entrar la mercancía y deja el último costo por proveedor; anular la retira si sigue en existencia. Lector de códigos con pistola y cámara (GS1 llena lote y vencimiento); la línea propone el último lote recibido del producto y despliega los ya recibidos. Probado en vivo por API y en el navegador a 360, 390 y 1440 px el 2026-12-01 | [Spec](../docs/specs/SPEC_COMPRAS.md), [desglose](../docs/specs/DESGLOSE_COMPRAS.md) |
+| Inventario base | `inventory/stock`: lotes, kardex con movimientos con signo (la existencia se calcula), seriales; pantalla de existencias con aviso de vencimiento y kardex, exportación | [Spec](../docs/specs/SPEC_COMPRAS.md) |
 | Parámetros generales | `app/settings`: umbral del aviso de vencimiento (6 meses, editable) | Spec del catálogo |
-| Datos reales | 270 productos del portafolio cargados por los services (`server/scripts/importPortfolio.js`, extractor en `docs/info/carga/`), con 6 catálogos poblados | `docs/info/carga/revision.csv` |
+| Datos reales | 270 productos del portafolio cargados por los services (`server/scripts/importPortfolio.js`, extractor en `docs/info/carga/`), con 6 catálogos poblados; 231 lotes del portafolio con su vencimiento, sin existencia (`server/scripts/importLots.js`, resultado en `docs/info/carga/resultado_lotes.csv`: 20 por revisar a mano) | `docs/info/carga/revision.csv` |
 | Cliente | Diseño Dandelion (Mint) en claro y oscuro por usuario; login; inicio; usuarios y perfiles con filtros, pestañas por estado, tabla/tarjetas, diálogos, confirmación, asignación de permisos | DEC-038, DEC-029, FRONTEND_STANDARD |
-| Tests | Servidor: 28 suites, 207 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
+| Tests | Servidor: 32 suites, 261 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
 | CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`) | DEC-030, DEC-035 |
 
 ## Parcial
 
 | Área | Qué falta | Referencia |
 | --- | --- | --- |
-| Componentes del cliente | `MasterPage`, `MasterDialog` y `ExportButton` existen; `SearchSelect`, `MoneyField`, `DateField`, `FormSection`, `RouteDialog`… se construyen con el primer módulo que los necesite | [`FRONTEND_STANDARD`](standards/FRONTEND_STANDARD.md), "Estado en esta plantilla" |
+| Componentes del cliente | `MasterPage`, `MasterDialog`, `ExportButton` y los campos de `ui-component/forms` (calendarios en español, importes, porcentajes, selectores con búsqueda) existen y están probados en el navegador; las compras usan `DateField`, `MoneyField`, `PercentField` y `EditableList` (líneas en tabla editable, modal dividida estilo punto de venta). `RouteDialog` y los selectores en tiempo real se construyen con el primer módulo que los necesite. Las pantallas anteriores (productos, clientes, proveedores) todavía no usan `MoneyField` ni `SearchSelect` | [`FRONTEND_STANDARD`](standards/FRONTEND_STANDARD.md), "Estado en esta plantilla" |
 
 ## No implementado
 
 | Área | Referencia |
 | --- | --- |
-| Módulos del dominio: compras (con productos por proveedor y precio de compra), inventario por lote, ventas y cuentas de cobro | DEC-039 |
+| Módulos del dominio: ventas y cuentas de cobro; en compras, órdenes de compra y pagos; en inventario, ajustes y la carga inicial de existencias | DEC-039, `debt/TECHNICAL_DEBT.md` |
 | Facturación electrónica (a futuro, convive con la cuenta de cobro) | DEC-039 |
 | Recuperación de contraseña por correo (necesita `nodemailer` y `tbl_password_resets`) | DEC-004 |
 | Socket.IO (tiempo real, refresco de selectores) | ARCHITECTURE, "Tiempo real" |

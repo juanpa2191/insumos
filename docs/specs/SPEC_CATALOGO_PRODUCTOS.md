@@ -76,7 +76,7 @@ Todos llevan nombre único entre no eliminados, estado, autoría e idempotencia,
 | Columna | Tipo | Obligatorio | Regla |
 | --- | --- | --- | --- |
 | `prd_id` | int AI | — | — |
-| `prd_code` | varchar(30) | Sí | **Lo escribe quien crea el producto.** En mayúsculas, **único entre no eliminados**. La carga inicial usa los códigos actuales (`2-A`, `16-D-VET`); los repetidos se corrigen en el archivo de revisión antes de cargar |
+| `prd_code` | varchar(30) | Sí | **Lo escribe quien crea el producto.** En mayúsculas, **único entre no eliminados**. La carga inicial usa los códigos actuales (`2-A`, `16-D-VET`); los repetidos se corrigen en el archivo de revisión antes de cargar. Los **códigos de barras** van aparte, varios por producto, en `tbl_product_barcodes` ([SPEC_COMPRAS](SPEC_COMPRAS.md), "Códigos de barras del producto") |
 | `prd_name` | varchar(200) | Sí | Lo que se muestra en cotizaciones y pedidos |
 | `prd_description` | varchar(1000) | No | Talla, calibre, color, medidas, material, accesorios |
 | `pty_id` | int FK | Sí | Tipo. **No se puede cambiar** después de crear el producto |

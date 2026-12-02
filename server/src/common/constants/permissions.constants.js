@@ -26,6 +26,14 @@ export const PERMISSIONS = Object.freeze({
     customers: Object.freeze({ view: 200, create: 201, edit: 202, delete: 203, changeStatus: 204, export: 205 }),
     suppliers: Object.freeze({ view: 210, create: 211, edit: 212, delete: 213, changeStatus: 214, export: 215 }),
   }),
+  // Compras (DEC-039, docs/specs/SPEC_COMPRAS.md). Rango 300-399.
+  purchasing: Object.freeze({
+    purchases: Object.freeze({ view: 300, create: 301, delete: 302, confirm: 303, cancel: 304, export: 305 }),
+  }),
+  // Inventario (DEC-039, docs/specs/SPEC_COMPRAS.md). Rango 400-499.
+  inventory: Object.freeze({
+    stock: Object.freeze({ view: 400, export: 401 }),
+  }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),
     profiles: Object.freeze({ view: 20, create: 21, edit: 22, delete: 23, changeStatus: 24, assign: 25 }),

@@ -11,3 +11,15 @@ export const getProductFilterOptionsAPI = (params) => httpCliente.post('/admin/p
 
 /** Reporte (DEC-027): mismo cuerpo que el listado más `format`; responde el archivo. */
 export const exportProductsAPI = (params) => httpCliente.post('/admin/products/export_products', params, { responseType: 'blob', timeout: 120000 });
+
+/** Selector con búsqueda por código, nombre o código de barras, con lo que una línea de compra necesita. */
+export const searchProductsAPI = (search, includeId) => httpCliente.get('/admin/products/get_products_select', { params: { search, includeId } });
+
+/** Producto dueño de un código leído (pistola o cámara), con lote y vencimiento si es GS1. */
+export const getProductByBarcodeAPI = (code) => httpCliente.get('/admin/products/get_product_by_barcode', { params: { code } });
+
+/** Asigna un código leído a un producto (permiso de editar productos). */
+export const addProductBarcodeAPI = (prdId, code) => httpCliente.post('/admin/products/add_product_barcode', { prdId, code });
+
+/** Proveedores del producto con su último costo. */
+export const getProductSuppliersAPI = (prdId) => httpCliente.get('/admin/products/get_product_suppliers', { params: { prdId } });

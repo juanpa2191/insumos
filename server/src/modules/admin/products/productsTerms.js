@@ -4,6 +4,11 @@
 import { productTypeById } from "../../../common/constants/productTypes.constants.js";
 import { isPercentInRange, toMoney, toPercent } from "../../../common/utils/money.utils.js";
 import { httpError } from "../../../common/utils/httpError.utils.js";
+import { isValidGtin, parseBarcode } from "../../../common/utils/barcode.utils.js";
+
+export const MAX_BARCODES = 20;
+
+const badRequest = (message) => httpError(400, message);
 
 export const PRODUCT_USAGES = Object.freeze({ HUMAN: "HUMAN", VETERINARY: "VETERINARY" });
 export const USAGE_NAMES = Object.freeze({ HUMAN: "Humano", VETERINARY: "Veterinario" });
@@ -18,9 +23,31 @@ export const MESSAGES = Object.freeze({
   expiryNeedsLot: "Un producto que maneja vencimiento también debe manejar lote.",
   vatRateRequired: "Indica la tarifa de IVA: mayor que 0 y hasta 100.",
   contentIncomplete: "Indica la cantidad y la presentación del contenido, o ninguna de las dos.",
+  barcodeTooShort: "El código de barras debe tener al menos 4 caracteres.",
+  tooManyBarcodes: `Un producto admite hasta ${MAX_BARCODES} códigos de barras.`,
 });
 
-const badRequest = (message) => httpError(400, message);
+/** "El código de barras X no es válido…" */
+export const invalidBarcodeMessage = (code) => `El código de barras ${code} no es válido: revisa el dígito de control.`;
+
+/**
+ * Normaliza un código de barras para guardarlo (INV-I7): GTIN a 14 dígitos con su dígito de control
+ * verificado; cualquier otro, en mayúsculas. De un GS1 se toma solo el GTIN (el lote es de la compra).
+ */
+export const resolveBarcode = (raw) => {
+  const read = parseBarcode(raw);
+  if (read.code.length < 4) throw badRequest(MESSAGES.barcodeTooShort);
+  if (read.isGtin && !isValidGtin(read.code)) throw badRequest(invalidBarcodeMessage(String(raw).trim()));
+  return read.code;
+};
+
+/** Lista de códigos normalizados, sin repetidos, en el orden recibido. */
+export const resolveBarcodes = (list) => {
+  const codes = [...new Set((list ?? []).filter((raw) => String(raw ?? "").trim()).map(resolveBarcode))];
+  if (codes.length > MAX_BARCODES) throw badRequest(MESSAGES.tooManyBarcodes);
+  return codes;
+};
+
 
 /** Forma farmacéutica, principios activos y vías: obligatorios en un medicamento, prohibidos en los demás. */
 const resolveMedication = (type, input) => {
@@ -73,6 +100,7 @@ export const resolveProduct = (input) => {
     type,
     ingredients,
     routeIds,
+    barcodes: resolveBarcodes(input.barcodes),
     data: {
       prd_code: input.code,
       prd_name: input.name,

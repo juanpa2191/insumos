@@ -5,6 +5,7 @@ import { AuthProvider } from 'contexts/AuthContext';
 import { ConfirmProvider } from 'contexts/ConfirmContext';
 import useAuth from 'hooks/useAuth';
 import router from 'routes';
+import DateLocalization from 'ui-component/forms/DateLocalization';
 
 function Toasts() {
   const { themeMode } = useAuth();
@@ -14,12 +15,14 @@ function Toasts() {
 export default function App() {
   return (
     <ThemeCustomization>
-      <AuthProvider>
-        <ConfirmProvider>
-          <RouterProvider router={router} />
-          <Toasts />
-        </ConfirmProvider>
-      </AuthProvider>
+      <DateLocalization>
+        <AuthProvider>
+          <ConfirmProvider>
+            <RouterProvider router={router} />
+            <Toasts />
+          </ConfirmProvider>
+        </AuthProvider>
+      </DateLocalization>
     </ThemeCustomization>
   );
 }

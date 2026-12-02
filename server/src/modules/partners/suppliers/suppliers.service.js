@@ -295,6 +295,9 @@ export const deleteSupplier = ({ supId, ctx }) =>
   withLockedTransaction({ PROVEEDOR: supId }, async (tx) => {
     const before = await tx.tbl_suppliers.findUnique({ where: { sup_id: supId } });
     if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
+    // Un proveedor con compras no se elimina (SPEC_PROVEEDORES): se desactiva.
+    const purchases = await tx.tbl_purchases.count({ where: { sup_id: supId, sta_id: { not: DELETED_STATUS } } });
+    if (purchases > 0) throw httpError(409, MESSAGES.hasPurchases);
     await tx.tbl_suppliers.update({
       where: { sup_id: supId },
       data: { sta_id: DELETED_STATUS, sup_delete_by: ctx.useId, sup_delete_at: new Date(), sup_update_by: ctx.useId },

@@ -15,5 +15,7 @@ import pharmaceuticalFormsUniques from "./admin/pharmaceuticalForms/pharmaceutic
 import administrationRoutesUniques from "./admin/administrationRoutes/administrationRoutes.uniques.js";
 import customersUniques from "./partners/customers/customers.uniques.js";
 import suppliersUniques from "./partners/suppliers/suppliers.uniques.js";
+import purchasesUniques from "./purchasing/purchases/purchases.uniques.js";
+import stockUniques from "./inventory/stock/stock.uniques.js";
 
-export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques, settingsUniques, productsUniques, categoriesUniques, brandsUniques, laboratoriesUniques, presentationsUniques, pharmaceuticalFormsUniques, administrationRoutesUniques, customersUniques, suppliersUniques);
+export const UNIQUES = mergeUniques(CORE_UNIQUES, authUniques, usersUniques, profilesUniques, permissionsUniques, settingsUniques, productsUniques, categoriesUniques, brandsUniques, laboratoriesUniques, presentationsUniques, pharmaceuticalFormsUniques, administrationRoutesUniques, customersUniques, suppliersUniques, purchasesUniques, stockUniques);

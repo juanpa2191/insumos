@@ -11,6 +11,7 @@ import { SEED_PERMISSIONS, SEED_PAGES, assertSeedMatchesConstants } from "../../
 import { PRODUCT_TYPES } from "../../../src/common/constants/productTypes.constants.js";
 import { SETTINGS } from "../../../src/common/constants/settings.constants.js";
 import { IDENTITY_DOCUMENT_TYPES } from "../../../src/common/constants/identityDocumentTypes.constants.js";
+import { TRANSITION_REASONS } from "../../../src/common/constants/transitionReasons.constants.js";
 
 const DATABASE = fileURLToPath(new URL("../../../../database", import.meta.url));
 const MODULES = fileURLToPath(new URL("../../../src/modules", import.meta.url));
@@ -52,6 +53,12 @@ describe("catálogos del código contra database/ y el seed", () => {
     const bit = (flag) => (flag ? 1 : 0);
     for (const t of Object.values(IDENTITY_DOCUMENT_TYPES)) {
       expect(allSql).toContain(`(${t.id}, '${t.key}', '${t.name}', '${t.dianCode}', ${bit(t.usesCheckDigit)}, ${bit(t.allowsLegalPerson)})`);
+    }
+  });
+
+  it("los motivos de transición de las constantes coinciden con la migración", () => {
+    for (const r of Object.values(TRANSITION_REASONS)) {
+      expect(allSql).toContain(`(${r.id}, '${r.scope}', '${r.key}', '${r.name}', ${r.requiresObservation ? 1 : 0}, ${r.order})`);
     }
   });
 

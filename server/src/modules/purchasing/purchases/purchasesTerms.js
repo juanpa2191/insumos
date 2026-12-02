@@ -1,0 +1,217 @@
+// Reglas puras de la compra (docs/specs/SPEC_COMPRAS.md): estados, transiciones, qué admite cada
+// estado, líneas y totales. Sin Prisma ni BD: las prueba purchasesTerms.test.js sin mocks
+// (WORKFLOW_STANDARD, STATE_MACHINE). Nada fuera de TRANSITIONS cambia pur_state.
+import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
+import { productTypeById } from "../../../common/constants/productTypes.constants.js";
+import { isRateInRange, lineAmounts, moneyText, percentText, sumMoney, toMoney, toPercent } from "../../../common/utils/money.utils.js";
+import { httpError } from "../../../common/utils/httpError.utils.js";
+
+const P = PERMISSIONS.purchasing.purchases;
+
+export const STATES = Object.freeze({ DRAFT: "DRAFT", CONFIRMED: "CONFIRMED", CANCELLED: "CANCELLED" });
+
+export const STATE_NAMES = Object.freeze({ DRAFT: "Borrador", CONFIRMED: "Confirmada", CANCELLED: "Anulada" });
+
+export const TRANSITIONS = Object.freeze({
+  confirm: Object.freeze({ from: [STATES.DRAFT], to: STATES.CONFIRMED, permission: P.confirm, verb: "confirmar" }),
+  cancel: Object.freeze({ from: [STATES.CONFIRMED], to: STATES.CANCELLED, permission: P.cancel, requiresReason: true, verb: "anular" }),
+});
+
+/** Qué escrituras admite cada estado (la consulta nunca se bloquea por estado). */
+export const STATE_ALLOWS = Object.freeze({
+  [STATES.DRAFT]: Object.freeze(["edit", "delete", "confirm"]),
+  [STATES.CONFIRMED]: Object.freeze(["cancel"]),
+  [STATES.CANCELLED]: Object.freeze([]),
+});
+
+const ACTION_VERBS = Object.freeze({ edit: "editar", delete: "eliminar", confirm: "confirmar", cancel: "anular" });
+
+export const ACTION_NAMES = Object.freeze({ confirm: "Confirmó", cancel: "Anuló" });
+
+export const MAX_LINES = 200;
+export const MAX_SERIALS_PER_LINE = 500;
+
+export const MESSAGES = Object.freeze({
+  notFound: "No se encontró la compra.",
+  created: "Compra guardada como borrador.",
+  updated: "Borrador actualizado.",
+  deleted: "Borrador eliminado.",
+  duplicateInvoice: "Esa factura de ese proveedor ya está registrada.",
+  supplierUnavailable: "El proveedor seleccionado no está disponible. Elige otro.",
+  futureInvoiceDate: "La fecha de la factura no puede ser futura.",
+  noLines: "La compra no tiene productos.",
+  tooManyLines: `Una compra admite hasta ${MAX_LINES} líneas.`,
+  changedWhileLocking: "La compra cambió mientras se procesaba. Intenta de nuevo.",
+  reasonRequired: "Elige el motivo de la anulación.",
+  observationRequired: "Explica el motivo de la anulación.",
+});
+
+const badRequest = (message) => httpError(400, message);
+const conflict = (message) => httpError(409, message);
+
+/** Número visible de la compra: C-000123. */
+export const purchaseNumber = (purId) => `C-${String(purId).padStart(6, "0")}`;
+
+/** "C-000123", "c-123" o "123" → 123; null si no es un número de compra. */
+export const parsePurchaseNumber = (text) => {
+  const match = /^\s*(?:C-?)?0*(\d{1,9})\s*$/i.exec(String(text ?? ""));
+  return match ? Number.parseInt(match[1], 10) : null;
+};
+
+/**
+ * Verifica que la transición exista desde el estado actual y devuelve la regla. 409 si ya está en el
+ * destino ("La compra ya está confirmada.") o si el estado no la admite.
+ */
+export const assertTransition = (name, current) => {
+  const rule = TRANSITIONS[name];
+  if (!rule) throw conflict(`La acción ${name} no existe.`);
+  if (rule.from.includes(current)) return rule;
+  const stateName = STATE_NAMES[current]?.toLowerCase() ?? current;
+  if (current === rule.to) throw conflict(`La compra ya está ${stateName}.`);
+  throw conflict(`No se puede ${rule.verb} una compra ${stateName}.`);
+};
+
+/** 409 si el estado no admite la escritura ("Una compra confirmada no se puede editar."). */
+export const assertStateAllows = (state, action) => {
+  if (STATE_ALLOWS[state]?.includes(action)) return;
+  throw conflict(`Una compra ${STATE_NAMES[state]?.toLowerCase() ?? state} no se puede ${ACTION_VERBS[action] ?? action}.`);
+};
+
+/** Fila del historial, verificada contra la tabla de transiciones. */
+export const historyRow = ({ purId, action, from, ctx, trrId = null, observation = null }) => {
+  const rule = assertTransition(action, from);
+  return {
+    pur_id: purId,
+    psh_action: action,
+    psh_from_state: from,
+    psh_to_state: rule.to,
+    trr_id: trrId,
+    psh_observation: observation || null,
+    psh_create_by: ctx.useId,
+  };
+};
+
+/** Fecha de hoy en UTC como "AAAA-MM-DD" (DEC-009). */
+export const todayText = (now = new Date()) => now.toISOString().slice(0, 10);
+
+/** "AAAA-MM-DD" → Date a medianoche UTC, para columnas DATE. */
+export const toDateValue = (text) => (text ? new Date(`${text}T00:00:00.000Z`) : null);
+
+/** Date de una columna DATE → "AAAA-MM-DD". */
+export const dateText = (value) => (value ? value.toISOString().slice(0, 10) : null);
+
+/** Encabezado normalizado. La fecha de la factura no puede ser futura. */
+export const resolveHeader = (input, now = new Date()) => {
+  if (input.invoiceDate > todayText(now)) throw badRequest(MESSAGES.futureInvoiceDate);
+  return {
+    sup_id: input.supId,
+    pur_invoice_number: input.invoiceNumber,
+    pur_invoice_date: toDateValue(input.invoiceDate),
+    pur_notes: input.notes || null,
+  };
+};
+
+const productLabel = (product) => product.prd_code;
+
+/**
+ * Normaliza las líneas contra los productos (leídos bajo bloqueo) y calcula los importes.
+ * @param {object[]} lines    Líneas del body, ya validadas en forma.
+ * @param {Map} productsById  prd_id → { prd_id, prd_code, prd_name, pty_id, prd_tracks_lot, prd_tracks_expiry }
+ * @returns {{ lines: {data: object, serials: string[]}[], totals: {pur_subtotal, pur_vat, pur_total} }}
+ */
+export const resolveLines = (lines, productsById) => {
+  const list = lines ?? [];
+  if (list.length > MAX_LINES) throw badRequest(MESSAGES.tooManyLines);
+  const seenSerials = new Set();
+
+  const resolved = list.map((line, index) => {
+    const product = productsById.get(line.prdId);
+    const type = productTypeById(product.pty_id);
+    if (!type?.tracksStock) throw badRequest(`${product.prd_name} es un servicio: no se compra para inventario.`);
+    if (!isRateInRange(line.vatRate ?? "0")) throw badRequest(`La tarifa de IVA de ${productLabel(product)} debe estar entre 0 y 100.`);
+
+    const serials = [...(line.serials ?? [])].filter(Boolean);
+    if (serials.length && !type.usesSerial) throw badRequest(`${productLabel(product)} no maneja seriales.`);
+    if (serials.length > line.quantity) throw badRequest(`${productLabel(product)} tiene más seriales que unidades.`);
+    for (const serial of serials) {
+      const key = `${product.prd_id}-${serial}`;
+      if (seenSerials.has(key)) throw badRequest(`El serial ${serial} de ${productLabel(product)} está repetido en la compra.`);
+      seenSerials.add(key);
+    }
+
+    const { subtotal, vat, total } = lineAmounts(line.quantity, line.unitCost, line.vatRate ?? "0");
+    return {
+      serials,
+      data: {
+        pul_order: index + 1,
+        prd_id: product.prd_id,
+        pul_quantity: line.quantity,
+        pul_unit_cost: toMoney(line.unitCost),
+        pul_vat_rate: toPercent(line.vatRate ?? "0"),
+        pul_subtotal: subtotal,
+        pul_vat: vat,
+        pul_total: total,
+        pul_lot_number: product.prd_tracks_lot ? line.lotNumber || null : null,
+        pul_expiry_date: product.prd_tracks_expiry ? toDateValue(line.expiryDate || null) : null,
+      },
+    };
+  });
+
+  return { lines: resolved, totals: totalsOf(resolved.map((l) => l.data)) };
+};
+
+/**
+ * Importes de líneas sin guardar (vista previa mientras se digita): la misma regla de redondeo que al
+ * guardar (DEC-024: el cliente no calcula importes). Devuelve texto.
+ */
+export const previewAmounts = (lines) => {
+  const rows = (lines ?? []).map((line) => {
+    const { subtotal, vat, total } = lineAmounts(line.quantity, line.unitCost, line.vatRate ?? "0");
+    return { pul_subtotal: subtotal, pul_vat: vat, pul_total: total };
+  });
+  const totals = totalsOf(rows);
+  return {
+    lines: rows.map((r) => ({ subtotal: moneyText(r.pul_subtotal), vat: moneyText(r.pul_vat), total: moneyText(r.pul_total) })),
+    subtotal: moneyText(totals.pur_subtotal),
+    vat: moneyText(totals.pur_vat),
+    total: moneyText(totals.pur_total),
+  };
+};
+
+/** Totales de la compra: suma de las líneas ya redondeadas (INV-I5). */
+export const totalsOf = (lineRows) => ({
+  pur_subtotal: sumMoney(lineRows.map((l) => l.pul_subtotal)),
+  pur_vat: sumMoney(lineRows.map((l) => l.pul_vat)),
+  pur_total: sumMoney(lineRows.map((l) => l.pul_total)),
+});
+
+/**
+ * Guardas de la confirmación sobre las líneas guardadas: al menos una, y lote y vencimiento según
+ * lo que maneja hoy cada producto.
+ */
+export const assertReadyToConfirm = (lineRows, productsById) => {
+  if (lineRows.length === 0) throw badRequest(MESSAGES.noLines);
+  for (const line of lineRows) {
+    const product = productsById.get(line.prd_id);
+    const type = productTypeById(product.pty_id);
+    if (!type?.tracksStock) throw badRequest(`${product.prd_name} es un servicio: no se compra para inventario.`);
+    if (product.prd_tracks_lot && !line.pul_lot_number) throw badRequest(`Indica el lote de ${productLabel(product)}.`);
+    if (product.prd_tracks_expiry && !line.pul_expiry_date) throw badRequest(`Indica el vencimiento de ${productLabel(product)} (lote ${line.pul_lot_number}).`);
+    const serials = line.tbl_purchase_line_serials ?? [];
+    if (serials.length && !type.usesSerial) throw badRequest(`${productLabel(product)} no maneja seriales.`);
+  }
+};
+
+/** Texto de las líneas para la bitácora: "1. 35 × 10 @ 1200.00 IVA 0.00% lote L1 vence 2027-01-31 [S1, S2]" unidas con " | ". */
+export const linesText = (lineRows, productsById) =>
+  lineRows
+    .map((line) => {
+      const code = productsById.get(line.prd_id)?.prd_code ?? `#${line.prd_id}`;
+      const parts = [`${line.pul_order}. ${code} × ${line.pul_quantity} @ ${moneyText(line.pul_unit_cost)} IVA ${percentText(line.pul_vat_rate)}%`];
+      if (line.pul_lot_number) parts.push(`lote ${line.pul_lot_number}`);
+      if (line.pul_expiry_date) parts.push(`vence ${dateText(line.pul_expiry_date)}`);
+      const serials = line.serials ?? (line.tbl_purchase_line_serials ?? []).map((s) => s.pls_serial);
+      if (serials.length) parts.push(`[${serials.join(", ")}]`);
+      return parts.join(" ");
+    })
+    .join(" | ");

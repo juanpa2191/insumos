@@ -29,3 +29,10 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D15 | `ck_departments_code` / `ck_municipalities_code`: el id es el código DANE y el municipio pertenece al departamento de su código | `0017` |
 | INV-D16 | `ck_customer_addresses_flags`: principal 0/1 y orden ≥ 1 (al menos una y una sola principal: service) | `0019` |
 | INV-D17 | `uq_suppliers_document_active`: tipo + número de documento de proveedor único entre no eliminados | `0021` |
+| INV-D18 | `uq_product_barcodes_code`: un código de barras es de un solo producto (INV-I7) | `0023` |
+| INV-D19 | `uq_purchases_invoice_active`: una factura de un proveedor una vez entre compras no eliminadas ni anuladas (INV-I4) | `0024` |
+| INV-D20 | `ck_purchases_state`, `ck_purchases_confirmed_at`, `ck_purchases_delete_draft`: estado del workflow, fecha de confirmación ⇔ no borrador (INV-I3), solo un borrador se elimina | `0024` |
+| INV-D21 | `ck_purchase_lines_values`: cantidad ≥ 1, costo ≥ 0, IVA entre 0 y 100, total = subtotal + IVA | `0024` |
+| INV-D22 | `uq_inventory_lots_product_number`: un lote por producto y número (INV-I2) | `0024` |
+| INV-D23 | `ck_inventory_movements_quantity`: una entrada suma y una anulación resta (nunca 0) | `0024` |
+| INV-D24 | `uq_inventory_serials_active`: serial único por producto entre no anulados (INV-I6) | `0024` |

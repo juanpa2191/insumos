@@ -110,6 +110,17 @@ describe("suppliers.service: estado, eliminación y listado", () => {
     expect(prismaMock.tbl_suppliers.update.mock.calls[0][0].data).toMatchObject({ sta_id: 3, sup_delete_by: 1, sup_delete_at: expect.any(Date) });
   });
 
+  it("un proveedor con compras no se elimina: 409", async () => {
+    prismaMock.tbl_suppliers.findUnique.mockResolvedValue(stored());
+    prismaMock.tbl_purchases.count.mockResolvedValue(2);
+    await expect(service.deleteSupplier({ supId: 3, ctx })).rejects.toMatchObject({
+      statusCode: 409,
+      message: "No se puede eliminar el proveedor: tiene compras registradas. Desactívalo.",
+    });
+    expect(prismaMock.tbl_suppliers.update).not.toHaveBeenCalled();
+    prismaMock.tbl_purchases.count.mockResolvedValue(0);
+  });
+
   it("desactivar audita el cambio de estado", async () => {
     prismaMock.tbl_suppliers.findUnique.mockResolvedValue(stored());
     await expect(service.changeStatusSupplier({ supId: 3, staId: 2, ctx })).resolves.toEqual({ message: "Proveedor desactivado." });

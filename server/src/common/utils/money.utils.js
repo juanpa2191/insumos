@@ -32,3 +32,25 @@ export const isPercentInRange = (value) => {
   const percent = toPercent(value);
   return percent.greaterThan(0) && percent.lessThanOrEqualTo(100);
 };
+
+const HUNDRED = new Decimal(100);
+
+/**
+ * Importes de una línea de documento (DEC-024): subtotal = cantidad × costo unitario, IVA = subtotal ×
+ * tarifa / 100, cada uno redondeado una vez; total = subtotal + IVA. La cantidad es un entero.
+ * @returns {{ subtotal: Decimal, vat: Decimal, total: Decimal }}
+ */
+export const lineAmounts = (quantity, unitCost, vatRate) => {
+  const subtotal = toMoney(toDecimal(unitCost).times(new Decimal(String(quantity))));
+  const vat = toMoney(subtotal.times(toDecimal(vatRate ?? 0)).dividedBy(HUNDRED));
+  return { subtotal, vat, total: subtotal.plus(vat) };
+};
+
+/** Suma exacta de importes (ya redondeados). */
+export const sumMoney = (values) => values.reduce((acc, value) => acc.plus(toDecimal(value)), new Decimal(0));
+
+/** ¿El porcentaje está en [0, 100]? (una tarifa de IVA puede ser 0). */
+export const isRateInRange = (value) => {
+  const percent = toPercent(value);
+  return percent.greaterThanOrEqualTo(0) && percent.lessThanOrEqualTo(100);
+};
