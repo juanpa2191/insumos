@@ -9,7 +9,7 @@ export default function FilterButton({ fields, filters }) {
   const [anchor, setAnchor] = useState(null);
   return (
     <>
-      <Badge color="primary" badgeContent={filters.activeCount} overlap="rectangular">
+      <Badge color="primary" badgeContent={filters.activeCount} overlap="rectangular" sx={{ alignSelf: 'flex-start' }}>
         <Button variant="outlined" startIcon={<FilterListIcon />} onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="dialog">
           Filtros
         </Button>

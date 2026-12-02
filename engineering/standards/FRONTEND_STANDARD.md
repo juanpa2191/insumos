@@ -39,7 +39,7 @@ Referencia: `views/security/profiles/ProfilePage.jsx`.
 | Filtros | `FilterButton` a la izquierda, con el número de filtros activos; abre `FilterPopper` con un campo por filtro. Estado con `hooks/useListFilters`; filtra el servidor, 300 ms después del último cambio |
 | Filtro de estado | `StatusTabs` con los conteos de `statusCounts` |
 | Crear | Botón visible solo si `canCreate` |
-| Tabla | `DataTable`, paginado y ordenado en el servidor (`page`, `rowsPerPage`, `sortField`, `sortOrder`); pasa a tarjetas por debajo de `md` |
+| Tabla | `DataTable`, paginado y ordenado en el servidor (`page`, `rowsPerPage`, `sortField`, `sortOrder`); pasa a tarjetas por debajo de `md`, con el papel de cada columna en `mobile` ([DESIGN_SYSTEM](DESIGN_SYSTEM.md), "Móvil primero") |
 | Estado de la fila | `StatusChip` |
 | Autoría | `LastModifiedCell` con `updatedByName` y `updatedAt` ([DEC-014](../decisiones/DEC-014-autor-por-nombre.md)) |
 | Acciones por fila | `actions` de `DataTable` (usa `TableActions`), cada una filtrada con `canDo`; eliminar lleva `confirm`. El color sale de `tone` (`edit`, `info`, `danger`, `neutral`, `success`), nunca de un hex fijo |

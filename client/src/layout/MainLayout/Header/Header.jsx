@@ -26,13 +26,19 @@ export default function Header({ onToggleSidebar, title }) {
       position="sticky"
       color="transparent"
       elevation={0}
-      sx={(theme) => ({
-        top: 0,
-        backgroundImage: scrolled ? brandGradient(theme) : 'none',
-        boxShadow: scrolled ? theme.shadows[3] : 'none',
-        color: 'brand.contrastText',
-        transition: theme.transitions.create(['box-shadow', 'background-image'])
-      })}
+      sx={(theme) => {
+        const backgroundImage = scrolled ? brandGradient(theme) : 'none';
+        return {
+          top: 0,
+          backgroundImage,
+          // En oscuro, AppBar fija `background-image: none` con su propia regla de esquema; se repite
+          // aquí para que el degradado gane (sin esto el título de la página se veía detrás al bajar).
+          ...theme.applyStyles('dark', { backgroundImage }),
+          boxShadow: scrolled ? theme.shadows[3] : 'none',
+          color: 'brand.contrastText',
+          transition: theme.transitions.create(['box-shadow', 'background-image'])
+        };
+      }}
     >
       <Toolbar sx={{ gap: 1.5 }}>
         <Fab

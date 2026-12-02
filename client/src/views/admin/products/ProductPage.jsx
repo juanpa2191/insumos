@@ -15,6 +15,7 @@ const COLUMNS = [
     field: 'name',
     headerName: 'Nombre',
     sortable: true,
+    mobile: 'title',
     render: (row) => (
       <Stack>
         <Typography variant="body2">{row.name}</Typography>

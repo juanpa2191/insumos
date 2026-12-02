@@ -68,6 +68,18 @@ Open Sans, como Dandelion (`config.js`, cargada localmente con `@fontsource`). E
 
 Al **capturar** un importe: `MoneyField` (se escribe con el formato local; el valor del formulario es el texto que recibe el servidor). Una fecha: `DateField` (calendario en español). Un importe que admite valor o porcentaje: el campo ofrece las dos entradas y el servidor guarda una sola forma.
 
+## Móvil primero
+
+Decidido con el usuario el 2026-12-01: **toda pantalla se diseña primero para el teléfono (390 px) y después se amplía** para tableta y escritorio.
+
+- Los estilos base son los de `xs`; los breakpoints solo **agregan** desde `sm`/`md`/`lg` (`{ xs: …, md: … }`, `theme.breakpoints.up`). Nada se diseña en escritorio para "arreglarlo" después en móvil.
+- **Nada se sale de la pantalla:** sin scroll horizontal de página, sin botones, flechas ni pestañas cortadas. La paginación en móvil no muestra "Filas por página".
+- **Objetivos táctiles de 44 px** como mínimo (el ⋮ de las tarjetas es `medium`). Nada depende de pasar el mouse por encima (un `Tooltip` acompaña, no explica).
+- **Listados en tarjetas** bajo `md`: cada columna declara su papel con `mobile` (`title`, `badge`, `footer`, `hidden`; ver `DataTable`). El título es lo que identifica el registro (el nombre o la razón social, no el código); el estado y el menú ⋮ van arriba a la derecha; la última modificación, al pie; los demás datos, en dos columnas; un dato vacío no ocupa lugar.
+- **Sin repetir:** en móvil el título de la página está en la banda; `MainCard` lo omite con `hideTitleOnMobile` y las migas se ocultan.
+- Las acciones de la cabecera reparten el ancho; los diálogos largos, `fullScreenOnMobile`; los paneles flotantes (filtros) se ajustan al ancho de la pantalla.
+- **Verificación:** se prueba con toques reales (no solo capturas) a 360 y 390 px, y se revisa que a 768 y 1440 px siga bien.
+
 ## Componentes y cuándo usar cada uno
 
 | Necesidad | Componente | Regla |
@@ -152,7 +164,7 @@ Resueltas en la paleta, no en cada pantalla ([DEC-038](../decisiones/DEC-038-dan
 - [ ] Importes con `fMoneyText`, alineados a la derecha, con `tabular-nums`.
 - [ ] Los cuatro estados resueltos (primera carga, recarga, vacío, error).
 - [ ] Botones de solo ícono con `aria-label`; estados con texto.
-- [ ] Revisada a 375 px de ancho (tarjetas, diálogo a pantalla completa, sin scroll horizontal de página).
+- [ ] Diseñada móvil primero y revisada a 360 y 390 px con toques (tarjetas con su papel por columna, diálogo a pantalla completa, sin scroll horizontal, nada cortado), y después a 768 y 1440 px.
 - [ ] Textos en español, mayúscula solo al inicio, género correcto.
 - [ ] Toda escritura avisa el resultado; toda acción destructiva confirma.
 - [ ] Secciones con `FormSection`; cada colección se agrega desde el encabezado de su sección.

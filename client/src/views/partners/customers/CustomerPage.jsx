@@ -25,6 +25,7 @@ const COLUMNS = [
     field: 'businessName',
     headerName: 'Razón social',
     sortable: true,
+    mobile: 'title',
     render: (row) => (
       <Stack>
         <Typography variant="body2">{row.businessName}</Typography>

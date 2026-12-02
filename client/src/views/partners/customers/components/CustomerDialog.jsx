@@ -254,7 +254,7 @@ const CustomerDialog = forwardRef(function CustomerDialog({ onSaved }, ref) {
     >
       <FormProvider {...methods}>
         <Grid container spacing={2}>
-          <Section title="Identificación" />
+          <Section title="Identificación" first />
           <Grid size={{ xs: 12, sm: 4 }}>
             <Controller
               name="idtId"

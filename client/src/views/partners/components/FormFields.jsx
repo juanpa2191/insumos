@@ -35,13 +35,13 @@ TextInput.propTypes = {
   helperText: PropTypes.node
 };
 
-export function Section({ title }) {
+export function Section({ title, first = false }) {
   return (
     <Grid size={{ xs: 12 }}>
-      <Divider sx={{ mb: 1 }} />
+      {!first && <Divider sx={{ mb: 1 }} />}
       <Typography variant="subtitle1">{title}</Typography>
     </Grid>
   );
 }
 
-Section.propTypes = { title: PropTypes.string.isRequired };
+Section.propTypes = { title: PropTypes.string.isRequired, first: PropTypes.bool };

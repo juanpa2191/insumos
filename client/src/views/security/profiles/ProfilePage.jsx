@@ -33,11 +33,12 @@ const COLUMNS = [
   { field: 'name', headerName: 'Nombre', sortable: true },
   { field: 'description', headerName: 'Descripción', render: (row) => row.description || '—' },
   { field: 'usersCount', headerName: 'Usuarios', align: 'right' },
-  { field: 'status', headerName: 'Estado', sortable: true, render: (row) => <StatusChip staId={row.staId} /> },
+  { field: 'status', headerName: 'Estado', sortable: true, mobile: 'badge', render: (row) => <StatusChip staId={row.staId} /> },
   {
     field: 'updatedAt',
     headerName: 'Última modificación',
     sortable: true,
+    mobile: 'footer',
     render: (row) => <LastModifiedCell name={row.updatedByName} date={row.updatedAt} />
   }
 ];
@@ -119,7 +120,7 @@ export default function ProfilePage() {
   );
 
   return (
-    <MainCard icon={BadgeIcon} title="Perfiles" description="Grupos de permisos que se asignan a los usuarios." actions={createButton}>
+    <MainCard icon={BadgeIcon} title="Perfiles" description="Grupos de permisos que se asignan a los usuarios." actions={createButton} hideTitleOnMobile>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}

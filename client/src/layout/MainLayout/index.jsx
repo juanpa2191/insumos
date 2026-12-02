@@ -55,15 +55,15 @@ export default function MainLayout() {
               alignItems: 'flex-end',
               px: 1,
               pt: 1,
-              pb: 3,
+              pb: { xs: 2, sm: 3 },
               color: 'brand.contrastText'
             }}
           >
-            <Typography variant="h1" sx={{ fontSize: '1.75rem', fontWeight: 700, mb: { xs: 1, lg: 0 } }}>
+            <Typography variant="h1" sx={{ fontSize: { xs: '1.5rem', sm: '1.75rem' }, fontWeight: 700, mb: { xs: 0, sm: 1, lg: 0 } }}>
               {title}
             </Typography>
             {location && (
-              <Breadcrumbs aria-label="Migas de pan" separator="/" sx={{ color: 'inherit', opacity: 0.9 }}>
+              <Breadcrumbs aria-label="Migas de pan" separator="/" sx={{ display: { xs: 'none', sm: 'block' }, color: 'inherit', opacity: 0.9 }}>
                 <Typography variant="body2" color="inherit">
                   {APP_NAME}
                 </Typography>

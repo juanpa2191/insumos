@@ -45,11 +45,12 @@ const COLUMNS = [
     )
   },
   { field: 'profile', headerName: 'Perfil', sortable: true, render: (row) => row.profileName },
-  { field: 'status', headerName: 'Estado', render: (row) => <StatusChip staId={row.staId} /> },
+  { field: 'status', headerName: 'Estado', mobile: 'badge', render: (row) => <StatusChip staId={row.staId} /> },
   {
     field: 'updatedAt',
     headerName: 'Última modificación',
     sortable: true,
+    mobile: 'footer',
     render: (row) => <LastModifiedCell name={row.updatedByName} date={row.updatedAt} />
   }
 ];
@@ -136,7 +137,7 @@ export default function UserPage() {
   );
 
   return (
-    <MainCard icon={PeopleIcon} title="Usuarios" description="Personas con acceso al sistema y su perfil." actions={createButton}>
+    <MainCard icon={PeopleIcon} title="Usuarios" description="Personas con acceso al sistema y su perfil." actions={createButton} hideTitleOnMobile>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}

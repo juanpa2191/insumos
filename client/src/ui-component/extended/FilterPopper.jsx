@@ -10,7 +10,11 @@ export default function FilterPopper({ anchorEl, onClose, fields, filters }) {
           click siguiente le llega al documento, no al campo; con click el panel se cerraba al abrir
           cualquier desplegable. Los clics dentro de la lista cuentan como dentro (árbol de React). */}
       <ClickAwayListener onClickAway={onClose} mouseEvent="onMouseDown" touchEvent="onTouchStart">
-        <Paper sx={{ p: 2, mt: 1, width: 320, boxShadow: 8 }} role="dialog" aria-label="Filtros">
+        <Paper
+          sx={{ p: 2, mt: 1, width: { xs: 'calc(100vw - 32px)', sm: 320 }, maxHeight: '70vh', overflowY: 'auto', boxShadow: 8 }}
+          role="dialog"
+          aria-label="Filtros"
+        >
           <Typography variant="h6" sx={{ mb: 2 }}>
             Filtros
           </Typography>

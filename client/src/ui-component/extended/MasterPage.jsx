@@ -30,11 +30,12 @@ import { STATUS } from 'utils/constants';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 
 const TRAILING_COLUMNS = [
-  { field: 'status', headerName: 'Estado', sortable: true, render: (row) => <StatusChip staId={row.staId} /> },
+  { field: 'status', headerName: 'Estado', sortable: true, mobile: 'badge', render: (row) => <StatusChip staId={row.staId} /> },
   {
     field: 'updatedAt',
     headerName: 'Última modificación',
     sortable: true,
+    mobile: 'footer',
     render: (row) => <LastModifiedCell name={row.updatedByName} date={row.updatedAt} />
   }
 ];
@@ -183,7 +184,7 @@ export default function MasterPage({
   );
 
   return (
-    <MainCard icon={icon} title={title} description={description} actions={headerActions}>
+    <MainCard icon={icon} title={title} description={description} actions={headerActions} hideTitleOnMobile>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}
