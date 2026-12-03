@@ -48,6 +48,26 @@ const readMailConfig = () => {
   });
 };
 
+// Notificaciones push (DESGLOSE_NOTIFICACIONES_ETAPA_F, F7). Sin claves VAPID el push queda apagado (como el
+// correo sin SMTP); una clave sola es un error. En producción el asunto (mailto: o https:) es obligatorio:
+// Safari rechaza un asunto de localhost.
+const readPushConfig = () => {
+  const publicKey = optional("VAPID_PUBLIC_KEY");
+  const privateKey = optional("VAPID_PRIVATE_KEY");
+  if (Boolean(publicKey) !== Boolean(privateKey)) {
+    throw new Error("Las notificaciones push necesitan VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY juntas en server/.env.");
+  }
+  const configured = Boolean(publicKey);
+  const subject = optional("VAPID_SUBJECT");
+  if (configured && isProduction && !subject) {
+    throw new Error("Falta VAPID_SUBJECT en server/.env (mailto:correo@dominio o https://dominio): es obligatorio con las claves VAPID.");
+  }
+  if (subject && !/^(mailto:|https:\/\/)\S+$/.test(subject)) {
+    throw new Error(`VAPID_SUBJECT inválido: "${subject}". Usa mailto:correo@dominio o https://dominio.`);
+  }
+  return Object.freeze({ publicKey, privateKey, subject: subject || "mailto:soporte@insumos-medicos.dev", configured });
+};
+
 const jwtSecret = required("JWT_SECRET");
 if (jwtSecret.length < 32) {
   throw new Error("JWT_SECRET debe tener al menos 32 caracteres.");
@@ -69,4 +89,5 @@ export const ENV = Object.freeze({
     .map((origin) => origin.trim())
     .filter(Boolean),
   mail: readMailConfig(),
+  push: readPushConfig(),
 });

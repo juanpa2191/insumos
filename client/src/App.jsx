@@ -6,6 +6,7 @@ import { ConfirmProvider } from 'contexts/ConfirmContext';
 import useAuth from 'hooks/useAuth';
 import router from 'routes';
 import DateLocalization from 'ui-component/forms/DateLocalization';
+import PwaUpdater from 'ui-component/extended/PwaUpdater';
 
 function Toasts() {
   const { themeMode } = useAuth();
@@ -20,6 +21,7 @@ export default function App() {
           <ConfirmProvider>
             <RouterProvider router={router} />
             <Toasts />
+            <PwaUpdater />
           </ConfirmProvider>
         </AuthProvider>
       </DateLocalization>

@@ -36,6 +36,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Tiempo real | `socket.io` 4 (`socket.js`, `common/services/realtime.service.js`) |
 | Correo | `nodemailer` 10 (`common/services/mail.service.js`, bandeja de salida, DEC-041) |
 | Tareas programadas | `node-cron` 4 (`src/cron/index.js`) |
+| Notificaciones push | `web-push` 4 (ESM; `common/services/push.service.js`) |
 | Reportes | `exceljs` 4, `pdfkit` 0.21 (`common/services/export.service.js`, DEC-027) |
 | Fechas | `Date` nativo en UTC; `dayjs` *(al agregar)* |
 | Ids | `crypto.randomUUID` de Node; `uuid` 11 instalado |
@@ -59,6 +60,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Gráficos | `react-apexcharts` *(al agregar)* |
 | Fechas | `date-fns` 4 |
 | Códigos de barras | `@zxing/browser` 0.2 + `@zxing/library` 0.23: lectura con la cámara (EAN, UPC, Code 128, DataMatrix, QR). Se carga solo al abrir la cámara ([SPEC_COMPRAS](../docs/specs/SPEC_COMPRAS.md)); el iPhone no lee códigos de forma nativa en el navegador |
+| PWA | `vite-plugin-pwa` 1 (desarrollo; Workbox `generateSW`): manifest y `sw.js` en el build, solo la cáscara en caché ([DEC-042](decisiones/DEC-042-pwa-solo-cascara.md)); íconos en `public/images/` generados una vez desde `logo.svg` con `npx @vite-pwa/assets-generator --preset minimal-2023` |
 | Lint y formato | `eslint` 9 (flat config) + `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-sonarjs`, `prettier` 3 |
 
 No se agrega una dependencia nueva sin motivo escrito en la propuesta de cambio. Antes de sumar una librería, verificar que no la cubra ya lo instalado (por ejemplo, `Prisma.Decimal` ya es `decimal.js`, [DEC-024](decisiones/DEC-024-aritmetica-monetaria.md)).
@@ -159,11 +161,19 @@ npm run job -- <nombre> corre un proceso programado una vez (emailOutbox)
 ```text
 npm ci
 npm run dev             Vite (puerto 3000); /api pasa por el proxy al servidor (4000)
-npm run build
-npm run preview
+npm run build           incluye sw.js y manifest.webmanifest (PWA)
+npm run preview         sirve el build en el puerto 3001, con service worker y el mismo proxy a /api y /socket.io
 npm run lint
 npm run prettier
 ```
+
+### Probar la PWA
+
+En `npm run dev` no hay service worker ([DEC-042](decisiones/DEC-042-pwa-solo-cascara.md)): se prueba el build con `npm run build && npm run preview`, en `http://localhost:3001` (otro puerto que dev, para que el service worker del build no quede registrado en el origen de desarrollo). El service worker solo funciona en HTTPS o en `localhost`.
+
+- **En el PC:** DevTools → Application → Manifest, Service workers (casilla Offline, Update on reload), Cache storage (no debe haber nada de `/api`); Lighthouse.
+- **Android por USB:** `chrome://inspect` → Port forwarding `3001` → `localhost:3001`; en el teléfono se abre `localhost:3001` y se instala.
+- **iPhone o por la red local:** necesitan HTTPS (certificado local con `mkcert` o un túnel); una IP como `192.168.x.x` no cuenta como segura.
 
 ## Variables de entorno
 
@@ -184,6 +194,7 @@ Cada proyecto tiene un `.env.template` versionado y un `.env` local que no se ve
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `SEED_ADMIN_LASTNAME` | Primer usuario (perfil Administrador) si `tbl_users` está vacía | La contraseña se genera sola en el primer arranque de desarrollo |
 | `LOG_LEVEL` | Nivel de Winston | `http` en desarrollo, `info` en producción |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Cuenta SMTP de `nodemailer` (DEC-041) | Sin `SMTP_HOST`: modo vista previa, los correos se guardan en `server/logs/mail/` y no salen. Con `SMTP_HOST`, `MAIL_FROM` es obligatorio. `SMTP_PORT` 465 por defecto (`SMTP_SECURE` true) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Claves de Web Push (desglose F de notificaciones) | En desarrollo se generan solas si faltan. En producción se crean una vez con `npx web-push generate-vapid-keys` y no se cambian; `VAPID_SUBJECT` (`mailto:` o `https://`, nunca localhost) es obligatorio con las claves. Sin claves, el push queda apagado; una sola, el servidor no arranca |
 | `NODE_ENV` | `production` en el despliegue | Oculta stacks y mensajes no clasificados; desactiva el aprovisionamiento |
 | `CRON_<JOB>` | Horario de cada tarea programada, en UTC | Una variable por job, con valor por defecto en el código: `CRON_EMAIL_OUTBOX` (`*/5 * * * *`), `CRON_PASSWORD_RESET_CLEANUP` (`17 * * * *`), `CRON_NOTIFICATION_CLEANUP` (`30 12 * * *`), `CRON_LOT_EXPIRY` (`0 12 * * *`). Un horario inválido hace fallar el arranque |
 
@@ -211,5 +222,6 @@ Sin `client/.env`, el cliente usa los valores por defecto de `.env.template`.
 
 - Servidor Linux con PM2 (`TZ` de la zona local solo para el proceso; la BD va en UTC, [DEC-009](decisiones/DEC-009-zona-horaria-utc.md)).
 - El servidor Express sirve también el build de la SPA (`client/dist/`, si existe) y un fallback para rutas del cliente. Una ruta `/api/*` inexistente responde 404 JSON, nunca el HTML de la SPA.
+- **HTTPS obligatorio** delante del servidor: sin él la PWA no se instala ni recibe push.
 - `GET /api/app/health` pública para el monitor ([DEC-030](decisiones/DEC-030-ci-health-check.md)).
 - En producción nunca se corre `prisma db pull` ni `prisma migrate`: se aplican las migraciones pendientes con respaldo previo y se despliega el código.

@@ -55,6 +55,7 @@ const MODELS = [
   "tbl_email_outbox",
   "tbl_password_resets",
   "tbl_notifications",
+  "tbl_push_subscriptions",
 ];
 
 export const createPrismaMock = () => {

@@ -44,8 +44,40 @@ const createEnvFromTemplate = () => {
   );
 };
 
+/**
+ * Par de claves VAPID para Web Push (P-256), en base64url: la pública sin comprimir (65 bytes) y la privada (32).
+ * Es el formato de `npx web-push generate-vapid-keys`.
+ */
+export const generateVapidKeys = () => {
+  const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const jwk = privateKey.export({ format: "jwk" });
+  const publicKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, "base64url"), Buffer.from(jwk.y, "base64url")]);
+  return { publicKey: publicKey.toString("base64url"), privateKey: jwk.d };
+};
+
+/**
+ * Solo desarrollo (DESGLOSE_NOTIFICACIONES_ETAPA_F, F7): si el .env no tiene claves VAPID, genera el par y lo
+ * escribe, también en un .env creado antes de existir el push. En producción nunca: cambiar las claves anula
+ * todas las suscripciones.
+ */
+const ensureVapidKeys = () => {
+  if (process.env.NODE_ENV === "production") return;
+  const content = fs.readFileSync(ENV_PATH, "utf8");
+  if (/^VAPID_PUBLIC_KEY=\S+/m.test(content) || /^VAPID_PRIVATE_KEY=\S+/m.test(content)) return;
+  const { publicKey, privateKey } = generateVapidKeys();
+  const values = { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey };
+  let next = content;
+  for (const [name, value] of Object.entries(values)) {
+    const empty = new RegExp(`^${name}=[ \\t]*$`, "m");
+    next = empty.test(next) ? next.replace(empty, `${name}=${value}`) : `${next.trimEnd()}\n${name}=${value}\n`;
+  }
+  fs.writeFileSync(ENV_PATH, next, { mode: 0o600 });
+  console.warn("[env] Se generaron claves VAPID para las notificaciones push en server/.env (solo desarrollo).");
+};
+
 // En tests el entorno lo fija test/helpers/setupEnv.js: no se crea ni se lee .env.
 if (process.env.NODE_ENV !== "test") {
   if (!fs.existsSync(ENV_PATH)) createEnvFromTemplate();
+  ensureVapidKeys();
   dotenv.config({ path: ENV_PATH, quiet: true });
 }

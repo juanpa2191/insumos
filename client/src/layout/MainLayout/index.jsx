@@ -7,6 +7,7 @@ import { getMenuAPI } from 'api/requests/generalApi';
 import { apiErrorMessage, showError } from 'services/ToastService';
 import { APP_NAME } from 'config';
 import { SocketProvider } from 'contexts/SocketContext';
+import OfflineNotice from 'ui-component/extended/OfflineNotice';
 import Decoration from './Decoration';
 import Header from './Header/Header';
 import Sidebar from './Sidebar/Sidebar';
@@ -50,6 +51,7 @@ export default function MainLayout() {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Header onToggleSidebar={() => setOpen((v) => !v)} title={title} />
           <Box component="main" id="main-content" sx={{ px: { xs: 1, sm: 2, lg: 3 }, pb: 4 }}>
+            <OfflineNotice />
             <Box
               sx={{
                 display: { lg: 'flex' },

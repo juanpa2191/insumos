@@ -3,9 +3,10 @@
 // Una notificación ajena responde igual que una inexistente: 404.
 import { prisma } from "../../../common/configs/prismaClient.js";
 import { toNotificationDto } from "../../../common/services/notification.service.js";
+import { getPushConfig as readPushConfig } from "../../../common/services/push.service.js";
 import { withTransaction } from "../../../common/services/transaction.service.js";
 import { paginate } from "../../../common/utils/pagination.utils.js";
-import { notFound } from "../../../common/utils/httpError.utils.js";
+import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 
 const NOT_FOUND = "No se encontró la notificación.";
 
@@ -50,4 +51,53 @@ export const readAllNotifications = async ({ ctx }) => {
     })
   );
   return { message: count ? "Notificaciones leídas." : "No había notificaciones sin leer.", updated: count };
+};
+
+// ── Notificaciones push (DESGLOSE_NOTIFICACIONES_ETAPA_F, F3, F8) ──────────────────────────────────────────
+
+/** Suscripciones por usuario; al pasar el tope se borran las más viejas (navegadores que ya no se usan). */
+export const MAX_PUSH_SUBSCRIPTIONS = 10;
+const PUSH_DISABLED = "Las notificaciones push no están configuradas en el servidor.";
+
+/** { enabled, publicKey } para que el navegador se suscriba. */
+export const getPushConfig = () => readPushConfig();
+
+/**
+ * Guarda la suscripción del navegador en la sesión de la petición. Upsert por endpoint (la clave natural UNIQUE):
+ * repetirlo deja el mismo resultado, y un navegador que otro usuario usó antes pasa a este usuario y sesión.
+ * El usuario y la sesión salen siempre de req.user, nunca del body.
+ */
+export const savePushSubscription = async ({ endpoint, keys, userAgent, sid, ctx }) => {
+  if (!readPushConfig().enabled) throw httpError(503, PUSH_DISABLED);
+  await withTransaction(async (tx) => {
+    const session = await tx.tbl_sessions.findFirst({ where: { ses_key: sid, use_id: ctx.useId }, select: { ses_id: true } });
+    if (!session) throw httpError(401, "La sesión ya no es válida. Vuelve a iniciar sesión.");
+    const data = {
+      use_id: ctx.useId,
+      ses_id: session.ses_id,
+      psu_p256dh: keys.p256dh,
+      psu_auth: keys.auth,
+      psu_user_agent: userAgent ? String(userAgent).slice(0, 255) : null,
+      psu_update_by: ctx.useId,
+    };
+    await tx.tbl_push_subscriptions.upsert({
+      where: { psu_endpoint: endpoint },
+      create: { ...data, psu_endpoint: endpoint, psu_create_by: ctx.useId },
+      update: data,
+    });
+    const stale = await tx.tbl_push_subscriptions.findMany({
+      where: { use_id: ctx.useId },
+      orderBy: { psu_id: "desc" },
+      skip: MAX_PUSH_SUBSCRIPTIONS,
+      select: { psu_id: true },
+    });
+    if (stale.length) await tx.tbl_push_subscriptions.deleteMany({ where: { psu_id: { in: stale.map((row) => row.psu_id) } } });
+  });
+  return { message: "Notificaciones activadas en este dispositivo." };
+};
+
+/** Quita la suscripción del navegador, solo si es del usuario de la sesión. Si no existe, responde igual. */
+export const deletePushSubscription = async ({ endpoint, ctx }) => {
+  await withTransaction((tx) => tx.tbl_push_subscriptions.deleteMany({ where: { psu_endpoint: endpoint, use_id: ctx.useId } }));
+  return { message: "Notificaciones desactivadas en este dispositivo." };
 };

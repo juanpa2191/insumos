@@ -10,6 +10,7 @@ import { logger } from "../configs/logger.config.js";
 import { ACTIVE_STATUS } from "../constants/status.constants.js";
 import { combineEffective } from "./effectivePermissions.service.js";
 import { emitToUser } from "./realtime.service.js";
+import { sendPushNotifications } from "./push.service.js";
 import { withTransaction } from "./transaction.service.js";
 
 /** Tipos de aviso. Cada uno se amplía también en el CHECK ck_notifications_type (migración). */
@@ -63,7 +64,10 @@ export const createNotifications = async (tx, items) => {
   return rows;
 };
 
-/** Emite cada notificación a las pestañas de su destinatario. Se llama DESPUÉS del commit. Nunca lanza. */
+/**
+ * Emite cada notificación a las pestañas de su destinatario y la envía como push a sus navegadores suscritos
+ * (etapa F, sin esperar). Se llama DESPUÉS del commit. Nunca lanza.
+ */
 export const publishNotifications = (rows) => {
   for (const row of rows ?? []) {
     try {
@@ -72,6 +76,8 @@ export const publishNotifications = (rows) => {
       logger.error(`[notificaciones] No se pudo publicar la ${row.ntf_id}: ${err.message}`);
     }
   }
+  // sendPushNotifications nunca rechaza; el catch es por si una versión futura lo hiciera.
+  sendPushNotifications(rows).catch((err) => logger.error(`[push] ${err.message}`));
 };
 
 /** Usuarios activos con el permiso efectivo (perfil + excepciones, DEC-026): los destinatarios de un aviso. */

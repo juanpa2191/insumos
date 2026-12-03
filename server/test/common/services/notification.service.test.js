@@ -3,8 +3,10 @@ import { createPrismaMock } from "../../helpers/prisma.mock.js";
 
 const prismaMock = createPrismaMock();
 const emitToUser = jest.fn();
+const sendPushNotifications = jest.fn(() => Promise.resolve());
 jest.unstable_mockModule("../../../src/common/configs/prismaClient.js", () => ({ prisma: prismaMock }));
 jest.unstable_mockModule("../../../src/common/services/realtime.service.js", () => ({ emitToUser }));
+jest.unstable_mockModule("../../../src/common/services/push.service.js", () => ({ sendPushNotifications }));
 const { NOTIFICATION_EVENT, NOTIFICATION_TYPES, createNotifications, deleteOldReadNotifications, findUsersWithPermission, publishNotifications } =
   await import("../../../src/common/services/notification.service.js");
 
@@ -45,6 +47,9 @@ describe("notification.service (SPEC_NOTIFICACIONES, etapa D)", () => {
     expect(emitToUser).toHaveBeenCalledTimes(2);
     expect(emitToUser).toHaveBeenCalledWith(3, NOTIFICATION_EVENT, expect.objectContaining({ ntfId: 1, title: "A" }));
     expect(emitToUser).toHaveBeenCalledWith(4, NOTIFICATION_EVENT, expect.objectContaining({ ntfId: 2, link: "/inventory/stock" }));
+    // Etapa F: las mismas filas salen como push, una sola vez.
+    expect(sendPushNotifications).toHaveBeenCalledTimes(1);
+    expect(sendPushNotifications.mock.calls[0][0].map((r) => r.ntf_id)).toEqual([1, 2]);
   });
 
   it("findUsersWithPermission: el perfil concede, la excepción niega o concede", async () => {

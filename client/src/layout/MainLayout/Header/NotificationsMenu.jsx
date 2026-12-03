@@ -2,6 +2,8 @@
 // Insignia con las no leídas; al tocarla, las últimas 20 (en el teléfono, a pantalla completa). Una nueva
 // llega por Socket.IO: sube la insignia y sale un aviso breve. Al reconectar o volver a la pestaña se pide
 // el conteo otra vez (un evento pudo perderse).
+// Etapa F: interruptor de avisos push en el panel; al tocar un aviso push con la app abierta, el service worker
+// manda PUSH_OPEN_MESSAGE y aquí se marca leída y se navega, como un clic en la campana.
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -32,6 +34,9 @@ import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import UnsubscribeIcon from '@mui/icons-material/Unsubscribe';
 import { getUnreadCountAPI, paginationNotificationsAPI, readAllNotificationsAPI, readNotificationAPI } from 'api/requests/notificationsApi';
 import { useSocket } from 'contexts/SocketContext';
+import useAuth from 'hooks/useAuth';
+import { PUSH_OPEN_MESSAGE, resumePush } from 'services/PushService';
+import PushToggle from './PushToggle';
 import { apiErrorMessage, showError, showInfo } from 'services/ToastService';
 import { fDateTime, fTimeAgo } from 'utils/formatDate';
 
@@ -90,6 +95,7 @@ NotificationItem.propTypes = {
 
 export default function NotificationsMenu() {
   const socket = useSocket();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [count, setCount] = useState(0);
@@ -125,6 +131,36 @@ export default function NotificationsMenu() {
       socket.off('connect', loadCount);
     };
   }, [socket, loadCount]);
+
+  // Push: la suscripción de este navegador pasa a la sesión actual (o se anula si era de otro usuario).
+  useEffect(() => {
+    if (user?.useId) resumePush(user.useId);
+  }, [user?.useId]);
+
+  const markReadLocally = useCallback(
+    (ntfId) => {
+      const now = new Date().toISOString();
+      setItems((list) => list.map((row) => (row.ntfId === ntfId && !row.readAt ? { ...row, readAt: now } : row)));
+      loadCount();
+    },
+    [loadCount]
+  );
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const onMessage = (event) => {
+      if (event.data?.type !== PUSH_OPEN_MESSAGE) return;
+      const { ntfId, link } = event.data;
+      if (Number.isInteger(ntfId)) {
+        readNotificationAPI(ntfId)
+          .then(() => markReadLocally(ntfId))
+          .catch(() => {}); // si falla, la notificación sigue sin leer en la campana
+      }
+      if (typeof link === 'string' && link.startsWith('/') && !link.startsWith('//')) navigate(link);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [markReadLocally, navigate]);
 
   const handleOpen = async (event) => {
     setAnchor(event.currentTarget);
@@ -218,6 +254,7 @@ export default function NotificationsMenu() {
               </IconButton>
             </Toolbar>
           </AppBar>
+          <PushToggle />
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: 1, py: 0.5 }}>
             <Button size="small" onClick={readAll} disabled={count === 0}>
               Marcar todas como leídas
@@ -235,7 +272,10 @@ export default function NotificationsMenu() {
           slotProps={{ paper: { sx: { width: 380, maxHeight: 520, display: 'flex', flexDirection: 'column' } } }}
         >
           {header}
-          <Box sx={{ overflowY: 'auto', borderTop: 1, borderColor: 'divider' }}>{body}</Box>
+          <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
+            <PushToggle />
+          </Box>
+          <Box sx={{ overflowY: 'auto' }}>{body}</Box>
         </Popover>
       )}
     </>

@@ -14,6 +14,7 @@ import { httpLogger } from "./src/common/middlewares/httpLogger.middleware.js";
 import { sanitizeInput } from "./src/common/middlewares/sanitize.middleware.js";
 import { apiRateLimit } from "./src/common/middlewares/rateLimit.middleware.js";
 import { createErrorMiddleware } from "./src/common/middlewares/error.middleware.js";
+import { setSpaCacheHeaders } from "./src/common/utils/spaCache.utils.js";
 import mainRoutes from "./src/modules/main.routes.js";
 import { UNIQUES } from "./src/modules/main.uniques.js";
 
@@ -36,7 +37,7 @@ export const createApp = () => {
   app.use(compression());
   app.use(sanitizeInput);
 
-  if (hasSpa) app.use(express.static(SPA_DIR, { index: false, maxAge: "1h" }));
+  if (hasSpa) app.use(express.static(SPA_DIR, { index: false, maxAge: "1h", setHeaders: setSpaCacheHeaders }));
 
   app.use("/api", apiRateLimit, mainRoutes);
   // Una ruta /api inexistente responde 404 JSON, nunca el HTML de la SPA.

@@ -7,6 +7,7 @@ import { useColorScheme } from '@mui/material/styles';
 import { loginAPI, logoutAPI, updateThemeModeAPI, verifyTokenAPI } from 'api/requests/authApi';
 import { getPermissionsCatalogAPI } from 'api/requests/permissionsApi';
 import { SESSION_EXPIRED_EVENT } from 'api/services/httpCliente';
+import { forgetPush } from 'services/PushService';
 import { showError } from 'services/ToastService';
 
 export const AuthContext = createContext(null);
@@ -55,6 +56,8 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      // Push: el navegador deja de estar suscrito (la fila del servidor se borra con la sesión).
+      await forgetPush();
       await logoutAPI();
     } finally {
       setSession(EMPTY);

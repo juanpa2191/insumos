@@ -27,6 +27,7 @@ Cada etapa se entrega verificada antes de la siguiente.
 | **C. Recuperar contraseña** | DEC-004 tal como está decidida: pantalla en el login, código por correo | A |
 | **D. Notificaciones y tiempo real** | `tbl_notifications`, Socket.IO, campana | — (puede ir en paralelo con B y C) |
 | **E. Avisos automáticos** | `node-cron`, aviso diario de vencimientos; existencia mínima por producto y aviso al cruzarla | D |
+| **F. Notificaciones push** | Web Push (`web-push`), `tbl_push_subscriptions`, interruptor por dispositivo en la campana; pedido y decidido por el usuario el 2026-12-02. [Desglose](DESGLOSE_NOTIFICACIONES_ETAPA_F.md) | D; para iPhone y producción, la PWA ([`SPEC_PWA`](SPEC_PWA.md)) |
 
 ## Correo (etapa A)
 

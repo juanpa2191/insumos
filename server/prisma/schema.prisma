@@ -124,20 +124,21 @@ model tbl_schema_migrations {
 }
 
 model tbl_sessions {
-  ses_id            Int       @id @default(autoincrement())
-  ses_key           String    @unique(map: "uq_sessions_key") @db.Char(36)
-  use_id            Int
-  ses_refresh_hash  String    @unique(map: "uq_sessions_refresh_hash") @db.Char(64)
-  ses_previous_hash String?   @db.Char(64)
-  ses_rotated_at    DateTime?
-  ses_expires_at    DateTime  @db.DateTime(0)
-  ses_ip            String?   @db.VarChar(45)
-  ses_user_agent    String?   @db.VarChar(255)
-  ses_create_by     Int?
-  ses_create_at     DateTime? @default(now()) @db.Timestamp(0)
-  ses_update_by     Int?
-  ses_update_at     DateTime? @default(now()) @db.Timestamp(0)
-  tbl_users         tbl_users @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_sessions_use_id")
+  ses_id                 Int                      @id @default(autoincrement())
+  ses_key                String                   @unique(map: "uq_sessions_key") @db.Char(36)
+  use_id                 Int
+  ses_refresh_hash       String                   @unique(map: "uq_sessions_refresh_hash") @db.Char(64)
+  ses_previous_hash      String?                  @db.Char(64)
+  ses_rotated_at         DateTime?
+  ses_expires_at         DateTime                 @db.DateTime(0)
+  ses_ip                 String?                  @db.VarChar(45)
+  ses_user_agent         String?                  @db.VarChar(255)
+  ses_create_by          Int?
+  ses_create_at          DateTime?                @default(now()) @db.Timestamp(0)
+  ses_update_by          Int?
+  ses_update_at          DateTime?                @default(now()) @db.Timestamp(0)
+  tbl_push_subscriptions tbl_push_subscriptions[]
+  tbl_users              tbl_users                @relation(fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_sessions_use_id")
 
   @@index([ses_previous_hash], map: "idx_sessions_previous_hash")
   @@index([use_id, ses_expires_at], map: "idx_sessions_user_expires")
@@ -246,6 +247,9 @@ model tbl_users {
   tbl_purchases_created                                                tbl_purchases[]                @relation("PurchaseCreatedBy")
   tbl_purchases_deleted                                                tbl_purchases[]                @relation("PurchaseDeletedBy")
   tbl_purchases_updated                                                tbl_purchases[]                @relation("PurchaseUpdatedBy")
+  tbl_push_subscriptions_created                                       tbl_push_subscriptions[]       @relation("PushSubscriptionCreatedBy")
+  tbl_push_subscriptions_updated                                       tbl_push_subscriptions[]       @relation("PushSubscriptionUpdatedBy")
+  tbl_push_subscriptions                                               tbl_push_subscriptions[]       @relation("PushSubscriptionUser")
   tbl_sale_status_history                                              tbl_sale_status_history[]
   tbl_sales_created                                                    tbl_sales[]                    @relation("SaleCreatedBy")
   tbl_sales_deleted                                                    tbl_sales[]                    @relation("SaleDeletedBy")
@@ -1225,4 +1229,28 @@ model tbl_billing_line_serials {
 
   @@unique([bdl_id, ser_id], map: "uq_billing_line_serials_serial")
   @@index([ser_id], map: "idx_billing_line_serials_serial")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_push_subscriptions {
+  psu_id          Int          @id @default(autoincrement())
+  use_id          Int
+  ses_id          Int
+  psu_endpoint    String       @unique(map: "uq_push_subscriptions_endpoint") @db.VarChar(500)
+  psu_p256dh      String       @db.VarChar(100)
+  psu_auth        String       @db.VarChar(50)
+  psu_user_agent  String?      @db.VarChar(255)
+  psu_create_by   Int?
+  psu_create_at   DateTime?    @default(now()) @db.Timestamp(0)
+  psu_update_by   Int?
+  psu_update_at   DateTime?    @default(now()) @db.Timestamp(0)
+  created_by_user tbl_users?   @relation("PushSubscriptionCreatedBy", fields: [psu_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_push_subscriptions_create_by")
+  tbl_sessions    tbl_sessions @relation(fields: [ses_id], references: [ses_id], onDelete: Cascade, onUpdate: NoAction, map: "tbl_push_subscriptions_ses_id")
+  updated_by_user tbl_users?   @relation("PushSubscriptionUpdatedBy", fields: [psu_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_push_subscriptions_update_by")
+  tbl_users       tbl_users    @relation("PushSubscriptionUser", fields: [use_id], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_push_subscriptions_use_id")
+
+  @@index([use_id, psu_id], map: "idx_push_subscriptions_user")
+  @@index([psu_create_by], map: "tbl_push_subscriptions_create_by")
+  @@index([ses_id], map: "tbl_push_subscriptions_ses_id")
+  @@index([psu_update_by], map: "tbl_push_subscriptions_update_by")
 }

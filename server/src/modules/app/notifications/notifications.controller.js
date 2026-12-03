@@ -34,3 +34,31 @@ export const readAllNotificationsController = async (req, res, next) => {
     return next(err);
   }
 };
+
+// Notificaciones push (DESGLOSE_NOTIFICACIONES_ETAPA_F, F8).
+export const getPushConfigController = async (req, res, next) => {
+  try {
+    return res.status(200).json(service.getPushConfig());
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const savePushSubscriptionController = async (req, res, next) => {
+  try {
+    const { endpoint, keys } = req.body;
+    return res
+      .status(200)
+      .json(await service.savePushSubscription({ endpoint, keys, userAgent: req.get("user-agent"), sid: req.user.sid, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const deletePushSubscriptionController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await service.deletePushSubscription({ endpoint: req.body.endpoint, ctx: auditContext(req) }));
+  } catch (err) {
+    return next(err);
+  }
+};

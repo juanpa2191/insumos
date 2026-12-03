@@ -79,6 +79,10 @@ Un agregado que crece (con varias colecciones, cifras y actos) no usa el diálog
 - `SocketProvider` reutiliza `refreshSession()` cuando el servidor rechaza el handshake por token vencido.
 - La preferencia de tema (claro/oscuro) llega con la sesión y se aplica al iniciarla ([DEC-029](../decisiones/DEC-029-modo-oscuro.md)).
 
+## PWA
+
+La app es instalable. Su service worker guarda solo la cáscara del build y nunca respuestas de `/api`; la versión nueva se aplica con el aviso "Actualizar" de `PwaUpdater`, nunca sola; sin conexión, `OfflineNotice` en `MainLayout` ([DEC-042](../decisiones/DEC-042-pwa-solo-cascara.md)). Agregar caché de datos o un manejador de `fetch` requiere una ficha que la reemplace. Cómo probarla: [`STACK.md`](../STACK.md), "Probar la PWA".
+
 ## Errores
 
 Dos capas que no se mezclan: los errores de la API se muestran con `showError` en cada pantalla; `routes/ErrorBoundary.jsx` solo atrapa fallos de render y el 404 de rutas. Ver [`ERROR_HANDLING_STANDARD`](ERROR_HANDLING_STANDARD.md).

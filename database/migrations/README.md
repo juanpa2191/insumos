@@ -50,3 +50,4 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D36 | `ck_notifications_type` (tipo del catálogo) y `ck_notifications_link`: el enlace de una notificación es una ruta interna (empieza por `/`, no por `//`) | `0036` |
 | INV-D37 | `ck_products_min_stock`: la existencia mínima de un producto es nula (sin aviso) o un entero mayor o igual a 0 | `0037` |
 | INV-D38 | `ck_billing_document_lines_restock`: solo una línea de devolución (con `sll_id`) dice si vuelve a existencias; `uq_billing_line_serials_serial`: un serial se devuelve una vez por línea; los movimientos `RETURN` suman y `RETURN_CANCEL` restan (CHECK de tipo y signo) | `0038` |
+| INV-D39 | `uq_push_subscriptions_endpoint`: un navegador suscrito (endpoint) pertenece a una sola sesión; `ck_push_subscriptions_endpoint`: el endpoint es `https://`; la FK a `tbl_sessions` con `ON DELETE CASCADE` borra la suscripción con su sesión | `0039` |
