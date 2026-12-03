@@ -12,12 +12,12 @@ Cómo está construido un sistema que sigue esta plantilla. **Estado verificado 
 │ React 19 + Vite · MUI 7                  │
 │ diseño Dandelion Pro (DEC-038)           │
 │ react-router 7 · axios (httpCliente)     │
-│ socket.io-client (*)                     │
+│ socket.io-client (SocketProvider)        │
 └──────────────┬──────────────────────────┘
-               │ /api/*  (y Socket.IO *)
+               │ /api/*  y /socket.io
                ▼
 ┌──────────────── server/ ────────────────┐
-│ Express 4 (ESM) · Socket.IO (*)          │
+│ Express 4 (ESM) · Socket.IO (socket.js)  │
 │ modules/  → routes · validation ·        │
 │             controller · service         │
 │ common/   → middlewares, servicios       │
@@ -28,10 +28,13 @@ Cómo está construido un sistema que sigue esta plantilla. **Estado verificado 
                ▼
         MySQL 8+ (UTC) — bdtemplate.sql + migrations/
 
-(*) al agregar
 ```
 
 Monolito sobre una sola base de datos: la atomicidad se resuelve con transacciones locales, sin sagas ni compensaciones ([ADR-0004](adr/0004-integridad-transaccional.md)). Integraciones externas (correo, almacenamiento de archivos, colas): se listan aquí **solo** las que existen en el código.
+
+| Integración | Cómo | Referencia |
+| --- | --- | --- |
+| Correo (SMTP) | `nodemailer` solo en `common/services/mail.service.js`. Los correos de negocio pasan por la bandeja de salida `tbl_email_outbox`: se encolan en la transacción y se envían después del commit, con reintentos. Sin `SMTP_HOST`, modo vista previa (`server/logs/mail/`) | [DEC-041](decisiones/DEC-041-bandeja-salida-correo.md) |
 
 ## Camino de una petición
 
@@ -73,31 +76,36 @@ Los que trae la plantilla full-stack antes del dominio:
 
 | Servidor (`server/src/modules/`) | Cliente (`client/src/views/`) | Nivel |
 | --- | --- | --- |
-| `auth/` (login, refresh, logout, verify_token, tema, cambio de la propia contraseña; recuperación por correo *(al agregar)*) | `pages/authentication/`, `account/ChangePasswordDialog.jsx` | — |
+| `auth/` (login, refresh, logout, verify_token, tema, cambio de la propia contraseña; recuperación por correo con código, DEC-004) | `pages/authentication/` (`Login`, `ForgotPassword`), `account/ChangePasswordDialog.jsx` | — |
 | `security/users` | `security/users/` | CRUD complejo |
 | `security/profiles` | `security/profiles/` | CRUD complejo |
 | `security/permissions` (catálogo, permisos por perfil y excepciones por usuario) | `security/profiles/components/ProfilePermissionsDialog.jsx`, `security/users/components/UserPermissionsDialog.jsx` | CRUD complejo (asignaciones) |
 | `app/general` (menú) | layout, `dashboard/` | — |
-| `app/notifications` *(al agregar)* | campana del encabezado | CRUD simple, de autoservicio |
+| `app/notifications` | campana del encabezado | CRUD simple, de autoservicio (solo `verifyToken`; cada usuario ve y marca las suyas) |
 | `app/health` | — | Público ([DEC-030](decisiones/DEC-030-ci-health-check.md)) |
 
 ## Datos
 
-- Tablas base: `tbl_users`, `tbl_profiles`, `tbl_permissions`, `tbl_pages`, `tbl_profile_permissions`, `tbl_page_permissions`, `tbl_user_permissions`, `tbl_status`, `tbl_sessions`, `tbl_login_attempts`, `tbl_audit_log` y `tbl_schema_migrations` (la crea el aprovisionamiento, [DEC-037](decisiones/DEC-037-aprovisionamiento-automatico-desarrollo.md)). Al agregar: páginas puntuales por usuario, códigos de recuperación y notificaciones.
+- Tablas base: `tbl_users`, `tbl_profiles`, `tbl_permissions`, `tbl_pages`, `tbl_profile_permissions`, `tbl_page_permissions`, `tbl_user_permissions`, `tbl_status`, `tbl_sessions`, `tbl_login_attempts`, `tbl_audit_log` y `tbl_schema_migrations` (la crea el aprovisionamiento, [DEC-037](decisiones/DEC-037-aprovisionamiento-automatico-desarrollo.md)). `tbl_password_resets` (códigos de recuperación, DEC-004) y `tbl_email_outbox` (bandeja de correo, DEC-041) y `tbl_notifications` (campana, registro transitorio). Al agregar: páginas puntuales por usuario.
 - `schema.prisma` se genera por introspección (`prisma db pull`), no con `prisma migrate`.
 - Convenciones: prefijo de tres letras por tabla, seis columnas de autoría, eliminación lógica con el estado `DELETED`, UTC. Ver [`DATABASE_STANDARD`](standards/DATABASE_STANDARD.md).
 
-## Tiempo real *(al agregar)*
+## Tiempo real
 
-Socket.IO con handshake autenticado por el mismo JWT. Cada conexión entra a `user:<useId>` y `session:<sid>`; los eventos dirigidos van a esas salas. Los eventos globales de refresco (`refresh-<módulo>`) no llevan datos. Los sockets se emiten **después** del commit, nunca dentro de la transacción.
+Socket.IO sobre el mismo servidor HTTP (`server/socket.js`), con handshake autenticado por la cookie del access token: mismo JWT y misma sesión viva que `verifyToken` (`authenticateHandshake`); sin sesión, error `unauthorized` y el cliente renueva con `refreshSession()` y reconecta una vez. Cada conexión entra a `user:<useId>` y `session:<sid>`; los eventos dirigidos van a esas salas. Los services emiten con `common/services/realtime.service.js` (`emitToUser`), nunca importan `socket.js`; sin servidor de sockets (tests, `npm run job`) no emiten nada y el cliente pide el conteo al reconectar o al volver a la pestaña. Los eventos globales de refresco (`refresh-<módulo>`) no llevan datos. Se emite **después** del commit, nunca dentro de la transacción.
+
+- Cerrar sesión, cambiar la propia contraseña y restablecerla desconectan los sockets afectados al instante; para el resto (un administrador desactiva o elimina, la sesión vence) un barrido cada 60 s desconecta los sockets cuya sesión ya no está viva.
+- Evento `notification:new`: la notificación recién creada, a `user:<useId>` (SPEC_NOTIFICACIONES, etapa D).
+- **Una sola instancia** del servidor (PM2 sin cluster): con varias haría falta un adaptador (Redis).
+- Detrás de nginx, `/socket.io` necesita los encabezados `Upgrade` y `Connection` para WebSocket. En desarrollo, Vite reenvía `/socket.io` con `ws: true`.
 
 ## Menú y rutas del cliente
 
 El sidebar se arma en runtime desde `tbl_pages` / `tbl_page_permissions` (`GET /app/get_menu`). Las rutas protegidas se declaran en `client/src/routes/MainRoutes.jsx`, con `handle.title` y envueltas en `RequirePermission` con la ruta del permiso `view`. Las migas de pan salen del mismo menú (grupo / página), sin `menu-items/`.
 
-## Procesos automáticos *(al agregar)*
+## Procesos automáticos
 
-`server/src/cron/index.js` registra los jobs de `node-cron` (`name`, `schedule` en UTC, `handler`) y `server.js` los arranca con `startCronJobs()`, salvo en `development`. Un job que escribe sigue las reglas de un endpoint (transacción de la utilidad, bloqueo, bitácora con autor de sistema). Los procesos de conciliación **reportan, no corrigen** ([ADR-0004](adr/0004-integridad-transaccional.md), decisión 11).
+`server/src/cron/index.js` registra los jobs de `node-cron` (`name`, `schedule` en UTC con su variable `CRON_<JOB>`, `handler`) y `server.js` los arranca con `startCronJobs()`, salvo en `development` y `test`; ahí se corren a mano con `npm run job -- <nombre>`. Jobs: `emailOutbox` (cada 5 min, reintenta la bandeja de correo) y `passwordResetCleanup` (cada hora, borra los códigos de recuperación vencidos hace más de un día) y `notificationCleanup` (12:30 UTC, borra las notificaciones leídas hace más de 90 días) y `lotExpiry` (12:00 UTC, avisa en la campana los lotes con existencia que entraron en aviso de vencimiento o vencieron, una vez por lote y etapa). El aviso de existencia baja no es un job: lo crea la operación que saca unidades (despachar una venta, anular una compra) en su transacción, con el producto bloqueado, y se publica después del commit (`inventory/stock/stockAlerts.js`). Un job que escribe sigue las reglas de un endpoint (transacción de la utilidad, bloqueo, bitácora con autor de sistema). Los procesos de conciliación **reportan, no corrigen** ([ADR-0004](adr/0004-integridad-transaccional.md), decisión 11).
 
 ## Arranque
 

@@ -40,7 +40,7 @@ export const PERMISSIONS = Object.freeze({
   }),
   // Cobro (DEC-039, docs/specs/SPEC_COBRO.md). Rango 600-699.
   billing: Object.freeze({
-    documents: Object.freeze({ view: 600, issue: 601, cancel: 602 }),
+    documents: Object.freeze({ view: 600, issue: 601, cancel: 602, sendEmail: 603, saveNote: 604 }),
   }),
   security: Object.freeze({
     users: Object.freeze({ view: 10, create: 11, edit: 12, delete: 13, changeStatus: 14, assign: 15 }),

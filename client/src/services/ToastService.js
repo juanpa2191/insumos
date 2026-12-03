@@ -7,3 +7,6 @@ export const showError = (message) => toast.error(message || 'Ocurrió un error.
 
 /** Mensaje del servidor o el de respaldo, sin registrar el error (puede traer el body con credenciales). */
 export const apiErrorMessage = (err, fallback) => err?.response?.data?.message || fallback;
+
+/** Aviso informativo breve (una notificación nueva de la campana). Abajo: arriba taparía la campana en el teléfono. */
+export const showInfo = (message) => toast.info(message, { position: 'bottom-center' });

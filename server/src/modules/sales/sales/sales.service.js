@@ -24,6 +24,8 @@ import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { getSettingValue } from "../../app/settings/settings.service.js";
 import { addMonthsText, EXPIRY_NAMES, EXPIRY_STATES, expiryState } from "../../inventory/stock/stock.service.js";
 import { lotUnitCosts, MOVEMENT_TYPES, removeStock, returnStock, SERIAL_STATES, stockByLot } from "../../inventory/stock/stockLedger.js";
+import { notifyLowStockCrossings, removedByProduct } from "../../inventory/stock/stockAlerts.js";
+import { publishNotifications } from "../../../common/services/notification.service.js";
 import { applySalePrices } from "../../admin/products/products.service.js";
 import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 import { documentNumber } from "../../billing/documents/documentsTerms.js";
@@ -114,6 +116,8 @@ const DETAIL_SELECT = Object.freeze({
       tbl_products: { select: PRODUCT_FIELDS },
       tbl_inventory_lots: { select: LOT_FIELDS },
       tbl_sale_line_serials: { orderBy: { sls_id: "asc" }, select: { ser_id: true, tbl_inventory_serials: { select: { ser_serial: true } } } },
+      // Lo devuelto en notas crédito emitidas (SPEC_COBRO, "Efectos de la venta"; DESGLOSE_COBRO_ETAPA2, N15).
+      tbl_billing_document_lines: { where: { tbl_billing_documents: { bdo_type: "CREDIT_NOTE", bdo_state: "ISSUED" } }, select: { bdl_quantity: true } },
     },
   },
   tbl_sale_status_history: {
@@ -148,6 +152,8 @@ const toDto = (row) => ({
   customerDocument: row.tbl_customers ? formatDocument(row.tbl_customers.cus_document_number, row.tbl_customers.cus_check_digit) : null,
   cadId: row.cad_id,
   address: row.tbl_customer_addresses ? addressDto(row.tbl_customer_addresses) : null,
+  // Texto corto de la entrega para el listado y la exportación: dirección y municipio.
+  deliveryText: row.tbl_customer_addresses ? [row.tbl_customer_addresses.cad_address, cityText(row.tbl_customer_addresses)].filter(Boolean).join(", ") : null,
   saleDate: dateText(row.sal_date),
   state: row.sal_state,
   stateName: STATE_NAMES[row.sal_state],
@@ -180,6 +186,7 @@ const lineDto = (line) => {
     lotNumber: lot?.lot_number ?? null,
     expiryDate: dateText(lot?.lot_expiry_date),
     quantity: line.sll_quantity,
+    returnedQuantity: (line.tbl_billing_document_lines ?? []).reduce((acc, l) => acc + l.bdl_quantity, 0),
     unitPrice: moneyText(line.sll_unit_price),
     vatRate: moneyText(line.sll_vat_rate),
     subtotal: moneyText(line.sll_subtotal),
@@ -350,7 +357,7 @@ const describeFilters = async ({ number, cusId, prdId, lotNumber, dateFrom, date
 export const exportSales = async ({ format, first, rows, page, limit, ...filters }) => {
   const { whereWithState, orderBy } = saleListQuery(filters);
   const found = await findExportRows(prisma.tbl_sales, { where: whereWithState, select: LIST_SELECT, orderBy });
-  const sales = found.map(toDto).map((s) => ({ ...s, deliveryText: s.address ? [s.address.address, s.address.cityText].filter(Boolean).join(", ") : null }));
+  const sales = found.map(toDto);
   const details = { title: "Detalle de ventas", columns: EXPORT_DETAIL_COLUMNS, rows: await exportDetailRows(sales) };
   return renderExport({ format, title: "Ventas", columns: EXPORT_COLUMNS, rows: sales, filters: await describeFilters(filters), details });
 };
@@ -723,11 +730,13 @@ const unitsOf = (lines) => lines.reduce((acc, line) => acc + line.sll_quantity, 
 /**
  * Despachar: la mercancía sale del inventario. Bajo el bloqueo de VENTA → CLIENTE → PRODUCTO → LOTE:
  * guardas (lote del producto, no vencido), costo de cada lote, salidas con verificación de existencia
- * (INV-I1) y seriales vendidos; después el estado, el historial y la bitácora.
+ * (INV-I1) y seriales vendidos; después el estado, el historial y la bitácora. Si un producto cruza su
+ * existencia mínima, el aviso se crea en la misma transacción y se publica después del commit (SPEC_NOTIFICACIONES, etapa E).
  */
 export const dispatchSale = async ({ salId, ctx, idempotencyKey }) => {
   const targets = await lockTargets(salId);
-  return runIdempotent({
+  let notifications = [];
+  const result = await runIdempotent({
     target: historyTarget,
     key: idempotencyKey,
     ownerId: ctx.useId,
@@ -775,6 +784,7 @@ export const dispatchSale = async ({ salId, ctx, idempotencyKey }) => {
           })),
           ctx,
         });
+        notifications = await notifyLowStockCrossings(tx, removedByProduct(stocked.map((line) => ({ prdId: line.prd_id, quantity: line.sll_quantity }))));
 
         await tx.tbl_sales.update({ where: { sal_id: salId }, data: { sal_state: rule.to, sal_dispatched_at: new Date(), sal_update_by: ctx.useId } });
         await tx.tbl_sale_status_history.create({ data: { ...historyRow({ salId, action: "dispatch", from: sale.sal_state, ctx }), ...idempotencyData } });
@@ -794,6 +804,8 @@ export const dispatchSale = async ({ salId, ctx, idempotencyKey }) => {
         return { message: TRANSITION_MESSAGES.dispatch, salId, state: rule.to, units: unitsOf(sale.tbl_sale_lines), pricesUpdated };
       }),
   });
+  publishNotifications(notifications);
+  return result;
 };
 
 /**

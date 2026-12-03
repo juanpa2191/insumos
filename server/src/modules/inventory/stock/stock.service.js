@@ -13,12 +13,22 @@ import { idFilter, resolvePagination } from "../../../common/utils/pagination.ut
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { notFound } from "../../../common/utils/httpError.utils.js";
 import { getSettingValue } from "../../app/settings/settings.service.js";
+import { documentNumber } from "../../billing/documents/documentsTerms.js";
 import { MOVEMENT_NAMES, MOVEMENT_TYPES, stockByLot } from "./stockLedger.js";
 
 export const EXPIRY_STATES = Object.freeze({ EXPIRED: "EXPIRED", EXPIRING: "EXPIRING", OK: "OK", NO_EXPIRY: "NO_EXPIRY" });
 export const EXPIRY_NAMES = Object.freeze({ EXPIRED: "Vencido", EXPIRING: "Por vencer", OK: "Vigente", NO_EXPIRY: "Sin vencimiento" });
 export const STOCK_FILTERS = Object.freeze({ IN: "IN", OUT: "OUT" });
 const STOCK_FILTER_NAMES = Object.freeze({ IN: "Con existencia", OUT: "Sin existencia" });
+/** Existencia total del producto frente a su mínimo (SPEC_NOTIFICACIONES, etapa E). Sin mínimo: ninguno. */
+export const LEVEL_FILTERS = Object.freeze({ LOW: "LOW", OK: "OK" });
+const LEVEL_NAMES = Object.freeze({ LOW: "Bajo el mínimo", OK: "Sobre el mínimo" });
+
+/** "LOW" si la existencia total está en el mínimo o por debajo, "OK" si está por encima, null sin mínimo. */
+export const stockLevel = (productStock, minStock) => {
+  if (minStock === null || minStock === undefined) return null;
+  return productStock <= minStock ? LEVEL_FILTERS.LOW : LEVEL_FILTERS.OK;
+};
 
 const dateText = (value) => (value ? value.toISOString().slice(0, 10) : null);
 
@@ -50,6 +60,7 @@ const LOT_SELECT = Object.freeze({
       cat_id: true,
       prd_tracks_lot: true,
       prd_cold_chain: true,
+      prd_min_stock: true,
       tbl_categories: { select: { cat_name: true } },
       sale_unit_presentation: { select: { prs_name: true } },
     },
@@ -94,6 +105,9 @@ const loadRows = async (filters) => {
   const [stock, costs, months] = await Promise.all([stockByLot(prisma, ids), lastCostByLot(ids), getSettingValue(SETTINGS.EXPIRY_WARNING_MONTHS.key)]);
   const today = new Date().toISOString().slice(0, 10);
   const warningLimit = addMonthsText(today, Number.parseInt(months, 10));
+  // Los filtros de la consulta son de producto: llegan todos los lotes de cada producto y la suma es su total.
+  const productStock = new Map();
+  for (const lot of lots) productStock.set(lot.prd_id, (productStock.get(lot.prd_id) ?? 0) + (stock.get(lot.lot_id) ?? 0));
   return lots.map((lot) => {
     const product = lot.tbl_products;
     const expiry = dateText(lot.lot_expiry_date);
@@ -114,6 +128,9 @@ const loadRows = async (filters) => {
       expiryState: state,
       expiryName: EXPIRY_NAMES[state],
       quantity: stock.get(lot.lot_id) ?? 0,
+      productStock: productStock.get(lot.prd_id),
+      minStock: product.prd_min_stock,
+      level: stockLevel(productStock.get(lot.prd_id), product.prd_min_stock),
       lastUnitCost: moneyText(costs.get(lot.lot_id) ?? null),
     };
   });
@@ -124,6 +141,7 @@ const MATCHERS = Object.freeze({
   catId: (row, value) => row.catId === value,
   expiry: (row, value) => row.expiryState === value,
   stock: (row, value) => (value === STOCK_FILTERS.IN ? row.quantity > 0 : row.quantity <= 0),
+  level: (row, value) => row.level === value,
 });
 
 /** Aplica los filtros calculados, menos los indicados (para las opciones de cada desplegable). */
@@ -177,6 +195,7 @@ export const getStockFilterOptions = async ({ first, rows, page, limit, sortFiel
     catId: facetOptions(counts("catId", (r) => r.catId), (id) => categoryNames.get(id), filters.catId),
     expiry: facetOptions(counts("expiry", (r) => r.expiryState), (state) => EXPIRY_NAMES[state], filters.expiry),
     stock: facetOptions(counts("stock", (r) => (r.quantity > 0 ? STOCK_FILTERS.IN : STOCK_FILTERS.OUT)), (key) => STOCK_FILTER_NAMES[key], filters.stock),
+    level: facetOptions(counts("level", (r) => r.level), (key) => LEVEL_NAMES[key], filters.level),
   };
 };
 
@@ -203,15 +222,17 @@ export const exportStock = async ({ format, first, rows, page, limit, sortField,
     ["Tipo", filters.ptyId ? productTypeById(filters.ptyId)?.name : null],
     ["Vencimiento", filters.expiry ? EXPIRY_NAMES[filters.expiry] : null],
     ["Existencia", filters.stock ? STOCK_FILTER_NAMES[filters.stock] : "Todos"],
+    ["Mínimo", filters.level ? LEVEL_NAMES[filters.level] : null],
   ]
     .filter(([, value]) => value)
     .map(([label, value]) => ({ label, value: String(value) }));
   return renderExport({ format, title: "Existencias", columns: EXPORT_COLUMNS, rows: found, filters: described });
 };
 
-/** Documento que originó el movimiento: "C-000012 · FV-001" (compra) o "V-000034" (venta). */
+/** Documento que originó el movimiento: "C-000012 · FV-001" (compra), "V-000034" (venta) o "NC-3" (devolución). */
 const movementDocument = (m) => {
   if (m.pur_id) return `C-${String(m.pur_id).padStart(6, "0")} · ${m.tbl_purchases?.pur_invoice_number ?? ""}`;
+  if (m.bdo_id) return documentNumber(m.tbl_billing_documents?.bdo_type, m.tbl_billing_documents?.bdo_number);
   if (m.sal_id) return `V-${String(m.sal_id).padStart(6, "0")}`;
   return null;
 };
@@ -234,6 +255,8 @@ export const getLotMovements = async (lotId) => {
       tbl_purchases: { select: { pur_invoice_number: true, tbl_suppliers: { select: { sup_business_name: true } } } },
       sal_id: true,
       tbl_sales: { select: { tbl_customers: { select: { cus_business_name: true } } } },
+      bdo_id: true,
+      tbl_billing_documents: { select: { bdo_type: true, bdo_number: true, sal_id: true, bdo_customer_snapshot: true } },
     },
   });
   let balance = 0;
@@ -251,7 +274,8 @@ export const getLotMovements = async (lotId) => {
       document: movementDocument(m),
       supplierName: m.tbl_purchases?.tbl_suppliers?.sup_business_name ?? null,
       // Trazabilidad hacia el cliente: a quién se le despachó el lote (SPEC_VENTAS).
-      customerName: m.tbl_sales?.tbl_customers?.cus_business_name ?? null,
+      customerName: m.tbl_sales?.tbl_customers?.cus_business_name ?? m.tbl_billing_documents?.bdo_customer_snapshot?.businessName ?? null,
+      bdoId: m.bdo_id ?? null,
       createdAt: m.mov_create_at,
       createdByName: userFullName(m.tbl_users),
     };

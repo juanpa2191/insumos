@@ -1,5 +1,6 @@
-// Anular una cuenta de cobro: motivo del catálogo (CHARGE_ACCOUNT_CANCEL) y, si es "Otro", una
-// explicación. Conserva su número; la venta queda libre para emitir otra (DESGLOSE_COBRO_ETAPA1, P8).
+// Anular un documento de cobro: motivo del catálogo de su tipo (la cuenta, CHARGE_ACCOUNT_CANCEL; las notas,
+// BILLING_NOTE_CANCEL) y, si es "Otro", una explicación. Conserva su número. La cuenta deja la venta libre
+// para emitir otra (DESGLOSE_COBRO_ETAPA1, P8); la nota con devolución saca otra vez lo que volvió (ETAPA2, N5).
 import PropTypes from 'prop-types';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material';
@@ -19,12 +20,19 @@ export default function CancelDocumentDialog({ document, onClose, onCancelled })
     key.current = newIdempotencyKey();
     setTrrId('');
     setObservation('');
-    getDocumentCancelReasonsAPI()
+    getDocumentCancelReasonsAPI(document.type ?? 'CHARGE_ACCOUNT')
       .then(({ data }) => setReasons(data))
       .catch((err) => showError(apiErrorMessage(err, 'No se pudieron cargar los motivos.')));
   }, [document]);
 
   const reason = reasons.find((r) => r.trrId === trrId);
+  const isNote = Boolean(document?.type) && document.type !== 'CHARGE_ACCOUNT';
+  const noun = isNote ? 'nota' : 'cuenta de cobro';
+  const submitText = isNote ? 'Anular nota' : 'Anular cuenta';
+  const returnText = document?.creditKind === 'RETURN' ? ' Lo que volvió a existencias sale otra vez del inventario.' : '';
+  const warning = isNote
+    ? `La nota conserva su número y queda anulada; deja de corregir la cuenta ${document?.parentNumberText ?? ''}.${returnText}`
+    : `La cuenta conserva su número y queda anulada. La venta ${document?.saleNumber} queda libre para emitir otra cuenta de cobro, con un número nuevo.`;
   const needsObservation = Boolean(reason?.requiresObservation);
   const valid = Boolean(reason) && (!needsObservation || observation.trim());
 
@@ -35,7 +43,7 @@ export default function CancelDocumentDialog({ document, onClose, onCancelled })
       showSuccess(data.message);
       onCancelled();
     } catch (err) {
-      showError(apiErrorMessage(err, 'No se pudo anular la cuenta de cobro.'));
+      showError(apiErrorMessage(err, `No se pudo anular la ${noun}.`));
     } finally {
       setSaving(false);
     }
@@ -46,9 +54,7 @@ export default function CancelDocumentDialog({ document, onClose, onCancelled })
       <DialogTitle>Anular {document?.numberText}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
-          <Alert severity="warning">
-            La cuenta conserva su número y queda anulada. La venta {document?.saleNumber} queda libre para emitir otra cuenta de cobro, con un número nuevo.
-          </Alert>
+          <Alert severity="warning">{warning}</Alert>
           <TextField select fullWidth required label="Motivo" value={trrId} onChange={(e) => setTrrId(e.target.value)}>
             {reasons.map((r) => (
               <MenuItem key={r.trrId} value={r.trrId}>
@@ -72,7 +78,7 @@ export default function CancelDocumentDialog({ document, onClose, onCancelled })
           Volver
         </Button>
         <Button variant="contained" color="error" onClick={submit} disabled={!valid || saving}>
-          {saving ? 'Anulando…' : 'Anular cuenta'}
+          {saving ? 'Anulando…' : submitText}
         </Button>
       </DialogActions>
     </Dialog>
@@ -80,7 +86,14 @@ export default function CancelDocumentDialog({ document, onClose, onCancelled })
 }
 
 CancelDocumentDialog.propTypes = {
-  document: PropTypes.shape({ bdoId: PropTypes.number, numberText: PropTypes.string, saleNumber: PropTypes.string }),
+  document: PropTypes.shape({
+    bdoId: PropTypes.number,
+    type: PropTypes.string,
+    numberText: PropTypes.string,
+    saleNumber: PropTypes.string,
+    parentNumberText: PropTypes.string,
+    creditKind: PropTypes.string
+  }),
   onClose: PropTypes.func.isRequired,
   onCancelled: PropTypes.func.isRequired
 };

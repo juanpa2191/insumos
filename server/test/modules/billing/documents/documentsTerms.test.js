@@ -1,13 +1,19 @@
 import {
   addDaysText,
+  assertCreditLimit,
+  assertDraft,
   assertTransition,
+  conceptLines,
   customerSnapshot,
   documentNumber,
   expiryText,
   lineDescription,
   nextNumber,
+  netTotal,
   parseDocumentNumber,
   registrationText,
+  returnableLines,
+  returnLines,
 } from "../../../../src/modules/billing/documents/documentsTerms.js";
 
 describe("documentsTerms", () => {
@@ -103,5 +109,82 @@ describe("documentsTerms", () => {
       contactPhone: "300",
       address: "CALLE 1, MEDELLÍN, ANTIOQUIA",
     });
+  });
+
+  // — Notas (DESGLOSE_COBRO_ETAPA2) —
+
+  it("transiciones de la nota: se emite desde el borrador; solo el borrador se edita o elimina", () => {
+    expect(assertTransition("issue", "DRAFT", "CREDIT_NOTE").to).toBe("ISSUED");
+    expect(() => assertTransition("issue", "ISSUED", "DEBIT_NOTE")).toThrow("La nota débito ya está emitida.");
+    expect(() => assertTransition("cancel", "DRAFT", "CREDIT_NOTE")).toThrow("No se puede anular una nota crédito borrador.");
+    expect(() => assertDraft("DRAFT", "CREDIT_NOTE", "edita")).not.toThrow();
+    expect(() => assertDraft("ISSUED", "CREDIT_NOTE", "edita")).toThrow("Solo se edita una nota crédito en borrador.");
+  });
+
+  it("conceptos: cantidad 1, precio = valor, sin IVA; vacío o valor 0 se rechazan", () => {
+    const [line] = conceptLines([{ concept: "  Descuento por pronto pago ", amount: "15000.5" }]);
+    expect(line.data).toMatchObject({ bdl_order: 1, bdl_name: "Descuento por pronto pago", bdl_concept: "Descuento por pronto pago", bdl_quantity: 1, bdl_restock: null });
+    expect(line.data.bdl_total.toFixed(2)).toBe("15000.50");
+    expect(() => conceptLines([])).toThrow("Agrega al menos un concepto con su valor.");
+    expect(() => conceptLines([{ concept: "X", amount: "0" }])).toThrow("El valor de cada concepto debe ser mayor que 0.");
+  });
+
+  const accountLines = [
+    { sll_id: 11, prd_id: 7, lot_id: 70, bdl_item_code: "35", bdl_name: "GASA", bdl_description: "LOTE A.", bdl_quantity: 5, bdl_unit_price: "1000.00", bdl_vat_rate: "0.00" },
+    { sll_id: 12, prd_id: 8, lot_id: 80, bdl_item_code: "EQ-1", bdl_name: "MONITOR", bdl_description: null, bdl_quantity: 2, bdl_unit_price: "500000.00", bdl_vat_rate: "0.00" },
+  ];
+  const saleSerials = new Map([
+    [
+      12,
+      [
+        { serId: 1, serial: "S1" },
+        { serId: 2, serial: "S2" },
+      ],
+    ],
+  ]);
+
+  it("devolvible: despachado − devuelto en notas emitidas, y los seriales que no se han devuelto", () => {
+    const returnable = returnableLines(accountLines, [{ sll_id: 11, bdl_quantity: 2 }, { sll_id: 12, bdl_quantity: 1, serIds: [1] }], saleSerials);
+    expect(returnable.get(11)).toMatchObject({ dispatched: 5, returned: 2, available: 3, tracksSerial: false });
+    expect(returnable.get(12)).toMatchObject({ dispatched: 2, returned: 1, available: 1, tracksSerial: true, serials: [{ serId: 2, serial: "S2" }] });
+  });
+
+  it("devolución: al precio de la venta, cantidad tope, seriales exactos, vuelve a existencias por defecto", () => {
+    const returnable = returnableLines(accountLines, [{ sll_id: 11, bdl_quantity: 2 }], saleSerials);
+    const lines = returnLines(
+      [
+        { sllId: 11, quantity: 3 },
+        { sllId: 12, quantity: 1, restock: false, serIds: [2] },
+      ],
+      returnable
+    );
+    expect(lines[0].data).toMatchObject({ sll_id: 11, lot_id: 70, bdl_quantity: 3, bdl_restock: true });
+    expect(lines[0].data.bdl_total.toFixed(2)).toBe("3000.00");
+    expect(lines[1]).toMatchObject({ serIds: [2], data: { bdl_restock: false, bdl_order: 2 } });
+    expect(() => returnLines([{ sllId: 11, quantity: 4 }], returnable, new Map([[70, "A"]]))).toThrow("De 35, lote A, se despacharon 5 y ya se devolvieron 2.");
+    expect(() => returnLines([{ sllId: 12, quantity: 2, serIds: [1] }], returnable)).toThrow("Elige 2 seriales de EQ-1 para devolver.");
+    expect(() => returnLines([{ sllId: 12, quantity: 1, serIds: [9] }], returnable)).toThrow("Un serial elegido de EQ-1 no salió en esa línea o ya se devolvió.");
+    expect(() => returnLines([{ sllId: 99, quantity: 1 }], returnable)).toThrow("La línea a devolver no es de la cuenta de cobro.");
+    expect(() =>
+      returnLines(
+        [
+          { sllId: 11, quantity: 1 },
+          { sllId: 11, quantity: 1 },
+        ],
+        returnable
+      )
+    ).toThrow("Una línea de la cuenta está repetida en la devolución.");
+  });
+
+  it("total neto y tope de la nota crédito: cuenta + débitos − créditos emitidos (INV-B5)", () => {
+    const notes = [
+      { bdo_type: "DEBIT_NOTE", bdo_state: "ISSUED", bdo_total: "20000" },
+      { bdo_type: "CREDIT_NOTE", bdo_state: "ISSUED", bdo_total: "50000" },
+      { bdo_type: "CREDIT_NOTE", bdo_state: "CANCELLED", bdo_total: "90000" },
+      { bdo_type: "CREDIT_NOTE", bdo_state: "DRAFT", bdo_total: "90000" },
+    ];
+    expect(netTotal("100000", notes).toFixed(2)).toBe("70000.00");
+    expect(assertCreditLimit({ total: "70000", accountTotal: "100000", notes, accountText: "CC-6325" }).toFixed(2)).toBe("70000.00");
+    expect(() => assertCreditLimit({ total: "70000.01", accountTotal: "100000", notes, accountText: "CC-6325" })).toThrow("La nota supera lo facturado en la cuenta CC-6325 ($ 70.000,00).");
   });
 });

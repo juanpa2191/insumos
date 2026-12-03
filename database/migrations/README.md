@@ -47,3 +47,6 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D33 | `uq_billing_documents_number` (`bdo_type`, `bdo_number`): número único por tipo (INV-B2) | `0031` |
 | INV-D34 | `ck_billing_documents_type`, `_state`, `_issued` (número y fecha de emisión ⇔ no borrador), `_number`, `_origin`, `_delete_draft`, `_amounts` (total = subtotal + IVA); `ck_billing_document_lines_values`; `ck_billing_document_history_states` | `0031` |
 | INV-D35 | `tbl_company_images`: clave `LOGO`, `SIGNATURE` o `PAYMENT_QR`, tipo PNG o JPG, máximo 512.000 bytes | `0031` |
+| INV-D36 | `ck_notifications_type` (tipo del catálogo) y `ck_notifications_link`: el enlace de una notificación es una ruta interna (empieza por `/`, no por `//`) | `0036` |
+| INV-D37 | `ck_products_min_stock`: la existencia mínima de un producto es nula (sin aviso) o un entero mayor o igual a 0 | `0037` |
+| INV-D38 | `ck_billing_document_lines_restock`: solo una línea de devolución (con `sll_id`) dice si vuelve a existencias; `uq_billing_line_serials_serial`: un serial se devuelve una vez por línea; los movimientos `RETURN` suman y `RETURN_CANCEL` restan (CHECK de tipo y signo) | `0038` |

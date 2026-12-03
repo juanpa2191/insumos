@@ -17,7 +17,11 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       strictPort: true,
       // En desarrollo, /api va al servidor: misma origen, cookies httpOnly sin CORS.
-      proxy: { '/api': { target: env.VITE_API_PROXY || 'http://localhost:4000', changeOrigin: false } }
+      // /socket.io también (tiempo real), con WebSocket: la cookie del access token viaja en el handshake.
+      proxy: {
+        '/api': { target: env.VITE_API_PROXY || 'http://localhost:4000', changeOrigin: false },
+        '/socket.io': { target: env.VITE_API_PROXY || 'http://localhost:4000', changeOrigin: false, ws: true }
+      }
     },
     preview: { port: 3000 },
     build: { chunkSizeWarningLimit: 1500 }

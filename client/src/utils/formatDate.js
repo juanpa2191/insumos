@@ -1,5 +1,5 @@
 // Fechas: el servidor entrega UTC (ISO); se muestran en la hora local del navegador (DEC-009).
-import { format, isValid, parseISO } from 'date-fns';
+import { format, formatDistanceToNow, isValid, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 const toDate = (value) => (value instanceof Date ? value : parseISO(String(value)));
@@ -23,4 +23,11 @@ export const fDateOnly = (value) => {
   if (!value) return '';
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
   return fDate(new Date(year, month - 1, day));
+};
+
+/** hace 5 minutos (campana de notificaciones). */
+export const fTimeAgo = (value) => {
+  if (!value) return '';
+  const date = toDate(value);
+  return isValid(date) ? formatDistanceToNow(date, { addSuffix: true, locale: es }) : '';
 };

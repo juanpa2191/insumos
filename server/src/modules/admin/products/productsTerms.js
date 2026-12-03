@@ -127,6 +127,8 @@ export const resolveProduct = (input) => {
       prd_tracks_expiry: tracksExpiry,
       prd_is_sterile: physical && Boolean(input.isSterile),
       prd_cold_chain: physical && Boolean(input.coldChain),
+      // Existencia mínima: nula = sin aviso de existencia baja; un servicio no tiene existencia (SPEC_NOTIFICACIONES, etapa E).
+      prd_min_stock: physical && Number.isInteger(input.minStock) ? input.minStock : null,
       phf_id: phfId,
     },
   };

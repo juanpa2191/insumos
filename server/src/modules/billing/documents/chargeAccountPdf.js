@@ -6,7 +6,13 @@
 import PDFDocument from "pdfkit";
 import { formatMoneyText } from "../../../common/services/export.service.js";
 import { amountInWords } from "../../../common/utils/numberToWords.js";
-import { STATES } from "./documentsTerms.js";
+import { DOCUMENT_TYPES, STATES } from "./documentsTerms.js";
+
+// Título de cada tipo (DESGLOSE_COBRO_ETAPA2, N13): las notas usan el mismo diseño que la cuenta.
+const TITLES = Object.freeze({ CHARGE_ACCOUNT: "CUENTA DE COBRO", CREDIT_NOTE: "NOTA CRÉDITO", DEBIT_NOTE: "NOTA DÉBITO" });
+
+/** "2026-12-02" → "02/12/2026". */
+const shortDate = (text) => (text ? String(text).slice(0, 10).split("-").reverse().join("/") : "");
 
 const ORANGE = "#ED7D31";
 const BLUE = "#DAE3F3";
@@ -54,6 +60,8 @@ export const renderChargeAccountPdf = ({ document, images }) =>
     doc.on("error", reject);
 
     const issuer = document.issuer ?? {};
+    // La nota crédito no cobra: no lleva "Debe a", forma de pago, observación legal ni cuenta para pagar.
+    const isCredit = document.type === DOCUMENT_TYPES.CREDIT_NOTE;
     const customer = document.customer ?? {};
     const left = MARGIN;
     const width = 612 - MARGIN * 2;
@@ -106,7 +114,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
     const drawTitle = () => {
       const titleHeight = 14;
       box(left, doc.y, width, titleHeight, BLUE);
-      const title = `CUENTA DE COBRO N. ${document.number}`;
+      const title = `${TITLES[document.type] ?? TITLES.CHARGE_ACCOUNT} N. ${document.number}`;
       text(title, left, doc.y + 3.5, width, { font: BOLD, size: 8.5, align: "center" });
       doc.y += titleHeight;
 
@@ -142,11 +150,30 @@ export const renderChargeAccountPdf = ({ document, images }) =>
 
     const drawOwedTo = () => {
       sectionNumber("1.");
-      const lines = ["DEBE A", `${issuer.COMPANY_ISSUER_NAME ?? ""} NIT ${String(issuer.COMPANY_NIT ?? "").replaceAll(".", "")}`, issuer.COMPANY_TRADE_NAME].filter(Boolean).join("\n");
+      const owed = isCredit ? "EMITE" : "DEBE A";
+      const lines = [owed, `${issuer.COMPANY_ISSUER_NAME ?? ""} NIT ${String(issuer.COMPANY_NIT ?? "").replaceAll(".", "")}`, issuer.COMPANY_TRADE_NAME].filter(Boolean).join("\n");
       const h = heightOf(lines, width, { font: BOLD }) + 6;
       ensure(h);
       box(left, doc.y, width, h);
       text(lines, left, doc.y + 3, width, { font: BOLD, size: 8, align: "center" });
+      doc.y += h;
+    };
+
+    // — Nota: la cuenta que corrige y el motivo (N13) —
+
+    const drawCorrects = () => {
+      if (!document.parent) return;
+      const reason = [document.reasonName, document.observation].filter(Boolean).join(": ");
+      const value = [
+        `CORRIGE LA CUENTA DE COBRO N. ${document.parent.numberText?.replace(/^CC-/, "") ?? ""} DEL ${shortDate(document.parent.issueDate)}`,
+        reason && `MOTIVO: ${reason.toUpperCase()}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const h = heightOf(value, width - 6, { font: BOLD }) + 6;
+      ensure(h);
+      box(left, doc.y, width, h, BLUE);
+      text(value, left + 3, doc.y + 3, width - 6, { font: BOLD, size: 8, align: "center" });
       doc.y += h;
     };
 
@@ -240,9 +267,10 @@ export const renderChargeAccountPdf = ({ document, images }) =>
     const drawTotals = () => {
       const labelWidth = width * 0.22;
       const words = amountInWords(document.total);
-      const legal = issuer.CHARGE_ACCOUNT_LEGAL_TEXT ?? "";
+      const legal = isCredit ? "" : (issuer.CHARGE_ACCOUNT_LEGAL_TEXT ?? "");
       const legalHeight = legal ? heightOf(`OBSERVACION: ${legal}`, width - 6, { size: 7, align: "justify" }) + 6 : 0;
-      ensure(30 + 14 + 24 + legalHeight);
+      const paymentHeight = isCredit ? 0 : 24;
+      ensure(30 + 14 + paymentHeight + legalHeight);
 
       box(left, doc.y, labelWidth, 30);
       box(left + labelWidth, doc.y, width - labelWidth, 30, BLUE);
@@ -257,11 +285,13 @@ export const renderChargeAccountPdf = ({ document, images }) =>
       text(words, left + labelWidth + 3, doc.y + 3, width - labelWidth - 6, { size: 7.5 });
       doc.y += wordsHeight;
 
-      box(left, doc.y, labelWidth, 24);
-      box(left + labelWidth, doc.y, width - labelWidth, 24, BLUE);
-      text("FORMA DE PAGO", left + 3, doc.y + 3, labelWidth - 6, { font: BOLD, size: 8 });
-      text(`PLAZO MÁXIMO DE PAGO ${issuer.PAYMENT_TERM_DAYS ?? ""} DÍAS`, left + labelWidth + 8, doc.y + 4, width - labelWidth - 12, { font: BOLD, size: 16 });
-      doc.y += 24;
+      if (!isCredit) {
+        box(left, doc.y, labelWidth, 24);
+        box(left + labelWidth, doc.y, width - labelWidth, 24, BLUE);
+        text("FORMA DE PAGO", left + 3, doc.y + 3, labelWidth - 6, { font: BOLD, size: 8 });
+        text(`PLAZO MÁXIMO DE PAGO ${issuer.PAYMENT_TERM_DAYS ?? ""} DÍAS`, left + labelWidth + 8, doc.y + 4, width - labelWidth - 12, { font: BOLD, size: 16 });
+        doc.y += 24;
+      }
 
       if (legal) {
         const top = doc.y;
@@ -295,7 +325,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
         text(line, x, doc.y, w, { size: 7.5 });
         doc.y += 10;
       }
-      if (issuer.COMPANY_BANK_ACCOUNT) {
+      if (issuer.COMPANY_BANK_ACCOUNT && !isCredit) {
         doc.y += 2;
         text(`PAGOS POR TRANSFERENCIA ELECTRÓNICA: ${issuer.COMPANY_BANK_ACCOUNT}`, x, doc.y, w, { size: 9 });
       }
@@ -303,6 +333,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
 
     newPage();
     drawTitle();
+    drawCorrects();
     drawOwedTo();
     drawCustomer();
     drawLines();

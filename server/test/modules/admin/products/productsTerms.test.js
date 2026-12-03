@@ -68,6 +68,13 @@ describe("productsTerms.resolveProduct", () => {
     expect(data).toMatchObject({ prd_tracks_lot: false, prd_tracks_expiry: false, prd_is_sterile: false, prd_cold_chain: false });
   });
 
+  it("existencia mínima: se guarda en un producto físico; vacía o en un servicio, nula", () => {
+    expect(resolveProduct(supply({ minStock: 0 })).data.prd_min_stock).toBe(0);
+    expect(resolveProduct(supply({ minStock: 12 })).data.prd_min_stock).toBe(12);
+    expect(resolveProduct(supply({ minStock: null })).data.prd_min_stock).toBeNull();
+    expect(resolveProduct(supply({ ptyId: PRODUCT_TYPES.SERVICE.id, minStock: 5 })).data.prd_min_stock).toBeNull();
+  });
+
   it("vencimiento sin lote: 400", () => {
     expect(reason(() => resolveProduct(supply({ tracksLot: false })))).toEqual({ status: 400, message: MESSAGES.expiryNeedsLot });
   });

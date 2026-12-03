@@ -1,6 +1,9 @@
-// Autenticación (ADR-0001, DEC-002, DEC-003, DEC-008).
+// Autenticación (ADR-0001, DEC-002, DEC-003, DEC-004, DEC-008).
 import bcrypt from "bcryptjs";
 import { prisma } from "../../common/configs/prismaClient.js";
+import { ENV } from "../../common/configs/env.config.js";
+import { logger } from "../../common/configs/logger.config.js";
+import { parseSettingValue, SETTINGS } from "../../common/constants/settings.constants.js";
 import { ACTIVE_STATUS, DELETED_STATUS } from "../../common/constants/status.constants.js";
 import { withLockedTransaction, withTransaction } from "../../common/services/transaction.service.js";
 import {
@@ -11,8 +14,20 @@ import {
   writeAuditEvent,
 } from "../../common/services/audit.service.js";
 import { createSession, revokeSession, revokeSessionByKey, rotateRefreshToken } from "../../common/services/session.service.js";
+import { disconnectSession, disconnectUser } from "../../common/services/realtime.service.js";
 import { getEffectivePermissionIds } from "../../common/services/effectivePermissions.service.js";
 import { httpError } from "../../common/utils/httpError.utils.js";
+import { sendMail } from "../../common/services/mail.service.js";
+import {
+  generateResetCode,
+  hashResetCode,
+  MAX_RESET_ATTEMPTS,
+  RESET_CODE_TTL_MS,
+  RESET_MIN_RESPONSE_MS,
+  RESET_RESEND_COOLDOWN_MS,
+  sameResetHash,
+} from "../../common/utils/resetCode.utils.js";
+import { renderResetCodeEmail } from "./resetCodeEmail.js";
 
 export const BCRYPT_ROUNDS = 10;
 export const FAILURES_PER_LOCK = 5;
@@ -128,6 +143,8 @@ export const logout = async ({ sid, useId, ip }) => {
       });
     }
   });
+  // Después del commit: las pestañas de esta sesión dejan de recibir avisos.
+  disconnectSession(sid);
 };
 
 /** Datos de la sesión para el cliente: usuario, perfil, tema y permisos efectivos. */
@@ -194,5 +211,154 @@ export const updatePassword = async ({ currentPassword, newPassword, ctx, sid })
       changes: [{ field: "motivo", oldValue: null, newValue: "Cambio de la propia contraseña" }],
     });
   });
+  disconnectUser(useId, { exceptSid: sid });
   return { message: "Contraseña actualizada. Se cerraron tus otras sesiones." };
+};
+
+// — Recuperación de contraseña por correo (DEC-004; SPEC_NOTIFICACIONES, etapa C; DESGLOSE_CORREO_ETAPA_C) —
+
+/** Misma respuesta exista o no la cuenta (ADR-0001, decisión 7). */
+export const FORGOT_PASSWORD_MESSAGE = "Si el correo está registrado, te enviamos un código. Revisa tu bandeja de entrada y la de spam.";
+/** Un solo mensaje para todo fallo al restaurar (P3): distinguirlos revelaría si la cuenta existe. */
+export const INVALID_RESET_CODE = "El código no es válido o venció. Revisa el código o pide uno nuevo.";
+const RESET_DONE_MESSAGE = "Contraseña restablecida. Ya puedes iniciar sesión.";
+const RESET_CLEANUP_GRACE_MS = 24 * 60 * 60 * 1000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const auditResetEvent = (ctx, recordId, operation, reason) =>
+  writeAuditEvent({ entity: AUDIT_ENTITIES.AUTH, recordId, operation, ctx, changes: reason ? [{ field: "motivo", oldValue: null, newValue: reason }] : [] });
+
+/** Nombre visible en el correo: el comercial de Parámetros, o APP_NAME (P11). */
+const companyName = async () => {
+  const definition = SETTINGS.COMPANY_TRADE_NAME;
+  const row = await prisma.tbl_settings.findUnique({ where: { set_key: definition.key }, select: { set_value: true } });
+  return parseSettingValue(definition, row?.set_value ?? definition.defaultValue) || ENV.appName;
+};
+
+/** Envío directo, fuera de la respuesta y sin reintento (P7). Nunca lanza. */
+const sendResetCodeEmail = (to, code) => {
+  setImmediate(async () => {
+    try {
+      const content = renderResetCodeEmail({ code, companyName: await companyName(), minutes: RESET_CODE_TTL_MS / 60_000 });
+      await sendMail({ to, ...content });
+    } catch (err) {
+      logger.error(`[auth] No se pudo enviar el código de recuperación: ${err.message}`);
+    }
+  });
+};
+
+/** Crea o reemplaza el código del usuario bajo su bloqueo. null si sigue en la pausa entre envíos. */
+const issueResetCode = (useId, ctx, now) =>
+  withLockedTransaction({ USUARIO: useId }, async (tx) => {
+    const current = await tx.tbl_password_resets.findUnique({ where: { use_id: useId }, select: { pwr_expires_at: true } });
+    const issuedAt = current ? current.pwr_expires_at.getTime() - RESET_CODE_TTL_MS : null;
+    if (issuedAt !== null && now.getTime() - issuedAt < RESET_RESEND_COOLDOWN_MS) return null;
+
+    const code = generateResetCode();
+    const data = { pwr_code_hash: hashResetCode(useId, code), pwr_expires_at: new Date(now.getTime() + RESET_CODE_TTL_MS), pwr_attempts: 0 };
+    await tx.tbl_password_resets.upsert({ where: { use_id: useId }, create: { use_id: useId, ...data }, update: data });
+    await writeAudit(tx, { entity: AUDIT_ENTITIES.AUTH, recordId: useId, operation: AUDIT_OPERATIONS.PASSWORD_RESET_REQUESTED, ctx });
+    return code;
+  });
+
+const requestResetCode = async ({ email, ctx, now }) => {
+  const user = await prisma.tbl_users.findFirst({
+    where: { use_email: email, sta_id: { not: DELETED_STATUS } },
+    select: { use_id: true, use_email: true, sta_id: true },
+  });
+  if (!user || user.sta_id !== ACTIVE_STATUS) {
+    await auditResetEvent(ctx, user?.use_id ?? null, AUDIT_OPERATIONS.PASSWORD_RESET_REQUESTED, user ? "Usuario inactivo: sin código" : "Usuario inexistente: sin código");
+    return;
+  }
+  const code = await issueResetCode(user.use_id, ctx, now);
+  if (code === null) {
+    await auditResetEvent(ctx, user.use_id, AUDIT_OPERATIONS.PASSWORD_RESET_REQUESTED, "Pedido dentro de la pausa entre envíos: sin código nuevo");
+    return;
+  }
+  sendResetCodeEmail(user.use_email, code);
+};
+
+/**
+ * "Olvidé mi contraseña": genera y envía un código si la cuenta está activa. Misma respuesta, en
+ * cuerpo y en tiempo (piso de 300 ms), exista o no; un error interno tampoco se revela.
+ */
+export const forgotPassword = async ({ email, ip, now = new Date() }) => {
+  const started = Date.now();
+  try {
+    await requestResetCode({ email, ctx: anonymousContext(ip), now });
+  } catch (err) {
+    logger.error(`[auth] Falló la solicitud de recuperación: ${err.message}`);
+  }
+  await sleep(Math.max(0, RESET_MIN_RESPONSE_MS - (Date.now() - started)));
+  return { message: FORGOT_PASSWORD_MESSAGE };
+};
+
+const failReset = async (ctx, recordId, reason) => {
+  await auditResetEvent(ctx, recordId, AUDIT_OPERATIONS.PASSWORD_RESET_FAILED, reason);
+  throw httpError(400, INVALID_RESET_CODE);
+};
+
+/** Descuenta un intento y lo confirma ANTES de comparar (P2). null: sin código vigente o sin intentos. */
+const consumeResetAttempt = (useId, now) =>
+  withTransaction(async (tx) => {
+    const { count } = await tx.tbl_password_resets.updateMany({
+      where: { use_id: useId, pwr_attempts: { lt: MAX_RESET_ATTEMPTS }, pwr_expires_at: { gt: now } },
+      data: { pwr_attempts: { increment: 1 } },
+    });
+    return count === 1 ? tx.tbl_password_resets.findUnique({ where: { use_id: useId } }) : null;
+  });
+
+/**
+ * Restaurar con el código: cambia la contraseña, borra el código, levanta el bloqueo de login y cierra
+ * todas las sesiones (DEC-004). No inicia sesión (P8).
+ */
+export const resetPassword = async ({ email, code, newPassword, ip, now = new Date() }) => {
+  const ctx = anonymousContext(ip);
+  const user = await prisma.tbl_users.findFirst({ where: { use_email: email, sta_id: ACTIVE_STATUS }, select: { use_id: true } });
+  if (!user) {
+    hashResetCode(0, code); // mismo trabajo que con cuenta: el tiempo no la delata
+    return failReset(ctx, null, "Usuario inexistente o inactivo");
+  }
+  const useId = user.use_id;
+
+  const reset = await consumeResetAttempt(useId, now);
+  if (!reset) return failReset(ctx, useId, "Sin código vigente o intentos agotados");
+  if (!sameResetHash(reset.pwr_code_hash, hashResetCode(useId, code))) {
+    return failReset(ctx, useId, `Código incorrecto (intento ${reset.pwr_attempts} de ${MAX_RESET_ATTEMPTS})`);
+  }
+
+  const newHash = await bcrypt.hash(String(newPassword), BCRYPT_ROUNDS);
+  await withLockedTransaction({ USUARIO: useId }, async (tx) => {
+    // El mismo código sigue vigente: otra petición pudo usarlo o reemplazarlo mientras tanto.
+    const { count } = await tx.tbl_password_resets.deleteMany({ where: { use_id: useId, pwr_code_hash: reset.pwr_code_hash } });
+    if (count !== 1) throw httpError(400, INVALID_RESET_CODE);
+    await tx.tbl_users.update({ where: { use_id: useId }, data: { use_password: newHash, use_update_by: null } });
+    await tx.tbl_login_attempts.deleteMany({ where: { use_id: useId } });
+    await revokeSession(tx, useId);
+    await writeAudit(tx, {
+      entity: AUDIT_ENTITIES.USER,
+      recordId: useId,
+      operation: AUDIT_OPERATIONS.PASSWORD_RESET,
+      ctx,
+      changes: [{ field: "use_password", oldValue: null, newValue: null }],
+    });
+    await writeAudit(tx, {
+      entity: AUDIT_ENTITIES.SESSION,
+      recordId: useId,
+      operation: AUDIT_OPERATIONS.SESSION_REVOKED,
+      ctx,
+      changes: [{ field: "motivo", oldValue: null, newValue: "Contraseña restablecida con código" }],
+    });
+  });
+  disconnectUser(useId);
+  return { message: RESET_DONE_MESSAGE };
+};
+
+/** Job passwordResetCleanup: borra los códigos vencidos hace más de un día (registro transitorio). */
+export const deleteExpiredResetCodes = async ({ now = new Date() } = {}) => {
+  const { count } = await withTransaction((tx) =>
+    tx.tbl_password_resets.deleteMany({ where: { pwr_expires_at: { lt: new Date(now.getTime() - RESET_CLEANUP_GRACE_MS) } } })
+  );
+  return { deleted: count };
 };

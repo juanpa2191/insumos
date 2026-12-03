@@ -253,6 +253,29 @@ describe("sales.service: despachar", () => {
     expect(prismaMock.tbl_audit_log.createMany.mock.calls[0][0].data[0]).toMatchObject({ aud_entity: "VENTA", aud_operation: "DESPACHAR" });
   });
 
+  it("si el producto cruza su existencia mínima, crea el aviso en la transacción (SPEC_NOTIFICACIONES, etapa E)", async () => {
+    // El mock deja la existencia del lote en 10 después de sacar 4: antes 14 > 10, después 10 <= 10.
+    prismaMock.tbl_products.findMany.mockResolvedValue([{ ...product, prd_min_stock: 10 }]);
+    prismaMock.tbl_users.findMany.mockResolvedValue([{ use_id: 5, pro_id: 2 }]);
+    prismaMock.tbl_profile_permissions.findMany.mockResolvedValue([{ pro_id: 2 }]);
+    prismaMock.tbl_user_permissions.findMany.mockResolvedValue([]);
+    prismaMock.tbl_notifications.create.mockImplementation(async ({ data }) => ({ ntf_id: 1, ...data }));
+    await service.dispatchSale({ salId: 4, ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_notifications.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.tbl_notifications.create.mock.calls[0][0].data).toMatchObject({
+      use_id: 5,
+      ntf_type: "LOW_STOCK",
+      ntf_title: "Existencia baja: 35",
+      ntf_link: "/inventory/stock?level=LOW&product=35",
+    });
+  });
+
+  it("sin existencia mínima no avisa", async () => {
+    prismaMock.tbl_products.findMany.mockResolvedValue([{ ...product, prd_min_stock: null }]);
+    await service.dispatchSale({ salId: 4, ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_notifications.create).not.toHaveBeenCalled();
+  });
+
   it("una línea con la casilla pasa su precio al producto, con el porcentaje sobre el costo del lote (INV-P1)", async () => {
     saleIs(storedSale({ tbl_sale_lines: [storedLine({ sll_unit_price: D("4000"), sll_update_product_price: true, sll_profit_percent: null })] }));
     prismaMock.tbl_products.findMany.mockResolvedValue([{ ...product, prd_sale_price: D("5000"), prd_profit_percent: null }]);
@@ -370,5 +393,33 @@ describe("sales.service: anular", () => {
   it("anular un borrador: 409", async () => {
     saleIs(storedSale());
     await expect(service.cancelSale({ salId: 4, trrId: 7, observation: null, ctx, idempotencyKey: KEY })).rejects.toMatchObject({ statusCode: 409 });
+  });
+});
+
+describe("sales.service: listado", () => {
+  it("cada venta trae el texto de la entrega (dirección y municipio), no solo la exportación", async () => {
+    const address = { cad_id: 30, cad_name: "PRINCIPAL", cad_address: "CL. 13 #18-06", tbl_municipalities: { mun_name: "BARBOSA", tbl_departments: { dep_name: "ANTIOQUIA" } } };
+    prismaMock.tbl_sales.findMany.mockResolvedValue([storedSale({ tbl_customer_addresses: address }), storedSale({ sal_id: 5, cad_id: null, tbl_customer_addresses: null })]);
+    prismaMock.tbl_sales.count.mockResolvedValue(2);
+    prismaMock.tbl_sales.groupBy.mockResolvedValue([]);
+
+    const { results } = await service.paginationSales({ first: 0, rows: 10 });
+
+    expect(results.map((s) => s.deliveryText)).toEqual(["CL. 13 #18-06, BARBOSA (ANTIOQUIA)", null]);
+  });
+});
+
+describe("sales.service: detalle", () => {
+  it("cada línea muestra lo devuelto en notas crédito emitidas (DESGLOSE_COBRO_ETAPA2, N15)", async () => {
+    const line = storedLine({
+      tbl_products: { ...product, prd_sale_price: D("5000"), prd_profit_percent: null },
+      tbl_inventory_lots: lot,
+      tbl_billing_document_lines: [{ bdl_quantity: 1 }, { bdl_quantity: 2 }],
+    });
+    prismaMock.tbl_sales.findFirst.mockResolvedValue(storedSale({ sal_state: "DISPATCHED", tbl_sale_lines: [line], tbl_sale_status_history: [] }));
+    const sale = await service.getSale(4);
+    expect(sale.lines[0]).toMatchObject({ quantity: 4, returnedQuantity: 3 });
+    const query = prismaMock.tbl_sales.findFirst.mock.calls[0][0];
+    expect(query.select.tbl_sale_lines.include.tbl_billing_document_lines.where).toEqual({ tbl_billing_documents: { bdo_type: "CREDIT_NOTE", bdo_state: "ISSUED" } });
   });
 });

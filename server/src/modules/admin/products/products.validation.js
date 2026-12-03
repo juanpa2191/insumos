@@ -81,6 +81,7 @@ export const saveProductSchema = [
   flag("tracksExpiry", "Maneja vencimiento"),
   flag("isSterile", "Estéril"),
   flag("coldChain", "Cadena de frío"),
+  body("minStock").optional({ values: "null" }).isInt({ min: 0, max: 1_000_000 }).withMessage("La existencia mínima debe ser un entero entre 0 y 1.000.000.").toInt(),
   optionalId("phfId"),
   body("ingredients").optional({ values: "null" }).isArray({ max: MAX_CHILDREN }).withMessage(`Hasta ${MAX_CHILDREN} principios activos.`),
   upper(body("ingredients.*.name").isString().trim().notEmpty().withMessage("El nombre del principio activo es requerido.").isLength({ max: 150 })),

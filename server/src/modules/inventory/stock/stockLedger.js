@@ -4,8 +4,23 @@
 import { httpError } from "../../../common/utils/httpError.utils.js";
 import { weightedUnitCost } from "../../../common/utils/money.utils.js";
 
-export const MOVEMENT_TYPES = Object.freeze({ PURCHASE: "PURCHASE", PURCHASE_CANCEL: "PURCHASE_CANCEL", SALE: "SALE", SALE_CANCEL: "SALE_CANCEL" });
-export const MOVEMENT_NAMES = Object.freeze({ PURCHASE: "Compra", PURCHASE_CANCEL: "Anulación de compra", SALE: "Venta", SALE_CANCEL: "Anulación de venta" });
+export const MOVEMENT_TYPES = Object.freeze({
+  PURCHASE: "PURCHASE",
+  PURCHASE_CANCEL: "PURCHASE_CANCEL",
+  SALE: "SALE",
+  SALE_CANCEL: "SALE_CANCEL",
+  // Nota crédito con devolución (SPEC_COBRO, etapa 2): entra al emitirla y sale al anularla.
+  RETURN: "RETURN",
+  RETURN_CANCEL: "RETURN_CANCEL",
+});
+export const MOVEMENT_NAMES = Object.freeze({
+  PURCHASE: "Compra",
+  PURCHASE_CANCEL: "Anulación de compra",
+  SALE: "Venta",
+  SALE_CANCEL: "Anulación de venta",
+  RETURN: "Devolución (nota crédito)",
+  RETURN_CANCEL: "Anulación de devolución",
+});
 export const SERIAL_STATES = Object.freeze({ IN_STOCK: "IN_STOCK", SOLD: "SOLD", CANCELLED: "CANCELLED" });
 
 const dateOnly = (value) => (value ? value.toISOString().slice(0, 10) : null);
@@ -17,6 +32,17 @@ export const stockByLot = async (client, lotIds) => {
   const groups = await client.tbl_inventory_movements.groupBy({ by: ["lot_id"], where: { lot_id: { in: ids } }, _sum: { mov_quantity: true } });
   const stock = new Map(ids.map((id) => [id, 0]));
   for (const group of groups) stock.set(group.lot_id, group._sum.mov_quantity ?? 0);
+  return stock;
+};
+
+/** Existencia total por producto (todos sus lotes, vencidos incluidos): Map prd_id → cantidad. */
+export const stockByProduct = async (client, prdIds) => {
+  const ids = [...new Set(prdIds)];
+  if (!ids.length) return new Map();
+  const lots = await client.tbl_inventory_lots.findMany({ where: { prd_id: { in: ids } }, select: { lot_id: true, prd_id: true } });
+  const byLot = await stockByLot(client, lots.map((lot) => lot.lot_id));
+  const stock = new Map(ids.map((id) => [id, 0]));
+  for (const lot of lots) stock.set(lot.prd_id, stock.get(lot.prd_id) + (byLot.get(lot.lot_id) ?? 0));
   return stock;
 };
 
@@ -199,6 +225,65 @@ export const returnStock = async (tx, { salId, exits, serIds, ctx }) => {
       mov_unit_cost: exit.mov_unit_cost,
       sal_id: salId,
       sll_id: exit.sll_id,
+      mov_create_by: ctx.useId,
+    })),
+  });
+};
+
+/** Pasa los seriales de un estado a otro; si alguno ya no está en `from`, 409 con `message(serial)`. */
+const moveSerials = async (tx, { serIds, from, to, message, ctx }) => {
+  if (!serIds.length) return;
+  const rows = await tx.tbl_inventory_serials.findMany({ where: { ser_id: { in: serIds } }, select: { ser_id: true, ser_serial: true, ser_state: true } });
+  const wrong = rows.find((r) => r.ser_state !== from) ?? (rows.length === serIds.length ? null : { ser_serial: `#${serIds.find((id) => !rows.some((r) => r.ser_id === id))}` });
+  if (wrong) throw httpError(409, message(wrong.ser_serial));
+  await tx.tbl_inventory_serials.updateMany({ where: { ser_id: { in: serIds }, ser_state: from }, data: { ser_state: to, ser_update_by: ctx.useId } });
+};
+
+/**
+ * Devolución de una nota crédito emitida (SPEC_COBRO, etapa 2; DESGLOSE_COBRO_ETAPA2, N4-N5): lo que vuelve a
+ * existencias entra al mismo lote con el costo de la salida original, y sus seriales vuelven a estar en
+ * existencia. Debe llamarse con los lotes bloqueados (PRODUCTO → LOTE).
+ * @param {object[]} lines [{ bdlId, lotId, quantity, unitCost, serIds }] solo las líneas que vuelven a existencias.
+ */
+export const returnToStock = async (tx, { bdoId, lines, ctx, serialMessage }) => {
+  if (!lines.length) return;
+  await moveSerials(tx, { serIds: lines.flatMap((l) => l.serIds ?? []), from: SERIAL_STATES.SOLD, to: SERIAL_STATES.IN_STOCK, message: serialMessage, ctx });
+  await tx.tbl_inventory_movements.createMany({
+    data: lines.map((line) => ({
+      lot_id: line.lotId,
+      mov_type: MOVEMENT_TYPES.RETURN,
+      mov_quantity: line.quantity,
+      mov_unit_cost: line.unitCost ?? null,
+      bdo_id: bdoId,
+      bdl_id: line.bdlId,
+      mov_create_by: ctx.useId,
+    })),
+  });
+};
+
+/**
+ * Anulación de la devolución: verifica bajo bloqueo que cada lote tenga existencia para retirar lo que
+ * entró (INV-I1) y que sus seriales sigan en existencia, y escribe las salidas `RETURN_CANCEL`.
+ * @param {object[]} entries [{ bdlId, lotId, quantity, unitCost, serIds, label }]; `label` describe el lote
+ *                           en el mensaje ("del lote L1 de 35").
+ */
+export const reverseReturn = async (tx, { bdoId, entries, ctx, serialMessage }) => {
+  if (!entries.length) return;
+  const stock = await stockByLot(tx, entries.map((e) => e.lotId));
+  const needed = new Map();
+  for (const entry of entries) needed.set(entry.lotId, (needed.get(entry.lotId) ?? 0) + entry.quantity);
+  for (const entry of entries) {
+    if ((stock.get(entry.lotId) ?? 0) < needed.get(entry.lotId)) throw httpError(409, `No se puede anular: ${entry.label} ya salieron unidades.`);
+  }
+  await moveSerials(tx, { serIds: entries.flatMap((e) => e.serIds ?? []), from: SERIAL_STATES.IN_STOCK, to: SERIAL_STATES.SOLD, message: serialMessage, ctx });
+  await tx.tbl_inventory_movements.createMany({
+    data: entries.map((entry) => ({
+      lot_id: entry.lotId,
+      mov_type: MOVEMENT_TYPES.RETURN_CANCEL,
+      mov_quantity: -entry.quantity,
+      mov_unit_cost: entry.unitCost ?? null,
+      bdo_id: bdoId,
+      bdl_id: entry.bdlId,
       mov_create_by: ctx.useId,
     })),
   });

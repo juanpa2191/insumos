@@ -276,7 +276,10 @@ const SaleDialog = forwardRef(function SaleDialog({ onSaved }, ref) {
         });
       });
       if (rest.length) showSuccess(`${line.code}: se partió en ${parts.length} lotes, empezando por el que vence primero.`);
-      if (missing > 0) showError(`De ${line.code} solo hay ${wanted - missing} disponibles; faltan ${missing}.`);
+      if (missing > 0) {
+        const available = wanted - missing;
+        showError(`De ${line.code} solo hay ${available} ${available === 1 ? 'disponible' : 'disponibles'}; faltan ${missing}.`);
+      }
     },
     [getValues, lines, lotsByProduct]
   );

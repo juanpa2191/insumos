@@ -6,6 +6,7 @@ import { Box, Breadcrumbs, Typography, useMediaQuery } from '@mui/material';
 import { getMenuAPI } from 'api/requests/generalApi';
 import { apiErrorMessage, showError } from 'services/ToastService';
 import { APP_NAME } from 'config';
+import { SocketProvider } from 'contexts/SocketContext';
 import Decoration from './Decoration';
 import Header from './Header/Header';
 import Sidebar from './Sidebar/Sidebar';
@@ -42,43 +43,49 @@ export default function MainLayout() {
   }, [title]);
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      <Decoration />
-      <Sidebar open={open} onClose={() => setOpen(false)} menu={menu} />
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Header onToggleSidebar={() => setOpen((v) => !v)} title={title} />
-        <Box component="main" id="main-content" sx={{ px: { xs: 1, sm: 2, lg: 3 }, pb: 4 }}>
-          <Box
-            sx={{
-              display: { lg: 'flex' },
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-              px: 1,
-              pt: 1,
-              pb: { xs: 2, sm: 3 },
-              color: 'brand.contrastText'
-            }}
-          >
-            <Typography variant="h1" sx={{ fontSize: { xs: '1.5rem', sm: '1.75rem' }, fontWeight: 700, mb: { xs: 0, sm: 1, lg: 0 } }}>
-              {title}
-            </Typography>
-            {location && (
-              <Breadcrumbs aria-label="Migas de pan" separator="/" sx={{ display: { xs: 'none', sm: 'block' }, color: 'inherit', opacity: 0.9 }}>
-                <Typography variant="body2" color="inherit">
-                  {APP_NAME}
-                </Typography>
-                <Typography variant="body2" color="inherit">
-                  {location.group.title}
-                </Typography>
-                <Typography variant="body2" color="inherit" sx={{ fontWeight: 700 }}>
-                  {location.item.title}
-                </Typography>
-              </Breadcrumbs>
-            )}
+    <SocketProvider>
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <Decoration />
+        <Sidebar open={open} onClose={() => setOpen(false)} menu={menu} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Header onToggleSidebar={() => setOpen((v) => !v)} title={title} />
+          <Box component="main" id="main-content" sx={{ px: { xs: 1, sm: 2, lg: 3 }, pb: 4 }}>
+            <Box
+              sx={{
+                display: { lg: 'flex' },
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                px: 1,
+                pt: 1,
+                pb: { xs: 2, sm: 3 },
+                color: 'brand.contrastText'
+              }}
+            >
+              <Typography variant="h1" sx={{ fontSize: { xs: '1.5rem', sm: '1.75rem' }, fontWeight: 700, mb: { xs: 0, sm: 1, lg: 0 } }}>
+                {title}
+              </Typography>
+              {location && (
+                <Breadcrumbs
+                  aria-label="Migas de pan"
+                  separator="/"
+                  sx={{ display: { xs: 'none', sm: 'block' }, color: 'inherit', opacity: 0.9 }}
+                >
+                  <Typography variant="body2" color="inherit">
+                    {APP_NAME}
+                  </Typography>
+                  <Typography variant="body2" color="inherit">
+                    {location.group.title}
+                  </Typography>
+                  <Typography variant="body2" color="inherit" sx={{ fontWeight: 700 }}>
+                    {location.item.title}
+                  </Typography>
+                </Breadcrumbs>
+              )}
+            </Box>
+            <Outlet />
           </Box>
-          <Outlet />
         </Box>
       </Box>
-    </Box>
+    </SocketProvider>
   );
 }

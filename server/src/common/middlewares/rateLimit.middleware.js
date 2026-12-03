@@ -20,3 +20,13 @@ export const authRateLimit = rateLimit({
   legacyHeaders: false,
   handler: limited("Demasiados intentos. Espera unos minutos antes de volver a intentar."),
 });
+
+// Pedir código de recuperación (DEC-004; DESGLOSE_CORREO_ETAPA_C, P4): 5 por IP cada 15 minutos,
+// contando todas las peticiones. "Olvidé" siempre responde 200, así que authRateLimit no lo frenaría.
+export const passwordResetRequestRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: limited("Demasiadas solicitudes de código. Espera unos minutos antes de volver a intentar."),
+});

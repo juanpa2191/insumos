@@ -67,6 +67,24 @@ describe("stock.service", () => {
     expect(options.expiry).toEqual([{ value: "NO_EXPIRY", label: "Sin vencimiento", count: 1 }]);
   });
 
+  it("bajo el mínimo compara la existencia TOTAL del producto (todos sus lotes) con su mínimo", async () => {
+    const withMin = (row, min) => ({ ...row, tbl_products: { ...row.tbl_products, prd_min_stock: min } });
+    prismaMock.tbl_inventory_lots.findMany.mockResolvedValue([withMin(lots[0], 8), withMin(lots[1], 8), withMin(lots[2], 0), lots[3]]);
+    const low = await service.paginationStock({ level: "LOW" });
+    expect(low.results.map((r) => [r.lotId, r.productStock, r.minStock])).toEqual([
+      [1, 8, 8],
+      [2, 8, 8],
+    ]);
+    expect((await service.paginationStock({ level: "OK" })).results.map((r) => r.lotId)).toEqual([3]);
+    const options = await service.getStockFilterOptions({});
+    expect(options.level).toEqual(
+      expect.arrayContaining([
+        { value: "LOW", label: "Bajo el mínimo", count: 2 },
+        { value: "OK", label: "Sobre el mínimo", count: 1 },
+      ])
+    );
+  });
+
   it("el kardex lleva el saldo después de cada movimiento, del más reciente al más viejo", async () => {
     prismaMock.tbl_inventory_lots.findUnique.mockResolvedValue(lots[0]);
     prismaMock.tbl_inventory_movements.findMany.mockResolvedValue([
@@ -91,5 +109,15 @@ describe("stock.service", () => {
     const kardex = await service.getLotMovements(1);
     expect(kardex.quantity).toBe(7);
     expect(kardex.movements[0]).toMatchObject({ typeName: "Venta", balance: 7, document: "V-000012", customerName: "CLÍNICA VET", salId: 12 });
+  });
+
+  it("una devolución por nota crédito muestra la nota y el cliente (DESGLOSE_COBRO_ETAPA2, N15)", async () => {
+    prismaMock.tbl_inventory_lots.findUnique.mockResolvedValue(lots[0]);
+    prismaMock.tbl_inventory_movements.findMany.mockResolvedValue([
+      { mov_id: 1, mov_type: "SALE", mov_quantity: -3, mov_unit_cost: new Prisma.Decimal("1200"), sal_id: 12, tbl_sales: { tbl_customers: { cus_business_name: "CLÍNICA VET" } } },
+      { mov_id: 2, mov_type: "RETURN", mov_quantity: 2, mov_unit_cost: new Prisma.Decimal("1200"), bdo_id: 9, tbl_billing_documents: { bdo_type: "CREDIT_NOTE", bdo_number: 3, bdo_customer_snapshot: { businessName: "CLÍNICA VET" } } },
+    ]);
+    const kardex = await service.getLotMovements(1);
+    expect(kardex.movements[0]).toMatchObject({ typeName: "Devolución (nota crédito)", balance: -1, document: "NC-3", customerName: "CLÍNICA VET", bdoId: 9 });
   });
 });

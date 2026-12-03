@@ -8,5 +8,6 @@ export default defineUniques({
     // Respaldo del consecutivo (INV-B2): la emisión toma el número bajo bloqueo, así que no debería ocurrir.
     uq_billing_documents_number: "Ese número de cuenta de cobro ya se usó. Intenta de nuevo.",
   },
-  internal: ["uq_billing_document_lines_order", "uq_billing_document_history_idempotency_key"],
+  // Un serial no se repite en la misma línea de nota (DESGLOSE_COBRO_ETAPA2, N4): el service lo valida antes.
+  internal: ["uq_billing_document_lines_order", "uq_billing_document_history_idempotency_key", "uq_billing_line_serials_serial"],
 });

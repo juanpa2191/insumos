@@ -105,3 +105,21 @@ export const updatePasswordController = async (req, res, next) => {
     return next(err);
   }
 };
+
+// Recuperación por correo (DEC-004): públicas, sin cookies. El código nunca viaja en la respuesta.
+export const forgotPasswordController = async (req, res, next) => {
+  try {
+    return res.status(200).json(await authService.forgotPassword({ email: req.body.email, ip: req.ip }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const resetPasswordController = async (req, res, next) => {
+  try {
+    const { email, code, newPassword } = req.body;
+    return res.status(200).json(await authService.resetPassword({ email, code, newPassword, ip: req.ip }));
+  } catch (err) {
+    return next(err);
+  }
+};

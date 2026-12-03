@@ -152,7 +152,9 @@ describe("issueChargeAccount", () => {
 
 describe("cancelDocument", () => {
   beforeEach(() => {
+    prismaMock.tbl_billing_documents.findFirst.mockResolvedValue({ bdo_type: "CHARGE_ACCOUNT" });
     prismaMock.tbl_billing_documents.findUnique.mockResolvedValue({ bdo_id: 1, bdo_type: "CHARGE_ACCOUNT", bdo_number: 6325, bdo_state: "ISSUED", sta_id: 1 });
+    prismaMock.tbl_billing_documents.findMany.mockResolvedValue([]);
   });
 
   it("anula con motivo, bloqueando el documento", async () => {
@@ -168,6 +170,18 @@ describe("cancelDocument", () => {
       statusCode: 400,
       message: "Explica el motivo de la anulación.",
     });
+  });
+
+  it("con notas vivas no se anula: 409 que las nombra (N10)", async () => {
+    prismaMock.tbl_billing_documents.findMany.mockResolvedValue([
+      { bdo_type: "CREDIT_NOTE", bdo_number: 1 },
+      { bdo_type: "DEBIT_NOTE", bdo_number: null },
+    ]);
+    await expect(service.cancelDocument({ bdoId: 1, trrId: 10, observation: null, ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 409,
+      message: "Primero anula o elimina las notas de la cuenta: NC-1, Nota débito (borrador).",
+    });
+    expect(prismaMock.tbl_billing_documents.update).not.toHaveBeenCalled();
   });
 
   it("una ya anulada: 409", async () => {
@@ -202,6 +216,13 @@ describe("PDF de la cuenta de cobro", () => {
 
   it("una cuenta corta cabe en una página", async () => {
     const buffer = await renderChargeAccountPdf({ document: document(2), images });
+    expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+    expect(pageCount(buffer)).toBe(1);
+  });
+
+  it.each(["CREDIT_NOTE", "DEBIT_NOTE"])("una %s sale con el mismo diseño y la cuenta que corrige (N13)", async (type) => {
+    const note = { ...document(1), type, number: 1, numberText: "NC-1", parent: { numberText: "CC-6325", issueDate: "2026-12-02" }, reasonName: "Descuento comercial", observation: null };
+    const buffer = await renderChargeAccountPdf({ document: note, images });
     expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
     expect(pageCount(buffer)).toBe(1);
   });

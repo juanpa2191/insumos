@@ -17,7 +17,7 @@ export default function useChargeAccount() {
     try {
       saveBlobResponse(await getDocumentPdfAPI(bdoId), `cuenta_de_cobro_${numberText ?? bdoId}.pdf`);
     } catch (err) {
-      showError(await blobErrorMessage(err, 'No se pudo generar el PDF de la cuenta de cobro.'));
+      showError(await blobErrorMessage(err, 'No se pudo generar el PDF.'));
     } finally {
       setBusy(false);
     }

@@ -50,7 +50,11 @@ const MODELS = [
   "tbl_billing_documents",
   "tbl_billing_document_lines",
   "tbl_billing_document_history",
+  "tbl_billing_line_serials",
   "tbl_company_images",
+  "tbl_email_outbox",
+  "tbl_password_resets",
+  "tbl_notifications",
 ];
 
 export const createPrismaMock = () => {

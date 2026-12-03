@@ -33,8 +33,12 @@ describe("catálogos del código contra database/ y el seed", () => {
     expect(SEED_PERMISSIONS).toHaveLength(flattenPermissions().length);
   });
 
-  it("las páginas del seed están en la migración", () => {
-    for (const page of SEED_PAGES) expect(allSql).toContain(`(${page.pag_id}, ${page.pag_parent ?? "NULL"}, '${page.pag_name}'`);
+  it("las páginas del seed están en la migración (creadas con ese nombre o renombradas después)", () => {
+    for (const page of SEED_PAGES) {
+      const created = allSql.includes(`(${page.pag_id}, ${page.pag_parent ?? "NULL"}, '${page.pag_name}'`);
+      const renamed = allSql.includes(`UPDATE \`tbl_pages\` SET \`pag_name\` = '${page.pag_name}' WHERE \`pag_id\` = ${page.pag_id};`);
+      expect({ page: page.pag_id, inMigration: created || renamed }).toEqual({ page: page.pag_id, inMigration: true });
+    }
   });
 
   it("los estados de las constantes coinciden con la migración", () => {

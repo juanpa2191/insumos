@@ -35,13 +35,33 @@ const start = async () => {
     throw new Error(`El catálogo de estados de la BD no coincide con status.constants.js: ${differences.join("; ")}`);
   }
 
+  // Constructores de los correos de la bandeja de salida (DEC-041).
+  await import("./src/modules/main.emails.js");
+
   const { createApp } = await import("./app.js");
   const server = createApp().listen(ENV.port, () => {
     logger.info(`API escuchando en http://localhost:${ENV.port}/api (${ENV.nodeEnv})`);
   });
 
+  // Tiempo real (ARCHITECTURE, "Tiempo real"): Socket.IO sobre el mismo servidor HTTP.
+  const { createSocketServer } = await import("./socket.js");
+  const sockets = createSocketServer(server);
+
+  // Correo (DEC-041): sin SMTP los correos quedan en server/logs/mail/ y no salen.
+  if (!ENV.mail.configured) {
+    const say = ENV.isProduction ? logger.warn.bind(logger) : logger.info.bind(logger);
+    say("Correo en modo vista previa (sin SMTP_HOST): los correos se guardan en server/logs/mail/ y no se envían.");
+  }
+
+  // Procesos programados (ARCHITECTURE, "Procesos automáticos"): no corren en desarrollo ni en tests.
+  if (!["development", "test"].includes(ENV.nodeEnv)) {
+    const { startCronJobs } = await import("./src/cron/index.js");
+    startCronJobs();
+  }
+
   const shutdown = async (signal) => {
     logger.info(`${signal}: cerrando el servidor.`);
+    await sockets.close().catch(() => {}); // cierra también el servidor HTTP
     server.close();
     await prisma.$disconnect().catch(() => {});
     process.exit(0);

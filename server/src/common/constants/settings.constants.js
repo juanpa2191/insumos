@@ -68,6 +68,27 @@ export const SETTINGS = Object.freeze({
     "El número de cuenta de cobro debe ser un entero entre 1 y 999.999.999.",
     SETTING_GROUPS.COMPANY
   ),
+  // Primer número de las notas (DESGLOSE_COBRO_ETAPA2, U3): mismo cálculo que la cuenta de cobro.
+  CREDIT_NOTE_FIRST_NUMBER: integer(
+    18,
+    "CREDIT_NOTE_FIRST_NUMBER",
+    "Primer número de nota crédito",
+    "1",
+    1,
+    999_999_999,
+    "El número de nota crédito debe ser un entero entre 1 y 999.999.999.",
+    SETTING_GROUPS.COMPANY
+  ),
+  DEBIT_NOTE_FIRST_NUMBER: integer(
+    19,
+    "DEBIT_NOTE_FIRST_NUMBER",
+    "Primer número de nota débito",
+    "1",
+    1,
+    999_999_999,
+    "El número de nota débito debe ser un entero entre 1 y 999.999.999.",
+    SETTING_GROUPS.COMPANY
+  ),
 });
 
 const BY_KEY = new Map(Object.values(SETTINGS).map((s) => [s.key, s]));

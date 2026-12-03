@@ -48,14 +48,30 @@ const MainRoutes = {
     { path: 'partners/suppliers', element: guarded('partners.suppliers.view', <SupplierPage />), handle: { title: 'Proveedores' } },
     { path: 'purchasing/purchases', element: guarded('purchasing.purchases.view', <PurchasePage />), handle: { title: 'Compras' } },
     { path: 'sales/sales', element: guarded('sales.sales.view', <SalePage />), handle: { title: 'Ventas' } },
-    { path: 'billing/documents', element: guarded('billing.documents.view', <ChargeAccountPage />), handle: { title: 'Cuentas de cobro' } },
+    {
+      path: 'billing/documents',
+      element: guarded('billing.documents.view', <ChargeAccountPage />),
+      handle: { title: 'Documentos de cobro' }
+    },
     { path: 'inventory/stock', element: guarded('inventory.stock.view', <StockPage />), handle: { title: 'Existencias' } },
     { path: 'admin/categories', element: guarded('admin.categories.view', <CategoryPage />), handle: { title: 'Categorías' } },
     { path: 'admin/brands', element: guarded('admin.brands.view', <BrandPage />), handle: { title: 'Marcas' } },
     { path: 'admin/laboratories', element: guarded('admin.laboratories.view', <LaboratoryPage />), handle: { title: 'Laboratorios' } },
-    { path: 'admin/presentations', element: guarded('admin.presentations.view', <PresentationPage />), handle: { title: 'Presentaciones' } },
-    { path: 'admin/pharmaceuticalForms', element: guarded('admin.pharmaceuticalForms.view', <PharmaceuticalFormPage />), handle: { title: 'Formas farmacéuticas' } },
-    { path: 'admin/administrationRoutes', element: guarded('admin.administrationRoutes.view', <AdministrationRoutePage />), handle: { title: 'Vías de administración' } },
+    {
+      path: 'admin/presentations',
+      element: guarded('admin.presentations.view', <PresentationPage />),
+      handle: { title: 'Presentaciones' }
+    },
+    {
+      path: 'admin/pharmaceuticalForms',
+      element: guarded('admin.pharmaceuticalForms.view', <PharmaceuticalFormPage />),
+      handle: { title: 'Formas farmacéuticas' }
+    },
+    {
+      path: 'admin/administrationRoutes',
+      element: guarded('admin.administrationRoutes.view', <AdministrationRoutePage />),
+      handle: { title: 'Vías de administración' }
+    },
     { path: '*', element: <NotFound />, handle: { title: 'Página no encontrada' } }
   ]
 };

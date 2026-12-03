@@ -17,8 +17,25 @@ const keyOf = (req) => req.get(IDEMPOTENCY_HEADER) || null;
 
 export const paginationDocumentsController = handle((req) => service.paginationDocuments(req.body));
 export const getDocumentController = handle((req) => service.getDocument(req.query.bdoId));
-export const getCancelReasonsController = handle(() => service.getCancelReasons());
+export const getCancelReasonsController = handle((req) => service.getCancelReasons(req.query.type || undefined));
+export const getNoteReasonsController = handle((req) => service.getNoteReasons(req.query.type));
+export const getReturnableLinesController = handle((req) => service.getReturnableLines(req.query.bdoId));
+export const saveNoteController = handle((req) => {
+  const { bdoId, parentId, type, creditKind, trrId, observation, lines } = req.body;
+  return service.saveNote({
+    bdoId: bdoId || null,
+    input: { parentId, type, creditKind: creditKind ?? null, trrId, observation: observation || null, lines },
+    ctx: auditContext(req),
+    idempotencyKey: keyOf(req),
+  });
+});
+export const deleteNoteController = handle((req) => service.deleteNote({ bdoId: req.body.bdoId, ctx: auditContext(req) }));
+export const issueNoteController = handle((req) => service.issueNote({ bdoId: req.body.bdoId, ctx: auditContext(req), idempotencyKey: keyOf(req) }));
 export const issueChargeAccountController = handle((req) => service.issueChargeAccount({ salId: req.body.salId, ctx: auditContext(req), idempotencyKey: keyOf(req) }));
+export const getEmailInfoController = handle((req) => service.getEmailInfo(req.query.bdoId));
+export const sendDocumentEmailController = handle((req) =>
+  service.sendDocumentEmail({ bdoId: req.body.bdoId, to: req.body.to, copyCompany: Boolean(req.body.copyCompany), ctx: auditContext(req), idempotencyKey: keyOf(req) })
+);
 export const cancelDocumentController = handle((req) =>
   service.cancelDocument({ bdoId: req.body.bdoId, trrId: req.body.trrId, observation: req.body.observation || null, ctx: auditContext(req), idempotencyKey: keyOf(req) })
 );

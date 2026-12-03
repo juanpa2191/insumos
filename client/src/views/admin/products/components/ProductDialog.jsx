@@ -75,6 +75,7 @@ const EMPTY = {
   tracksExpiry: true,
   isSterile: false,
   coldChain: false,
+  minStock: '',
   phfId: '',
   ingredients: [],
   routeIds: [],
@@ -114,6 +115,7 @@ const toPayload = (values, type) => {
     tracksExpiry: physical && values.tracksLot && values.tracksExpiry,
     isSterile: physical && values.isSterile,
     coldChain: physical && values.coldChain,
+    minStock: physical ? toId(values.minStock) : null,
     phfId: isMedication ? toId(values.phfId) : null,
     ingredients: isMedication ? values.ingredients.map((i) => ({ name: i.name.trim(), concentration: i.concentration.trim() || null })) : [],
     routeIds: isMedication ? values.routeIds.map(Number) : [],
@@ -334,6 +336,7 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
     if (!next.tracksStock) {
       setValue('isSterile', false);
       setValue('coldChain', false);
+      setValue('minStock', '');
     }
     if (next.isMedication) {
       if (methods.getValues('ingredients').length === 0) ingredients.append({ name: '', concentration: '' });
@@ -568,6 +571,19 @@ const ProductDialog = forwardRef(function ProductDialog({ onSaved }, ref) {
                   <Flag name="coldChain" label="Cadena de frío" />
                 </Stack>
               </Grid>
+              <TextInput
+                name="minStock"
+                label="Existencia mínima"
+                type="number"
+                grid={{ xs: 12, sm: 4 }}
+                rules={{
+                  min: { value: 0, message: 'No puede ser negativa.' },
+                  max: { value: 1000000, message: 'Hasta 1.000.000.' },
+                  validate: (value) => value === '' || value === null || Number.isInteger(Number(value)) || 'Debe ser un número entero.'
+                }}
+                slotProps={{ htmlInput: { min: 0, step: 1, inputMode: 'numeric' } }}
+                helperText="Avisa en la campana cuando la existencia llega a este número. Vacío: sin aviso."
+              />
             </>
           )}
 

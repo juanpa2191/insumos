@@ -7,6 +7,10 @@ export const REASON_SCOPES = Object.freeze({
   PURCHASE_CANCEL: "PURCHASE_CANCEL",
   SALE_CANCEL: "SALE_CANCEL",
   CHARGE_ACCOUNT_CANCEL: "CHARGE_ACCOUNT_CANCEL",
+  // Motivo de la nota crédito o débito, y de su anulación (DESGLOSE_COBRO_ETAPA2, N11).
+  CREDIT_NOTE: "CREDIT_NOTE",
+  DEBIT_NOTE: "DEBIT_NOTE",
+  BILLING_NOTE_CANCEL: "BILLING_NOTE_CANCEL",
 });
 
 const reason = (id, scope, key, name, requiresObservation, order) => Object.freeze({ id, scope, key, name, requiresObservation, order });
@@ -25,6 +29,18 @@ export const TRANSITION_REASONS = Object.freeze({
   CHARGE_ACCOUNT_DATA_ERROR: reason(10, REASON_SCOPES.CHARGE_ACCOUNT_CANCEL, "DATA_ERROR", "Error en los datos", false, 1),
   CHARGE_ACCOUNT_SALE_REDONE: reason(11, REASON_SCOPES.CHARGE_ACCOUNT_CANCEL, "SALE_REDONE", "Venta anulada o rehecha", false, 2),
   CHARGE_ACCOUNT_OTHER: reason(12, REASON_SCOPES.CHARGE_ACCOUNT_CANCEL, "OTHER", "Otro (explicar)", true, 3),
+  // Notas crédito y débito (0038).
+  CREDIT_NOTE_FACTORY_DEFECT: reason(13, REASON_SCOPES.CREDIT_NOTE, "FACTORY_DEFECT", "Producto con defecto de fábrica", false, 1),
+  CREDIT_NOTE_DISPATCH_ERROR: reason(14, REASON_SCOPES.CREDIT_NOTE, "DISPATCH_ERROR", "Error en el despacho", false, 2),
+  CREDIT_NOTE_DISCOUNT: reason(15, REASON_SCOPES.CREDIT_NOTE, "DISCOUNT", "Descuento comercial", false, 3),
+  CREDIT_NOTE_PRICE_ERROR: reason(16, REASON_SCOPES.CREDIT_NOTE, "PRICE_ERROR", "Error en el precio", false, 4),
+  CREDIT_NOTE_OTHER: reason(17, REASON_SCOPES.CREDIT_NOTE, "OTHER", "Otro (explicar)", true, 5),
+  DEBIT_NOTE_MISSING_CHARGE: reason(18, REASON_SCOPES.DEBIT_NOTE, "MISSING_CHARGE", "Cobro no incluido (flete, domicilio)", false, 1),
+  DEBIT_NOTE_PRICE_ERROR: reason(19, REASON_SCOPES.DEBIT_NOTE, "PRICE_ERROR", "Error en el precio", false, 2),
+  DEBIT_NOTE_OTHER: reason(20, REASON_SCOPES.DEBIT_NOTE, "OTHER", "Otro (explicar)", true, 3),
+  BILLING_NOTE_DATA_ERROR: reason(21, REASON_SCOPES.BILLING_NOTE_CANCEL, "DATA_ERROR", "Error en los datos", false, 1),
+  BILLING_NOTE_DUPLICATED: reason(22, REASON_SCOPES.BILLING_NOTE_CANCEL, "DUPLICATED", "Nota registrada dos veces", false, 2),
+  BILLING_NOTE_OTHER: reason(23, REASON_SCOPES.BILLING_NOTE_CANCEL, "OTHER", "Otro (explicar)", true, 3),
 });
 
 const BY_ID = new Map(Object.values(TRANSITION_REASONS).map((r) => [r.id, r]));

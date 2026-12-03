@@ -20,6 +20,8 @@ import { formatDocument } from "../../../common/utils/identityDocument.utils.js"
 import { USER_NAME_SELECT, userFullName } from "../../../common/utils/user.utils.js";
 import { httpError, notFound } from "../../../common/utils/httpError.utils.js";
 import { addMovement, addSerials, MOVEMENT_TYPES, obtainLot, reverseEntries } from "../../inventory/stock/stockLedger.js";
+import { notifyLowStockCrossings, removedByProduct } from "../../inventory/stock/stockAlerts.js";
+import { publishNotifications } from "../../../common/services/notification.service.js";
 import { applySalePrices } from "../../admin/products/products.service.js";
 import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 import {
@@ -725,8 +727,9 @@ export const cancelPurchase = async ({ purId, trrId, observation, ctx, idempoten
   const targets = await lockTargets(purId);
   const entriesBefore = await prisma.tbl_inventory_movements.findMany({ where: { pur_id: purId, mov_type: MOVEMENT_TYPES.PURCHASE }, select: { lot_id: true } });
   const lotIds = [...new Set(entriesBefore.map((e) => e.lot_id))];
+  let notifications = [];
 
-  return runIdempotent({
+  const result = await runIdempotent({
     target: historyTarget,
     key: idempotencyKey,
     ownerId: ctx.useId,
@@ -756,6 +759,8 @@ export const cancelPurchase = async ({ purId, trrId, observation, ctx, idempoten
             pulIds: purchase.tbl_purchase_lines.map((l) => l.pul_id),
             ctx,
           });
+          // Retirar lo que entró puede dejar un producto en su mínimo (SPEC_NOTIFICACIONES, etapa E).
+          notifications = await notifyLowStockCrossings(tx, removedByProduct(entries.map((e) => ({ prdId: e.tbl_inventory_lots.prd_id, quantity: e.mov_quantity }))));
           await recalculateSupplierCosts(tx, purchase, ctx);
 
           await tx.tbl_purchases.update({ where: { pur_id: purId }, data: { pur_state: rule.to, pur_update_by: ctx.useId } });
@@ -777,5 +782,7 @@ export const cancelPurchase = async ({ purId, trrId, observation, ctx, idempoten
         }
       ),
   });
+  publishNotifications(notifications);
+  return result;
 };
 

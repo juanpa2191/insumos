@@ -4,9 +4,9 @@
 /** Forma de un <módulo>.uniques.js: mensajes para lo que el usuario escribe, internos con mensaje genérico. */
 export const defineUniques = ({ messages = {}, internal = [] }) => Object.freeze({ messages, internal });
 
-/** Índices de tablas que no pertenecen a un módulo (catálogo de estados, control de migraciones). */
+/** Índices de tablas que no pertenecen a un módulo (catálogo de estados, control de migraciones, bandeja de correo). */
 export const CORE_UNIQUES = defineUniques({
-  internal: ["uq_status_key", "uq_schema_migrations_name"],
+  internal: ["uq_status_key", "uq_schema_migrations_name", "uq_email_outbox_idempotency"],
 });
 
 export const GENERIC_DUPLICATE_MESSAGE = "El registro ya existe o la operación ya se procesó.";

@@ -7,6 +7,7 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import useAuth from 'hooks/useAuth';
 import { brandGradient } from 'themes/brandGradient';
+import NotificationsMenu from './NotificationsMenu';
 import UserMenu from './UserMenu';
 
 export default function Header({ onToggleSidebar, title }) {
@@ -59,6 +60,7 @@ export default function Header({ onToggleSidebar, title }) {
           {title}
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <NotificationsMenu />
           <Tooltip title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>
             <IconButton
               color="inherit"

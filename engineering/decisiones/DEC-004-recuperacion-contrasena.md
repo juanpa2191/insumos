@@ -22,4 +22,4 @@ Código generado con `Math.random()`, guardado en claro, sin límite de intentos
 
 ## Dónde
 
-`modules/auth/auth.service.js` · `common/utils/resetCode.utils.js` · `tbl_password_resets`
+`modules/auth/auth.service.js` (`forgotPassword`, `resetPassword`, `deleteExpiredResetCodes`) · `modules/auth/resetCodeEmail.js` · `common/utils/resetCode.utils.js` · `common/middlewares/rateLimit.middleware.js` (`passwordResetRequestRateLimit`) · `database/migrations/0035_create_password_resets.sql` · `test/modules/auth/passwordReset.test.js` · `client/src/views/pages/authentication/ForgotPassword.jsx`. Implementada el 2026-12-02 ([DESGLOSE_CORREO_ETAPA_C](../../docs/specs/DESGLOSE_CORREO_ETAPA_C.md)): el intento se descuenta en una transacción propia antes de comparar, un solo mensaje para todo fallo, límite de 5 pedidos por IP y pausa de 60 s por usuario

@@ -29,6 +29,7 @@ export const AUDIT_OPERATIONS = Object.freeze({
   DISPATCH: "DESPACHAR",
   ISSUE: "EMITIR",
   CANCEL: "ANULAR",
+  SEND_EMAIL: "ENVIAR_CORREO",
   ASSIGN: "ASIGNAR",
   REVOKE: "REVOCAR",
   LOGIN: "LOGIN",
@@ -38,6 +39,12 @@ export const AUDIT_OPERATIONS = Object.freeze({
   SESSION_REVOKED: "SESION_REVOCADA",
   // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- nombre de una operación de la bitácora, no una contraseña.
   PASSWORD_CHANGED: "CONTRASENA_CAMBIADA",
+  // Recuperación por correo (DEC-004). Son nombres de operaciones de la bitácora, no contraseñas.
+  /* eslint-disable sonarjs/no-hardcoded-passwords -- nombres de operaciones de la bitácora, no contraseñas. */
+  PASSWORD_RESET_REQUESTED: "RECUPERACION_SOLICITADA",
+  PASSWORD_RESET_FAILED: "RECUPERACION_FALLIDA",
+  PASSWORD_RESET: "CONTRASENA_RESTABLECIDA",
+  /* eslint-enable sonarjs/no-hardcoded-passwords */
 });
 
 /** Campos que nunca llegan a la bitácora con su valor. */

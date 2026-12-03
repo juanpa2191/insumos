@@ -1,6 +1,8 @@
 # Spec: cobro (cuenta de cobro, notas crédito y débito, pagos y cartera)
 
 > **Aprobada** (2026-12-02). Depende de [`SPEC_VENTAS.md`](SPEC_VENTAS.md). Plantilla: [`WORKFLOW_TEMPLATE`](../../engineering/templates/WORKFLOW_TEMPLATE.md). Fuentes: [DEC-039](../../engineering/decisiones/DEC-039-areas-dominio-insumos.md), [`ANALISIS_CUENTA_COBRO.md`](../info/ANALISIS_CUENTA_COBRO.md) y las decisiones del usuario de esta fecha. Se construye **después** de ventas, en tres etapas (ver "Etapas"). El desglose en fichas se escribe al aprobarla.
+>
+> **Etapa 1** implementada ([desglose](DESGLOSE_COBRO_ETAPA1.md)). **Etapa 2** implementada el 2026-12-02 ([desglose](DESGLOSE_COBRO_ETAPA2.md)), con las decisiones U1-U4 y N1-N15 de su desglose; las que precisan esta spec: lo devuelto elige por línea si vuelve a existencias (U1), las notas empiezan en NC-1 y ND-1 (U3), la página se llama "Documentos de cobro" (U4), sin cartera todavía: la cuenta muestra su total neto (N1), y las notas no se envían por correo (N14).
 
 ## Propósito
 

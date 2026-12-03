@@ -2,7 +2,11 @@
 // vencimiento (rojo vencido, ámbar por vencer). Abre con "Con existencia"; los desplegables muestran
 // los valores que hay en los datos (DEC-040). Tocar un lote abre su kardex. Solo lectura: las
 // existencias cambian con las compras (y después con las ventas).
+// Los avisos de la campana abren esta pantalla con filtros en la URL (?expiry=EXPIRING, ?level=LOW&product=35):
+// se toman solo los de la lista blanca y la pantalla se vuelve a montar si la URL cambia.
+import PropTypes from 'prop-types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Stack, Tooltip, Typography } from '@mui/material';
 import AcUnitIcon from '@mui/icons-material/AcUnit';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
@@ -54,6 +58,11 @@ const COLUMNS = [
     render: (row) => (
       <Typography variant="body2" sx={{ fontWeight: 600 }} color={row.quantity > 0 ? 'text.primary' : 'text.secondary'}>
         {row.quantity} {row.saleUnitName?.toLowerCase()}
+        {row.minStock !== null && row.minStock !== undefined && (
+          <Typography component="span" variant="caption" display="block" color={row.level === 'LOW' ? 'error.main' : 'text.secondary'}>
+            Total {row.productStock} · mínimo {row.minStock}
+          </Typography>
+        )}
       </Typography>
     )
   },
@@ -64,14 +73,17 @@ const FILTER_FIELDS = [
   { key: 'product', label: 'Producto, código o código de barras', type: 'text' },
   { key: 'stock', label: 'Existencia', type: 'select', facet: true },
   { key: 'expiry', label: 'Vencimiento', type: 'select', facet: true },
+  { key: 'level', label: 'Mínimo', type: 'select', facet: true },
   { key: 'ptyId', label: 'Tipo', type: 'select', facet: true },
   { key: 'catId', label: 'Categoría', type: 'select', facet: true }
 ];
 
-export default function StockPage() {
+const URL_FILTERS = ['product', 'stock', 'expiry', 'level'];
+
+function StockList({ initialFilters }) {
   const canDo = useCanDo();
   const kardex = useRef(null);
-  const filters = useListFilters({ stock: 'IN' });
+  const filters = useListFilters(initialFilters);
   const list = useServerList(paginationStockAPI, { filters: filters.applied, defaultSort: 'expiry' });
   const [facets, setFacets] = useState({});
   const facetParams = JSON.stringify(filters.applied);
@@ -141,4 +153,18 @@ export default function StockPage() {
       <KardexDialog ref={kardex} />
     </MainCard>
   );
+}
+
+StockList.propTypes = { initialFilters: PropTypes.object.isRequired };
+
+export default function StockPage() {
+  const [params] = useSearchParams();
+  const search = params.toString();
+  const initialFilters = useMemo(() => {
+    const query = new URLSearchParams(search);
+    const fromUrl = Object.fromEntries(URL_FILTERS.map((key) => [key, query.get(key)]).filter(([, value]) => value));
+    // Con "Bajo el mínimo" se ven también los lotes agotados: el producto pudo quedar en cero.
+    return { stock: fromUrl.level ? '' : 'IN', ...fromUrl };
+  }, [search]);
+  return <StockList key={search} initialFilters={initialFilters} />;
 }

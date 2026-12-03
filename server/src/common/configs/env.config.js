@@ -23,6 +23,31 @@ const required = (name) => {
 
 const isProduction = process.env.NODE_ENV === "production";
 
+// Correo (SPEC_NOTIFICACIONES, DEC-041). Sin SMTP_HOST el correo queda en modo vista previa: no sale
+// nada y el mensaje se guarda en server/logs/mail/.
+const optional = (name) => (process.env[name] ?? "").trim();
+
+const readMailConfig = () => {
+  const host = optional("SMTP_HOST");
+  const port = Number(optional("SMTP_PORT") || 465);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`SMTP_PORT inválido: "${process.env.SMTP_PORT}". Usa un puerto entre 1 y 65535 (465 o 587).`);
+  }
+  const from = optional("MAIL_FROM");
+  if (host && !from) {
+    throw new Error("Falta MAIL_FROM en server/.env: el remitente es obligatorio cuando hay SMTP_HOST.");
+  }
+  return Object.freeze({
+    host,
+    port,
+    secure: optional("SMTP_SECURE") ? optional("SMTP_SECURE") === "true" : port === 465,
+    user: optional("SMTP_USER"),
+    pass: optional("SMTP_PASS"),
+    from: from || `${process.env.APP_NAME || "insumos-medicos"} <no-reply@localhost>`,
+    configured: Boolean(host),
+  });
+};
+
 const jwtSecret = required("JWT_SECRET");
 if (jwtSecret.length < 32) {
   throw new Error("JWT_SECRET debe tener al menos 32 caracteres.");
@@ -43,4 +68,5 @@ export const ENV = Object.freeze({
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  mail: readMailConfig(),
 });

@@ -194,6 +194,11 @@ const SaleDetailDialog = forwardRef(function SaleDetailDialog({ onChanged, onEdi
                         {fMoneyText(line.total)}
                       </Typography>
                     </Stack>
+                    {line.returnedQuantity > 0 && (
+                      <Typography variant="caption" color="warning.main" component="p" sx={{ mt: 0.5 }}>
+                        Devuelto en notas crédito: {line.returnedQuantity} de {line.quantity}
+                      </Typography>
+                    )}
                     {line.serials.length > 0 && (
                       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
                         {line.serials.map((s) => (

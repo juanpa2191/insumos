@@ -11,7 +11,7 @@ const TABS = [
   { value: STATUS.INACTIVE, label: 'Inactivos' }
 ];
 
-export default function StatusTabs({ value, onChange, counts = {}, tabs = TABS }) {
+export default function StatusTabs({ value, onChange, counts = {}, tabs = TABS, ariaLabel = 'Filtrar por estado' }) {
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const countOf = (staId) => (staId === null ? total : (counts[staId] ?? 0));
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down('sm'));
@@ -22,7 +22,7 @@ export default function StatusTabs({ value, onChange, counts = {}, tabs = TABS }
     <Tabs
       value={value ?? 'all'}
       onChange={(_e, next) => onChange(next === 'all' ? null : next)}
-      aria-label="Filtrar por estado"
+      aria-label={ariaLabel}
       variant={variant}
       allowScrollButtonsMobile
       sx={{ '& .MuiTab-root': { minWidth: { xs: 0, sm: 90 }, px: { xs: 0.5, sm: 2 } } }}
@@ -47,5 +47,8 @@ StatusTabs.propTypes = {
   value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   onChange: PropTypes.func.isRequired,
   counts: PropTypes.object,
-  tabs: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), label: PropTypes.string.isRequired }))
+  tabs: PropTypes.arrayOf(
+    PropTypes.shape({ value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), label: PropTypes.string.isRequired })
+  ),
+  ariaLabel: PropTypes.string
 };

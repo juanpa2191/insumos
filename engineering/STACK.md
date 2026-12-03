@@ -33,9 +33,9 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Endurecimiento | `helmet` 7, `express-rate-limit` 7, `compression` |
 | Logs | `winston` 3 (archivo + consola) |
 | Entorno | `dotenv` (`src/bootstrap/loadEnv.js`) |
-| Tiempo real | `socket.io` 4 *(al agregar)* |
-| Correo | `nodemailer` 6 *(al agregar)* |
-| Tareas programadas | `node-cron` 3 *(al agregar)* |
+| Tiempo real | `socket.io` 4 (`socket.js`, `common/services/realtime.service.js`) |
+| Correo | `nodemailer` 10 (`common/services/mail.service.js`, bandeja de salida, DEC-041) |
+| Tareas programadas | `node-cron` 4 (`src/cron/index.js`) |
 | Reportes | `exceljs` 4, `pdfkit` 0.21 (`common/services/export.service.js`, DEC-027) |
 | Fechas | `Date` nativo en UTC; `dayjs` *(al agregar)* |
 | Ids | `crypto.randomUUID` de Node; `uuid` 11 instalado |
@@ -55,7 +55,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | HTTP | `axios`, una sola instancia (`api/services/httpCliente.js`) |
 | Formularios | `react-hook-form` 7 |
 | Avisos | `react-toastify` 11 |
-| Tiempo real | `socket.io-client` 4 *(al agregar)* |
+| Tiempo real | `socket.io-client` 4 (`contexts/SocketContext.jsx`); `ws` fijado a 8.23.1 con `overrides` (la de `engine.io-client` tiene un aviso alto de `npm audit`) |
 | Gráficos | `react-apexcharts` *(al agregar)* |
 | Fechas | `date-fns` 4 |
 | Códigos de barras | `@zxing/browser` 0.2 + `@zxing/library` 0.23: lectura con la cámara (EAN, UPC, Code 128, DataMatrix, QR). Se carga solo al abrir la cámara ([SPEC_COMPRAS](../docs/specs/SPEC_COMPRAS.md)); el iPhone no lee códigos de forma nativa en el navegador |
@@ -88,6 +88,7 @@ Cliente y servidor son proyectos separados, cada uno con su `package.json` y su 
 server/
 ├── app.js                      pipeline global de Express (DEC-011)
 ├── server.js                   arranque: aprovisiona la BD en desarrollo, verifica catálogos, HTTP
+├── socket.js                   Socket.IO sobre el mismo HTTP: handshake con la cookie, salas, barrido
 ├── prisma.config.js            configuración del CLI de Prisma 7 (lee DATABASE_URL)
 ├── eslint.config.js, jest.config.js
 ├── .env.template               versionado; .env se crea solo en el primer arranque de desarrollo
@@ -95,6 +96,7 @@ server/
 │   ├── schema.prisma           por introspección (db pull), nunca prisma migrate
 │   └── seed.js                 catálogos idempotentes y primer usuario (SEED_ADMIN_*)
 ├── scripts/dbSetup.js          npm run db:setup: aprovisiona y siembra a mano (DEC-037)
+├── scripts/runJob.js           npm run job -- <nombre>: corre un proceso programado una vez
 ├── src/
 │   ├── bootstrap/              loadEnv.js (crea/carga .env), dbProvision.js (DEC-037)
 │   ├── modules/<área>/<módulo>/   *.routes.js · *.validation.js · *.controller.js · *.service.js · *.uniques.js
@@ -104,9 +106,10 @@ server/
 │   │   ├── configs/            env, dbUrl, prismaClient, cors, logger
 │   │   ├── constants/          permissions, status, uniqueConstraints
 │   │   ├── middlewares/        authjwt, requirePermission, validate, error, rateLimit, httpLogger, sanitize
-│   │   ├── services/           transaction, idempotency, audit, session, effectivePermissions
+│   │   ├── services/           transaction, idempotency, audit, session, effectivePermissions, mail, emailOutbox,
+│   │   │                       notification, realtime
 │   │   └── utils/              pagination, validation, dbErrors, user, httpError
-│   └── cron/                   index.js (registro) + jobs/ *(al agregar)*
+│   └── cron/                   index.js: registro de jobs (no corren en development ni test)
 └── test/                       espejo 1:1 de src/ (nunca tests dentro de src/) + guardianes en test/common/
 ```
 
@@ -148,6 +151,7 @@ npx prisma generate
 npx prisma validate
 npm run db:seed         catálogos idempotentes (páginas, permisos, estados)
 npm run db:setup        bdtemplate.sql + migraciones pendientes + seed, a mano
+npm run job -- <nombre> corre un proceso programado una vez (emailOutbox)
 ```
 
 ### Cliente
@@ -179,9 +183,9 @@ Cada proyecto tiene un `.env.template` versionado y un `.env` local que no se ve
 | `CORS_ORIGINS` | Orígenes permitidos, separados por coma | `http://localhost:3000` |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`, `SEED_ADMIN_LASTNAME` | Primer usuario (perfil Administrador) si `tbl_users` está vacía | La contraseña se genera sola en el primer arranque de desarrollo |
 | `LOG_LEVEL` | Nivel de Winston | `http` en desarrollo, `info` en producción |
-| `MAIL_*` | Nodemailer *(al agregar)* | |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Cuenta SMTP de `nodemailer` (DEC-041) | Sin `SMTP_HOST`: modo vista previa, los correos se guardan en `server/logs/mail/` y no salen. Con `SMTP_HOST`, `MAIL_FROM` es obligatorio. `SMTP_PORT` 465 por defecto (`SMTP_SECURE` true) |
 | `NODE_ENV` | `production` en el despliegue | Oculta stacks y mensajes no clasificados; desactiva el aprovisionamiento |
-| `CRON_<JOB>` | Horario de cada tarea programada, en UTC *(al agregar)* | Una variable por job, con valor por defecto en el código |
+| `CRON_<JOB>` | Horario de cada tarea programada, en UTC | Una variable por job, con valor por defecto en el código: `CRON_EMAIL_OUTBOX` (`*/5 * * * *`), `CRON_PASSWORD_RESET_CLEANUP` (`17 * * * *`), `CRON_NOTIFICATION_CLEANUP` (`30 12 * * *`), `CRON_LOT_EXPIRY` (`0 12 * * *`). Un horario inválido hace fallar el arranque |
 
 ### Cliente
 

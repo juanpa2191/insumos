@@ -30,6 +30,7 @@ const INPUT_FIELDS = [
   "tracksExpiry",
   "isSterile",
   "coldChain",
+  "minStock",
   "phfId",
   "ingredients",
   "routeIds",

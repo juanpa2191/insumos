@@ -6,12 +6,8 @@ import { updatePasswordAPI } from 'api/requests/authApi';
 import BaseDialog from 'ui-component/extended/BaseDialog';
 import GenericFormSection from 'ui-component/extended/GenericFormSection';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
+import { NEW_PASSWORD_HELP, NEW_PASSWORD_RULES } from 'utils/passwordRules';
 
-const PASSWORD_RULES = {
-  required: 'La contraseña nueva es requerida.',
-  minLength: { value: 8, message: 'Mínimo 8 caracteres.' },
-  validate: (value) => (/[A-Za-z]/.test(value) && /\d/.test(value)) || 'Debe tener al menos una letra y un número.'
-};
 
 export default function ChangePasswordDialog({ open, onClose }) {
   const methods = useForm({ defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' } });
@@ -33,8 +29,8 @@ export default function ChangePasswordDialog({ open, onClose }) {
       label: 'Contraseña nueva',
       type: 'password',
       autoComplete: 'new-password',
-      rules: PASSWORD_RULES,
-      helperText: 'Mínimo 8 caracteres, con letras y números.'
+      rules: NEW_PASSWORD_RULES,
+      helperText: NEW_PASSWORD_HELP
     },
     {
       name: 'confirmPassword',

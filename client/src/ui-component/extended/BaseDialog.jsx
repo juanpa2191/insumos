@@ -13,6 +13,7 @@ export default function BaseDialog({
   loading = false,
   saving = false,
   submitText = 'Guardar',
+  savingText = 'Guardando…',
   maxWidth = 'sm',
   fullScreenOnMobile = false,
   children,
@@ -61,7 +62,7 @@ export default function BaseDialog({
           </Button>
           {!hideSubmit && (
             <Button type="submit" variant="contained" disabled={loading || saving}>
-              {saving ? 'Guardando…' : submitText}
+              {saving ? savingText : submitText}
             </Button>
           )}
         </DialogActions>
@@ -78,6 +79,7 @@ BaseDialog.propTypes = {
   loading: PropTypes.bool,
   saving: PropTypes.bool,
   submitText: PropTypes.string,
+  savingText: PropTypes.string,
   maxWidth: PropTypes.string,
   fullScreenOnMobile: PropTypes.bool,
   children: PropTypes.node,

@@ -46,7 +46,7 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 303, pag_parent: 300, pag_name: "Ventas", pag_url: "/sales/sales", pag_icon: "PointOfSale", pag_order: 3, pag_type: "item" },
   // 0032_seed_billing_pages_settings.sql
   { pag_id: 600, pag_parent: null, pag_name: "Cobro", pag_url: null, pag_icon: null, pag_order: 30, pag_type: "group" },
-  { pag_id: 601, pag_parent: 600, pag_name: "Cuentas de cobro", pag_url: "/billing/documents", pag_icon: "ReceiptLong", pag_order: 1, pag_type: "item" },
+  { pag_id: 601, pag_parent: 600, pag_name: "Documentos de cobro", pag_url: "/billing/documents", pag_icon: "ReceiptLong", pag_order: 1, pag_type: "item" },
 ]);
 
 /** Permisos de un catálogo del patrón maestro (DEC-020): cinco, con el plural en el nombre. */
@@ -116,9 +116,13 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 504, pag_id: 303, per_key: "sales.sales.cancel", per_name: "Anular ventas" },
   { per_id: 505, pag_id: 303, per_key: "sales.sales.export", per_name: "Exportar ventas" },
   // 0032_seed_billing_pages_settings.sql
-  { per_id: 600, pag_id: 601, per_key: "billing.documents.view", per_name: "Ver cuentas de cobro" },
-  { per_id: 601, pag_id: 601, per_key: "billing.documents.issue", per_name: "Emitir cuentas de cobro" },
-  { per_id: 602, pag_id: 601, per_key: "billing.documents.cancel", per_name: "Anular cuentas de cobro" },
+  { per_id: 600, pag_id: 601, per_key: "billing.documents.view", per_name: "Ver documentos de cobro" },
+  { per_id: 601, pag_id: 601, per_key: "billing.documents.issue", per_name: "Emitir documentos de cobro" },
+  { per_id: 602, pag_id: 601, per_key: "billing.documents.cancel", per_name: "Anular documentos de cobro" },
+  // 0034_seed_billing_email_permission.sql
+  { per_id: 603, pag_id: 601, per_key: "billing.documents.sendEmail", per_name: "Enviar cuentas de cobro por correo" },
+  // 0038_create_billing_notes.sql
+  { per_id: 604, pag_id: 601, per_key: "billing.documents.saveNote", per_name: "Preparar notas crédito y débito" },
 ]);
 
 /** Qué permiso hace visible cada página del menú. */

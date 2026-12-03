@@ -4,13 +4,17 @@ import Loadable from 'ui-component/extended/Loadable';
 import ErrorBoundary from './ErrorBoundary';
 
 const Login = Loadable(lazy(() => import('views/pages/authentication/Login')));
+const ForgotPassword = Loadable(lazy(() => import('views/pages/authentication/ForgotPassword')));
 
 // Rutas públicas, bajo MinimalLayout.
 const AuthenticationRoutes = {
   path: '/',
   element: <MinimalLayout />,
   errorElement: <ErrorBoundary />,
-  children: [{ path: 'login', element: <Login />, handle: { title: 'Iniciar sesión' } }]
+  children: [
+    { path: 'login', element: <Login />, handle: { title: 'Iniciar sesión' } },
+    { path: 'forgot-password', element: <ForgotPassword />, handle: { title: 'Recuperar contraseña' } }
+  ]
 };
 
 export default AuthenticationRoutes;
