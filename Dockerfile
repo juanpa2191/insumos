@@ -30,6 +30,10 @@ RUN apt-get update \
 ENV NODE_ENV=production
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./
+# Lo que `prisma generate` (postinstall) necesita: la config, el schema y loadEnv.js, que la config importa.
+COPY server/prisma.config.js ./
+COPY server/prisma/schema.prisma ./prisma/
+COPY server/src/bootstrap/loadEnv.js ./src/bootstrap/
 # --include=dev: el CLI de Prisma (dependencia de desarrollo) corre `prisma generate` en el
 # postinstall. prisma.config.js lee DATABASE_URL; generate no se conecta, basta un valor de relleno.
 RUN DATABASE_URL=mysql://build:build@localhost:3306/build npm ci --include=dev --no-audit --no-fund \
