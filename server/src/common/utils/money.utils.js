@@ -113,3 +113,16 @@ export const variationPercent = (previous, current) => {
   if (base.lessThanOrEqualTo(0)) return null;
   return toPercent(toDecimal(current).dividedBy(base).minus(1).times(HUNDRED));
 };
+
+// — Tablero de ventas (docs/specs/SPEC_TABLERO.md) —
+
+/** Parte de un total, en %: parte / total × 100, a 2 decimales. Null si el total no es positivo. */
+export const sharePercent = (part, whole) => {
+  if (part === null || part === undefined || whole === null || whole === undefined) return null;
+  const base = toDecimal(whole);
+  if (base.lessThanOrEqualTo(0)) return null;
+  return toPercent(toDecimal(part).dividedBy(base).times(HUNDRED));
+};
+
+/** Importe promedio: importe / cantidad de documentos, redondeado una vez. Null sin documentos. */
+export const averageMoney = (amount, count) => (count > 0 ? toMoney(toDecimal(amount ?? 0).dividedBy(new Decimal(String(count)))) : null);

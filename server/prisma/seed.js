@@ -61,6 +61,7 @@ const masterPermissions = (base, pagId, module, plural) => [
 /** per_key coincide con la ruta en PERMISSIONS; pag_id, la página donde se administra. */
 export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 1, pag_id: 2, per_key: "app.dashboard.view", per_name: "Ver inicio" },
+  { per_id: 4, pag_id: 2, per_key: "app.dashboard.sales", per_name: "Ver indicadores de ventas" },
   { per_id: 10, pag_id: 11, per_key: "security.users.view", per_name: "Ver usuarios" },
   { per_id: 11, pag_id: 11, per_key: "security.users.create", per_name: "Crear usuarios" },
   { per_id: 12, pag_id: 11, per_key: "security.users.edit", per_name: "Editar usuarios" },

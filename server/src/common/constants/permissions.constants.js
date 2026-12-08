@@ -8,7 +8,7 @@
 
 export const PERMISSIONS = Object.freeze({
   app: Object.freeze({
-    dashboard: Object.freeze({ view: 1 }),
+    dashboard: Object.freeze({ view: 1, sales: 4 }),
     settings: Object.freeze({ view: 2, edit: 3 }),
   }),
   // Catálogos del dominio (DEC-039, docs/specs/SPEC_CATALOGO_PRODUCTOS.md).

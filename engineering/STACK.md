@@ -57,7 +57,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Formularios | `react-hook-form` 7 |
 | Avisos | `react-toastify` 11 |
 | Tiempo real | `socket.io-client` 4 (`contexts/SocketContext.jsx`); `ws` fijado a 8.23.1 con `overrides` (la de `engine.io-client` tiene un aviso alto de `npm audit`) |
-| Gráficos | `react-apexcharts` *(al agregar)* |
+| Gráficos | `react-apexcharts` 2 + `apexcharts` 8 (tablero del inicio, [SPEC_TABLERO](../docs/specs/SPEC_TABLERO.md)). Se carga aparte, después de las cifras (`React.lazy` en `views/dashboard/components/BarChart.jsx`); los colores salen de `hooks/useSchemePalette.js` |
 | Fechas | `date-fns` 4 |
 | Códigos de barras | `@zxing/browser` 0.2 + `@zxing/library` 0.23: lectura con la cámara (EAN, UPC, Code 128, DataMatrix, QR). Se carga solo al abrir la cámara ([SPEC_COMPRAS](../docs/specs/SPEC_COMPRAS.md)); el iPhone no lee códigos de forma nativa en el navegador |
 | PWA | `vite-plugin-pwa` 1 (desarrollo; Workbox `generateSW`): manifest y `sw.js` en el build, solo la cáscara en caché ([DEC-042](decisiones/DEC-042-pwa-solo-cascara.md)); íconos en `public/images/` generados una vez desde `logo.svg` con `npx @vite-pwa/assets-generator --preset minimal-2023` |

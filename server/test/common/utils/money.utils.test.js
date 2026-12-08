@@ -1,4 +1,5 @@
 import {
+  averageMoney,
   isPercentInRange,
   isProfitPercentInRange,
   markupFromPrice,
@@ -7,6 +8,7 @@ import {
   PERCENT_PATTERN,
   percentText,
   priceFromMarkup,
+  sharePercent,
   PROFIT_PERCENT_PATTERN,
   toMoney,
   weightedUnitCost,
@@ -90,5 +92,21 @@ describe("precio y porcentaje de ganancia (SPEC_PRECIO_GANANCIA)", () => {
     expect(isProfitPercentInRange("-100")).toBe(false);
     expect(PROFIT_PERCENT_PATTERN.test("-3.5")).toBe(true);
     expect(PROFIT_PERCENT_PATTERN.test("1000")).toBe(false);
+  });
+});
+
+describe("tablero de ventas (SPEC_TABLERO)", () => {
+  it("sharePercent: parte del total a 2 decimales; sin total positivo es nulo", () => {
+    expect(sharePercent("25", "200").toFixed(2)).toBe("12.50");
+    expect(sharePercent("1", "3").toFixed(2)).toBe("33.33");
+    expect(sharePercent("-10", "100").toFixed(2)).toBe("-10.00");
+    expect(sharePercent("1", "0")).toBeNull();
+    expect(sharePercent(null, "10")).toBeNull();
+  });
+
+  it("averageMoney: redondea una vez, medio hacia arriba; sin documentos es nulo", () => {
+    expect(averageMoney("100", 3).toFixed(2)).toBe("33.33");
+    expect(averageMoney("0.05", 2).toFixed(2)).toBe("0.03");
+    expect(averageMoney("100", 0)).toBeNull();
   });
 });
