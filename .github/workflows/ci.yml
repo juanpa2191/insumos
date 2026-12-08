@@ -1,3 +1,6 @@
+# Integración y despliegue continuos. Despliegue (DEC-043): un push a main que pasa los tres
+# jobs se publica en Railway (job "deploy").
+#
 # Integración continua (DEC-030): en cada push y PR a main y develop valida
 # que el servidor pase el lint (DEC-032) y sus tests, y que el cliente pase el
 # lint y compile. Cada job publica un resumen con gráficos en la página de la
@@ -16,10 +19,11 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
-# Un push nuevo a la misma rama o PR cancela la ejecución anterior.
+# Un push nuevo a la misma rama o PR cancela la ejecución anterior, salvo en main: allí la
+# ejecución puede estar desplegando y se deja terminar (DEC-043).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -173,3 +177,56 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: .
         run: node .github/scripts/ci-summary.mjs client --eslint "$RUNNER_TEMP/eslint-client.json" --dist client/dist
+
+  # Despliegue continuo (DEC-043): solo un push a main, y solo si la BD, el servidor y el
+  # cliente pasaron. Sube el código a Railway con su CLI; Railway construye el Dockerfile,
+  # aplica las migraciones pendientes (preDeployCommand de railway.json) y cambia de versión
+  # solo si /api/app/health responde 200. Si algo falla, queda la versión anterior.
+  # Necesita en GitHub (entorno production): el secreto RAILWAY_TOKEN (token del proyecto,
+  # entorno production) y las variables RAILWAY_PROJECT_ID y RAILWAY_SERVICE (nombre del
+  # servicio de la app). Proyecto y entorno van explícitos: el CLI nunca crea uno nuevo.
+  deploy:
+    name: Despliegue · Railway
+    needs: [database, server, client]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # Un despliegue a la vez; uno nuevo espera al anterior en lugar de cortarlo.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: server/package.json
+
+      - name: Revisar configuración
+        run: |
+          missing=0
+          [ -n "$RAILWAY_TOKEN" ] || { echo "::error::Falta el secreto RAILWAY_TOKEN en GitHub (Settings → Environments → production)."; missing=1; }
+          [ -n "$RAILWAY_PROJECT_ID" ] || { echo "::error::Falta la variable RAILWAY_PROJECT_ID en GitHub (Settings → Environments → production)."; missing=1; }
+          [ -n "$RAILWAY_SERVICE" ] || { echo "::error::Falta la variable RAILWAY_SERVICE en GitHub (Settings → Environments → production)."; missing=1; }
+          exit $missing
+
+      # --ci: muestra el log del build y termina con su resultado. El pre-deploy y el health
+      # check siguen en Railway: su resultado se ve en la pestaña Deployments del servicio.
+      - name: Desplegar en Railway
+        run: npx --yes @railway/cli@5.78.0 up --ci --project "$RAILWAY_PROJECT_ID" --environment production --service "$RAILWAY_SERVICE"
+
+      - name: Resumen
+        if: ${{ !cancelled() }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "### Despliegue ✅" >> "$GITHUB_STEP_SUMMARY"
+            echo "Commit \`${GITHUB_SHA::7}\` construido en Railway. Migraciones y health check: pestaña Deployments del servicio." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Despliegue ❌" >> "$GITHUB_STEP_SUMMARY"
+            echo "El build en Railway falló: sigue en línea la versión anterior. Detalle en el log del paso." >> "$GITHUB_STEP_SUMMARY"
+          fi

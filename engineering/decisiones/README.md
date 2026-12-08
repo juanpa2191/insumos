@@ -67,3 +67,4 @@ Desde `DEC-037`.
 | [DEC-040](DEC-040-opciones-filtros-segun-datos.md) | 2026-12-01 | Desplegables de filtro con los valores que hay en los datos, dependientes entre sí | Obligatoria | — |
 | [DEC-041](DEC-041-bandeja-salida-correo.md) | 2026-12-02 | El correo de negocio se encola en la transacción y se envía después del commit | Obligatoria | 0004 |
 | [DEC-042](DEC-042-pwa-solo-cascara.md) | 2026-12-02 | PWA: el service worker solo guarda la cáscara (sin respuestas de `/api`) y se actualiza con aviso | Obligatoria | — |
+| [DEC-043](DEC-043-despliegue-railway.md) | 2026-12-07 | Despliegue continuo en Railway desde el CI: un servicio con API y SPA, migraciones en el pre-deploy | Obligatoria | — |

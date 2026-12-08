@@ -1,0 +1,7 @@
+# Lo que `railway up` no sube a Railway (además de lo de .gitignore). DEC-043.
+# docs/ trae datos reales de clientes y compras: nunca sale del repositorio.
+docs/
+engineering/
+graphify-out/
+.github/
+.claude/

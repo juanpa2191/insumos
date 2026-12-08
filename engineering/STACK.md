@@ -42,7 +42,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Ids | `crypto.randomUUID` de Node; `uuid` 11 instalado |
 | Tests | `jest` 29 (ESM con `--experimental-vm-modules`), `supertest` opcional *(al agregar)* |
 | Lint | `eslint` 9 + `@eslint/js` recommended + `eslint-plugin-sonarjs` 4 (advertencias) |
-| Procesos | PM2 (`ecosystem.config.cjs`) *(al desplegar)* |
+| Procesos | Contenedor en Railway (`Dockerfile`, `railway.json`, [DEC-043](decisiones/DEC-043-despliegue-railway.md)) |
 
 ### Cliente (`client/`)
 
@@ -218,10 +218,53 @@ Sin `client/.env`, el cliente usa los valores por defecto de `.env.template`.
 | Code smells | `eslint-plugin-sonarjs` como advertencias ([DEC-034](decisiones/DEC-034-code-smells-sonarjs.md)) | Igual |
 | Nombres de archivo | camelCase con sufijo de capa (`users.service.js`, `money.utils.js`) | Componentes, páginas y contextos en PascalCase; hooks, utils y API en camelCase ([DEC-031](decisiones/DEC-031-mayusculas-nombres-archivo.md)) |
 
-## Despliegue de referencia
+## Despliegue
 
-- Servidor Linux con PM2 (`TZ` de la zona local solo para el proceso; la BD va en UTC, [DEC-009](decisiones/DEC-009-zona-horaria-utc.md)).
-- El servidor Express sirve también el build de la SPA (`client/dist/`, si existe) y un fallback para rutas del cliente. Una ruta `/api/*` inexistente responde 404 JSON, nunca el HTML de la SPA.
-- **HTTPS obligatorio** delante del servidor: sin él la PWA no se instala ni recibe push.
-- `GET /api/app/health` pública para el monitor ([DEC-030](decisiones/DEC-030-ci-health-check.md)).
-- En producción nunca se corre `prisma db pull` ni `prisma migrate`: se aplican las migraciones pendientes con respaldo previo y se despliega el código.
+En **Railway**, desde el CI ([DEC-043](decisiones/DEC-043-despliegue-railway.md)): un push a `main` con el CI en verde construye el `Dockerfile` (API + SPA), aplica las migraciones pendientes (`railway.json`, pre-deploy `npm run db:setup`) y cambia de versión solo si `/api/app/health` responde 200.
+
+- Un solo servicio de Node con la API y la SPA (mismo dominio: cookies `strict`, sin CORS) y un servicio MySQL de Railway por la red privada.
+- Railway da el dominio con **HTTPS**, obligatorio para instalar la PWA, recibir push y usar la cámara.
+- En producción nunca se corre `prisma db pull` ni `prisma migrate`. Las migraciones las aplica el pre-deploy; el respaldo previo son los respaldos del volumen de MySQL.
+- `TZ` sin definir: el contenedor corre en UTC (pendiente en `PROJECT_STATE.md`; la BD siempre en UTC, [DEC-009](decisiones/DEC-009-zona-horaria-utc.md)).
+- `server/logs/` no persiste entre despliegues: los logs se leen en la consola de Railway.
+
+### Primera puesta en marcha (una sola vez)
+
+**1. Proyecto en Railway** (railway.com):
+
+1. *New Project* → *Empty project*. Llamarlo, por ejemplo, `insumos-medicos`.
+2. En el lienzo: *Create* → *Database* → **MySQL**. Railway crea el servicio `MySQL` con su volumen.
+3. *Create* → **Empty Service**. Llamarlo `app`. **No conectarle el repositorio de GitHub**: el único camino a producción es el CI.
+4. En el servicio `MySQL`: activar los respaldos programados del volumen (pestaña *Backups*) si el plan lo permite. Es el respaldo previo de las migraciones (DEC-035).
+
+**2. Variables del servicio `app`** (pestaña *Variables*):
+
+| Variable | Valor |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | `${{MySQL.MYSQL_URL}}?allowPublicKeyRetrieval=true` (referencia al servicio MySQL por la red privada) |
+| `JWT_SECRET` | Generado: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `APP_NAME` | `insumos-medicos` |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Correo y contraseña (mínimo 8) del primer administrador. Solo se usan con la tabla de usuarios vacía |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` en `server/`. **No cambiarlas después**: anulan las suscripciones push |
+| `VAPID_SUBJECT` | `mailto:<correo de la empresa>` |
+| `SMTP_*`, `MAIL_FROM` | Cuando haya cuenta de correo. Sin ellas, enviar una cuenta de cobro responde 503 |
+
+`PORT` la pone Railway. Las demás opcionales están en `server/.env.template`.
+
+**3. Dominio:** servicio `app` → *Settings* → *Networking* → *Generate Domain*.
+
+**4. Token y datos para GitHub:**
+
+1. Railway → *Project Settings* → *Tokens* → crear un token del entorno `production`. Copiar el **token** y el **Project ID** (*Project Settings* → *General*).
+2. GitHub → repositorio → *Settings* → *Environments* → *New environment* `production`:
+   - Secreto `RAILWAY_TOKEN`: el token.
+   - Variables `RAILWAY_PROJECT_ID` (el Project ID) y `RAILWAY_SERVICE` (`app`).
+
+**5. Primer despliegue:** push a `main`. En *Actions* se ven los cuatro jobs; el de despliegue muestra el build de Railway. En Railway, pestaña *Deployments* del servicio `app`: el pre-deploy crea las tablas, carga los catálogos y crea el administrador. Luego abrir el dominio, entrar con el administrador, cambiar su contraseña y borrar `SEED_ADMIN_PASSWORD` de las variables.
+
+**6. Datos:** la BD de producción empieza solo con los catálogos del seed. Los parámetros de la empresa, el logo, la firma y el QR se cargan desde la pantalla de parámetros.
+
+### Cada cambio después
+
+Push a `main` (o PR fusionado) → CI → despliegue. Si un job del CI falla, no se despliega. Si falla el build, una migración o el health check, sigue la versión anterior. Una variable de entorno nueva se agrega en Railway **antes** del push que la usa.

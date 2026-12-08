@@ -24,4 +24,4 @@
 
 - **Columna nueva:** migración, aplicarla en desarrollo, `db pull` y `prisma generate`, en el mismo commit que el código.
 - **Eliminar una columna:** primero el código que ya no la usa; en otro despliegue, la migración y `db pull`.
-- En producción nunca `db pull` ni `migrate`: se aplican las migraciones pendientes con respaldo previo y se despliega el código.
+- En producción nunca `db pull` ni `migrate`: se aplican las migraciones pendientes con respaldo previo y se despliega el código. En Railway las aplica el pre-deploy, y el respaldo son los del volumen de MySQL ([DEC-043](DEC-043-despliegue-railway.md)).

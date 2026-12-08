@@ -31,9 +31,6 @@ const fillGeneratedSecrets = (content) =>
     .join("\n");
 
 const createEnvFromTemplate = () => {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Falta server/.env. En producción se crea a mano; nunca se genera.");
-  }
   if (!fs.existsSync(TEMPLATE_PATH)) {
     throw new Error("Falta server/.env.template: no se puede crear server/.env.");
   }
@@ -76,7 +73,11 @@ const ensureVapidKeys = () => {
 };
 
 // En tests el entorno lo fija test/helpers/setupEnv.js: no se crea ni se lee .env.
-if (process.env.NODE_ENV !== "test") {
+// En producción las variables llegan del entorno del proceso (Railway, DEC-043) o de un server/.env
+// hecho a mano: nunca se genera, y lo que falte lo rechaza env.config.js al arrancar.
+if (process.env.NODE_ENV === "production") {
+  if (fs.existsSync(ENV_PATH)) dotenv.config({ path: ENV_PATH, quiet: true });
+} else if (process.env.NODE_ENV !== "test") {
   if (!fs.existsSync(ENV_PATH)) createEnvFromTemplate();
   ensureVapidKeys();
   dotenv.config({ path: ENV_PATH, quiet: true });

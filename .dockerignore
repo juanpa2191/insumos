@@ -1,0 +1,25 @@
+# Lo que no entra a la imagen (Dockerfile, DEC-043). Las dependencias y el build se hacen dentro.
+**/node_modules
+**/dist
+**/coverage
+**/logs
+**/*.log
+
+# Secretos: en producción las variables llegan del entorno de Railway.
+**/.env
+**/.env.*
+!**/.env.template
+*.pem
+*.key
+
+# Lo que el servidor no usa en ejecución. docs/ trae datos reales de clientes y compras.
+.git
+.github
+docs
+engineering
+graphify-out
+scripts
+.claude
+.vscode
+.idea
+**/test

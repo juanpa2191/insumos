@@ -10,6 +10,7 @@ En cada push y PR a las ramas principales (`main`, `develop`), y a mano ([DEC-03
 | --- | --- | --- |
 | Servidor | `npm ci` → `npm audit` → `prisma validate` → `npm run lint` → `npm test` → resumen | El lock no coincide con `package.json`, hay una vulnerabilidad alta o crítica, el schema es inválido, hay errores de lint o un test falla |
 | Cliente | `npm ci` → `npm audit` → `npm run lint` → `npm run build` → resumen | Una vulnerabilidad alta o crítica, errores de lint (no avisos) o el build falla (por ejemplo, un import con otras mayúsculas en Linux) |
+| Despliegue | Solo en un push a `main` con los tres jobs en verde: `railway up` → build del `Dockerfile` → migraciones en el pre-deploy → health check ([DEC-043](../decisiones/DEC-043-despliegue-railway.md)) | Falta el token o las variables de Railway en GitHub, o falla el build en Railway |
 | Base de datos | MySQL 8.0 vacío y temporal → `bdtemplate.sql` + todas las migraciones en orden → deriva de `schema.prisma` → resumen | Una migración no aplica sobre una BD nueva, se agregó una migración sin `db pull`, o se editó `schema.prisma` sin migración ([DEC-035](../decisiones/DEC-035-ci-migraciones-prisma.md)) |
 
 Node, el del campo `volta` de cada `package.json`. El CI no tiene credenciales de desarrollo ni de producción.

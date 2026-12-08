@@ -2,7 +2,7 @@
 
 > Se actualiza cuando un cambio altera lo que está hecho, lo que falta o lo que está pendiente de decidir. No es un README: el detalle está en los documentos enlazados.
 
-**Última actualización:** 2026-12-07.
+**Última actualización:** 2026-12-07 (CD).
 
 ## En una línea
 
@@ -47,7 +47,8 @@ Verificado en el código, con tests unitarios y en vivo contra MySQL 26.7 (2026-
 | Notificaciones push | Web Push con `web-push` (`common/services/push.service.js`): cada aviso de la campana sale también como aviso del sistema, después del commit y sin esperar, a los navegadores suscritos del destinatario con la sesión viva; contenido completo cifrado; 404/410 borra la suscripción. `tbl_push_subscriptions` cuelga de la sesión (`ON DELETE CASCADE`: cerrar sesión o cambiar la contraseña la borra); endpoint solo de servicios de push conocidos (SSRF); tope de 10 por usuario. Interruptor "Avisos en este dispositivo" en el panel de la campana; `client/public/push-sw.js`. Claves VAPID generadas solas en desarrollo; en producción, a mano. Probado en vivo por API el 2026-12-02 (incluido un envío real a FCM); **falta la prueba en un navegador real**; la PWA ya carga `push-sw.js` (DEC-042) | [Desglose](../docs/specs/DESGLOSE_NOTIFICACIONES_ETAPA_F.md), [`SPEC_PWA`](../docs/specs/SPEC_PWA.md) |
 | PWA | La app se instala (Chrome, Edge; Safari con "Agregar a inicio") y abre a pantalla completa con su nombre e íconos. `vite-plugin-pwa` genera `sw.js` y el manifest en el build. El service worker guarda **solo los archivos de la app**, nunca respuestas de `/api` ni `/socket.io` (DEC-042), y carga `push-sw.js` (push) con `importScripts`. Versión nueva con el aviso "Actualizar": nunca recarga sola. Aviso "Sin conexión" arriba del contenido. El servidor sirve `sw.js`, `manifest.webmanifest` y `push-sw.js` con `no-cache`. En desarrollo no hay service worker; el build se prueba con `npm run preview` en el puerto 3001. **En producción, instalar exige HTTPS**. Verificado con lint, build y tests; `sw.js` generado revisado; `preview` con proxy y encabezados de caché probados por HTTP el 2026-12-02. Probado en el navegador por el usuario el 2026-12-03: service worker activo, manifest sin errores, instalación y navegación, modo sin conexión con su aviso, aviso de versión nueva sin recarga automática, Cache storage sin `/api`, vista a 360 px e instalación en un teléfono Android por `chrome://inspect`. Sin probar: iPhone | [Propuesta](../docs/specs/SPEC_PWA.md), [desglose](../docs/specs/DESGLOSE_PWA.md), DEC-042 |
 | Tests | Servidor: 63 suites, 588 tests (incluye guardianes de arquitectura, mayúsculas, punto flotante, fichas DEC y catálogos contra migraciones) | [`TESTING_STANDARD`](standards/TESTING_STANDARD.md) |
-| CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`) | DEC-030, DEC-035 |
+| CI | Lint, tests, build, BD armada con el aprovisionador y deriva de Prisma (`.github/workflows/ci.yml`). Override de `unzipper` 0.12.5 para que pase `npm audit` (2026-12-07) | DEC-030, DEC-035 |
+| Despliegue (CD) | Railway desde el CI: job `deploy` en un push a `main` con el CI en verde; `Dockerfile` con API y SPA en un solo servicio; MySQL de Railway; migraciones en el pre-deploy; cambio de versión con el health check. Producción lee las variables del entorno, sin `server/.env`. Verificado en local el 2026-12-07: YAML válido, opciones del CLI de Railway, arranque de producción sin `.env`. **Falta la primera puesta en marcha** (cuentas, variables y token; STACK.md, "Despliegue"): ni la imagen ni el job se han corrido todavía | DEC-043 |
 
 ## Parcial
 
