@@ -28,7 +28,15 @@ export const createApp = () => {
   // Detrás de un proxy (nginx), req.ip debe ser la IP del cliente para el rate limit y la bitácora.
   app.set("trust proxy", 1);
 
-  app.use(helmet());
+  // CSP de helmet por defecto, más blob: en img-src: la vista previa del logo, la firma y el QR de pago
+  // (Parámetros) se muestra con URL.createObjectURL sobre la imagen que llega por la API con la sesión.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { "img-src": ["'self'", "data:", "blob:"] },
+      },
+    }),
+  );
   app.use(httpLogger);
   app.use(cors(corsOptions));
   app.use(express.json({ limit: "1mb" }));
