@@ -37,7 +37,7 @@ function SidebarContent({ menu, collapsed, onNavigate }) {
           flexShrink: 0
         }}
       >
-        <Box component="img" src="/images/logo.svg" alt="" sx={{ width: 30 }} />
+        <Box component="img" src="/images/logo.png" alt="" sx={{ width: 30 }} />
         {!collapsed && (
           <Typography variant="h5" component="span" sx={{ fontWeight: 600 }}>
             {APP_NAME}

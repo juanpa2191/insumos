@@ -27,6 +27,7 @@ import { fDateOnly, fDateTime } from 'utils/formatDate';
 import { fMoneyText, fPercentText } from 'utils/formatMoney';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
+import { identityText } from 'utils/lotIdentity';
 import CancelPurchaseDialog from './CancelPurchaseDialog';
 import PurchaseStateChip from './PurchaseStateChip';
 
@@ -172,6 +173,11 @@ const PurchaseDetailDialog = forwardRef(function PurchaseDetailDialog({ onChange
                         {fMoneyText(line.total)}
                       </Typography>
                     </Stack>
+                    {identityText(line) && (
+                      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+                        {identityText(line)}
+                      </Typography>
+                    )}
                     {line.serials.length > 0 && (
                       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
                         {line.serials.map((s) => (

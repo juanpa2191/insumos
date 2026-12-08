@@ -26,12 +26,19 @@ const saleLine = (overrides = {}) => ({
     prd_code: "35",
     prd_name: "OMEPRAZOL SÓDICO PARA INYECCIÓN 40MG",
     prd_description: "POLVO LIOFILIZADO",
-    prd_sanitary_registration: "2023M-0021105",
+    // El producto tiene hoy otro registro y otro laboratorio: la cuenta imprime los del lote vendido.
+    prd_sanitary_registration: "2019M-0000001-R1",
     prd_tracks_expiry: true,
+    tbl_laboratories: { lab_name: "OTRO LABORATORIO" },
+    tbl_brands: null,
+  },
+  tbl_inventory_lots: {
+    lot_number: "NP-4102-A",
+    lot_expiry_date: new Date("2026-05-30T00:00:00.000Z"),
+    lot_sanitary_registration: "2023M-0021105",
     tbl_laboratories: { lab_name: "SEVEN PHARMA" },
     tbl_brands: null,
   },
-  tbl_inventory_lots: { lot_number: "NP-4102-A", lot_expiry_date: new Date("2026-05-30T00:00:00.000Z") },
   ...overrides,
 });
 

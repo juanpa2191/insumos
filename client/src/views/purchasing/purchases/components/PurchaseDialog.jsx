@@ -27,6 +27,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import { suppliersApi } from 'api/requests/suppliersApi';
+import { brandsApi } from 'api/requests/brandsApi';
+import { laboratoriesApi } from 'api/requests/laboratoriesApi';
 import { getProductByBarcodeAPI } from 'api/requests/productsApi';
 import {
   calculatePurchaseAPI,
@@ -45,7 +47,7 @@ import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 import DateField from 'ui-component/forms/DateField';
 import FormSection from 'ui-component/forms/FormSection';
 import { todayDateOnly } from 'utils/dateValue';
-import { INVOICE, isRateInRange, lineFromDetail, lineFromProduct, MONEY, toPayload } from '../purchaseOptions';
+import { identityOf, INVOICE, isRateInRange, lineFromDetail, lineFromProduct, MONEY, toPayload } from '../purchaseOptions';
 import AssignBarcodeDialog from './AssignBarcodeDialog';
 import ProductSearch from './ProductSearch';
 import SupplierDialog from 'views/partners/suppliers/components/SupplierDialog';
@@ -93,6 +95,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   const costCache = useRef(new Map());
   const lotsCache = useRef(new Map());
   const [lotsByProduct, setLotsByProduct] = useState({});
+  // Marcas y laboratorios activos para la línea (los del lote o el producto, aunque estén inactivos, los agrega la línea).
+  const [catalogs, setCatalogs] = useState({ brands: [], laboratories: [] });
   const scanner = useRef(null);
   const methods = useForm({ defaultValues: EMPTY });
   const { control, getValues, setValue, watch } = methods;
@@ -139,7 +143,10 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     setOpen(true);
     setLoading(true);
     try {
-      await load();
+      const catalogsLoaded = Promise.all([brandsApi.select(), laboratoriesApi.select()]).then(([brands, laboratories]) =>
+        setCatalogs({ brands: brands.data, laboratories: laboratories.data })
+      );
+      await Promise.all([load(), catalogsLoaded]);
     } catch (err) {
       showError(apiErrorMessage(err, 'No se pudo cargar la compra.'));
       setOpen(false);
@@ -214,14 +221,16 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   const lotProposal = async (product, scanned) => {
     if (!product.tracksLot && !product.tracksExpiry) return {};
     const lots = await productLots(product.prdId ?? product.value);
+    // Un lote ya recibido trae también su marca, laboratorio y registro (no cambian: DESGLOSE_LOTE_MARCA_REGISTRO).
     if (scanned.lotNumber) {
       const known = lots.find((l) => sameLot(l.lotNumber, scanned.lotNumber));
-      return { lotNumber: scanned.lotNumber, expiryDate: scanned.expiryDate || (known?.expiryDate ?? '') };
+      return { lotNumber: scanned.lotNumber, expiryDate: scanned.expiryDate || (known?.expiryDate ?? ''), ...(known ? identityOf(known) : {}) };
     }
-    const last = lots[0];
+    const last = product.tracksLot ? lots[0] : null;
     return {
-      lotNumber: product.tracksLot ? (last?.lotNumber ?? '') : '',
-      expiryDate: scanned.expiryDate || (product.tracksExpiry ? (last?.expiryDate ?? '') : '')
+      lotNumber: last?.lotNumber ?? '',
+      expiryDate: scanned.expiryDate || (product.tracksExpiry ? (last?.expiryDate ?? '') : ''),
+      ...(last ? identityOf(last) : {})
     };
   };
 
@@ -507,7 +516,14 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
               </Stack>
 
               <Box sx={{ order: { lg: 1 }, minWidth: 0 }}>
-                <PurchaseLines fieldArray={lines} amounts={amounts} lotsByProduct={lotsByProduct} highlight={highlight} canEditPrice={canEditPrice} />
+                <PurchaseLines
+                  fieldArray={lines}
+                  amounts={amounts}
+                  lotsByProduct={lotsByProduct}
+                  catalogs={catalogs}
+                  highlight={highlight}
+                  canEditPrice={canEditPrice}
+                />
               </Box>
             </Box>
           </FormProvider>

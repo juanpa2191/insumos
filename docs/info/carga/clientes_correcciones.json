@@ -1,0 +1,116 @@
+{
+  "_fuente": "Datos que dio el usuario el 2026-12-07 para las filas de clientes.csv que no se cargaron. Lo usa server/scripts/importCustomers.js.",
+  "filas": {
+    "33": {
+      "document": {
+        "idtId": 2,
+        "number": "1036647431"
+      }
+    },
+    "41": {
+      "document": {
+        "idtId": 2,
+        "number": "43092515"
+      },
+      "note": "su cédula es el NIT 43.092.515-1 de CIMEVET (fila 21), y su teléfono el de CIMEVET S.A.S. (fila 27)"
+    },
+    "49": {
+      "document": {
+        "idtId": 2,
+        "number": "1040759050"
+      }
+    },
+    "57": {
+      "document": {
+        "idtId": 2,
+        "number": "1020419360"
+      },
+      "tradeName": "ZOOMED"
+    },
+    "84": {
+      "skip": "es el cliente CENTRO VETERINARIO SALVANDO HUELLAS S.A.S (NIT 901545034-8, fila 31): se le pone de solicitante"
+    },
+    "86": {
+      "skip": "es el cliente VALVET (CC 1.036.953.538, fila 124), ya cargado"
+    },
+    "113": {
+      "skip": "es el cliente CLINICA MOTITAS Y BIGOTES (NIT 43.605.336-3, fila 64), ya cargado"
+    },
+    "117": {
+      "document": {
+        "idtId": 2,
+        "number": "1017247262"
+      }
+    },
+    "122": {
+      "skip": "PREVET (encargado DIEGO BEDOYA) no tiene documento"
+    },
+    "129": {
+      "document": {
+        "idtId": 2,
+        "number": "71270498"
+      },
+      "businessName": "EDISSON ANDRES GARCES CORREA",
+      "tradeName": "CENTRO VETERINARIO PREMÉDICA",
+      "note": "el archivo decía 712.700.498"
+    },
+    "132": {
+      "skip": "es el cliente CENTRO VETERINARIO PREMÉDICA (fila 129): se le corrige la cédula a 71.270.498"
+    },
+    "136": {
+      "document": {
+        "idtId": 1,
+        "number": "71687402"
+      },
+      "contactName": "DOCTOR FRANCISCO RODRIGUEZ",
+      "munId": 5088
+    },
+    "137": {
+      "skip": "GERMÁN JARAMILLO (CENTRO VETERINARIO ANIMAUX) no tiene documento"
+    },
+    "147": {
+      "skip": "es el cliente SARA OCHOA MONTOYA (CC 1035917211, fila 130), ya cargado"
+    },
+    "156": {
+      "document": {
+        "idtId": 2,
+        "number": "42793782"
+      }
+    },
+    "164": {
+      "document": {
+        "idtId": 2,
+        "number": "10377627292"
+      },
+      "businessName": "KAREN BETANCOURT",
+      "note": "cédula por confirmar: el número del archivo tiene 11 dígitos"
+    },
+    "199": {
+      "skip": "es el cliente MERCAMASCOTAS (CC 98.761.214, fila 105), ya cargado"
+    }
+  },
+  "cambios": [
+    {
+      "cliente": {
+        "idtId": 2,
+        "number": "712700498"
+      },
+      "set": {
+        "documentNumber": "71270498",
+        "businessName": "EDISSON ANDRES GARCES CORREA",
+        "tradeName": "CENTRO VETERINARIO PREMÉDICA"
+      },
+      "note": "cédula corregida: el archivo decía 712.700.498 (fila 129); compras también a nombre de EDISSON ANDRES GARCES CORREA (fila 132)"
+    },
+    {
+      "cliente": {
+        "idtId": 1,
+        "number": "901545034"
+      },
+      "set": {
+        "contactName": "JULIANA CALLE SALDARRIAGA"
+      },
+      "note": "compras anteriores a nombre de JULIANA CALLE SALDARRIAGA (fila 84): CALLE 36 CL 10 B 17, tel. (57604) 2689000"
+    }
+  ]
+}

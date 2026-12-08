@@ -43,7 +43,7 @@ import { fMoneyText } from 'utils/formatMoney';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 import CustomerDialog from 'views/partners/customers/components/CustomerDialog';
-import { allocateFefo, lineFromDetail, lineFromProduct, MONEY, quantityOf, toPayload } from '../saleOptions';
+import { allocateFefo, lineFromDetail, lineFromProduct, MONEY, quantityOf, takenByLot, toPayload } from '../saleOptions';
 import SaleLines from './SaleLines';
 import SaleProductSearch from './SaleProductSearch';
 
@@ -60,16 +60,6 @@ const customerDraft = (typed) => {
 };
 
 const sameLot = (a, b) => (a ?? '').trim().toUpperCase() === (b ?? '').trim().toUpperCase();
-
-/** Unidades que las líneas (menos la indicada) ya toman de cada lote. */
-const takenByLot = (lines, exceptIndex = -1) => {
-  const taken = new Map();
-  lines.forEach((line, i) => {
-    if (i === exceptIndex || !line.lotId) return;
-    taken.set(line.lotId, (taken.get(line.lotId) ?? 0) + quantityOf(line));
-  });
-  return taken;
-};
 
 /** Líneas con datos completos para la vista previa de importes; las demás cuentan como 0. */
 const previewLines = (lines) =>
@@ -100,6 +90,7 @@ const SaleDialog = forwardRef(function SaleDialog({ onSaved }, ref) {
   const lines = useFieldArray({ control, name: 'lines', keyName: 'fieldId' });
   const [salId, cusId, saleDate] = watch(['salId', 'cusId', 'saleDate']);
   const watchedLines = watch('lines');
+  const takenLots = takenByLot(watchedLines ?? []);
   const previewKey = JSON.stringify(previewLines(watchedLines ?? []));
 
   const canDispatch = canDo('sales.sales.dispatch');
@@ -298,7 +289,10 @@ const SaleDialog = forwardRef(function SaleDialog({ onSaved }, ref) {
       return true;
     }
     let preferred = null;
-    if (scanned.lotNumber) {
+    if (scanned.lotId) {
+      preferred = lots.find((l) => l.lotId === scanned.lotId && l.sellable) ?? null;
+      if (!preferred) showError(`El lote elegido de ${product.code} ya no tiene existencia vendible: se usa el que vence primero.`);
+    } else if (scanned.lotNumber) {
       preferred = lots.find((l) => sameLot(l.lotNumber, scanned.lotNumber)) ?? null;
       if (!preferred) showError(`El lote ${scanned.lotNumber} de ${product.code} no tiene existencia: se usa el que vence primero.`);
       else if (!preferred.sellable) {
@@ -334,7 +328,8 @@ const SaleDialog = forwardRef(function SaleDialog({ onSaved }, ref) {
 
   const onPick = async (option) => {
     try {
-      await addProduct(option.value);
+      // Cada opción es un lote (DESGLOSE_LOTE_MARCA_REGISTRO): la línea queda en ese lote.
+      await addProduct(option.prdId, { lotId: option.lotId });
     } catch (err) {
       showError(apiErrorMessage(err, 'No se pudo agregar el producto.'));
     }
@@ -549,7 +544,7 @@ const SaleDialog = forwardRef(function SaleDialog({ onSaved }, ref) {
                     <BarcodeInput ref={scanner} onScan={onScan} busy={scanBusy} helperText="Pistola: lee y sigue. Cámara: botón de la derecha." />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6, lg: 12 }}>
-                    <SaleProductSearch onSelect={onPick} date={saleDate} />
+                    <SaleProductSearch onSelect={onPick} date={saleDate} taken={takenLots} />
                   </Grid>
                 </FormSection>
               </Stack>

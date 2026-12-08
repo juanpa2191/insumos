@@ -1,17 +1,30 @@
-// Buscador de productos de la venta: solo los que se pueden vender a la fecha (search_sale_products):
-// con existencia en un lote no vencido, o servicios. Al abrirlo muestra los disponibles; al escribir,
-// busca por código, nombre o código de barras en el servidor. Cada opción dice cuánto hay.
+// Buscador de productos de la venta: solo lo que se puede vender a la fecha (search_sale_products), una
+// opción por lote con existencia y no vencido, con su vencimiento, marca, laboratorio y registro sanitario
+// (DESGLOSE_LOTE_MARCA_REGISTRO), y los servicios. Al abrirlo muestra lo disponible; al escribir, busca por
+// código, nombre o código de barras en el servidor. Cada opción dice cuánto queda en ese lote: descuenta lo
+// que las líneas de la venta ya toman (`taken`) y oculta el lote que ya se tomó completo.
 import PropTypes from 'prop-types';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Autocomplete, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { searchSaleProductsAPI } from 'api/requests/salesApi';
+import { fDateOnly } from 'utils/formatDate';
+import { identityText } from 'utils/lotIdentity';
+
+const EMPTY_TAKEN = new Map();
 
 const availableText = (option) => {
   if (!option.tracksStock) return 'Servicio';
-  return option.available === 1 ? '1 disponible' : `${option.available} disponibles`;
+  const lot = [option.lotNumber ? `Lote ${option.lotNumber}` : 'Sin lote', option.expiryDate && `vence ${fDateOnly(option.expiryDate)}`];
+  return [...lot, option.available === 1 ? '1 disponible' : `${option.available} disponibles`].filter(Boolean).join(' · ');
 };
 
-export default function SaleProductSearch({ onSelect, date, label = 'Agregar producto', disabled = false }) {
+/** Opciones con lo que queda de cada lote después de lo que ya toman las líneas; sin las agotadas. */
+const remainingOptions = (options, taken) =>
+  options
+    .map((option) => (option.lotId ? { ...option, available: option.available - (taken.get(Number(option.lotId)) ?? 0) } : option))
+    .filter((option) => !option.tracksStock || option.available > 0);
+
+export default function SaleProductSearch({ onSelect, date, taken = EMPTY_TAKEN, label = 'Agregar producto', disabled = false }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [options, setOptions] = useState([]);
@@ -36,12 +49,14 @@ export default function SaleProductSearch({ onSelect, date, label = 'Agregar pro
     };
   }, [open, input, date]);
 
+  const visible = useMemo(() => remainingOptions(options, taken), [options, taken]);
+
   return (
     <Autocomplete
       open={open}
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
-      options={options}
+      options={visible}
       value={null}
       inputValue={input}
       onInputChange={(_e, value, reason) => reason !== 'reset' && setInput(value)}
@@ -62,6 +77,11 @@ export default function SaleProductSearch({ onSelect, date, label = 'Agregar pro
             <Typography variant="caption" color="text.secondary">
               {availableText(option)}
             </Typography>
+            {option.tracksStock && identityText(option) && (
+              <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                {identityText(option)}
+              </Typography>
+            )}
           </Stack>
         </li>
       )}
@@ -73,7 +93,7 @@ export default function SaleProductSearch({ onSelect, date, label = 'Agregar pro
         <TextField
           {...params}
           label={label}
-          helperText="Solo productos con existencia vendible y servicios."
+          helperText="Un renglón por lote con existencia vendible, y los servicios."
           slotProps={{
             input: {
               ...params.InputProps,
@@ -94,6 +114,7 @@ export default function SaleProductSearch({ onSelect, date, label = 'Agregar pro
 SaleProductSearch.propTypes = {
   onSelect: PropTypes.func.isRequired,
   date: PropTypes.string,
+  taken: PropTypes.instanceOf(Map),
   label: PropTypes.string,
   disabled: PropTypes.bool
 };

@@ -5,7 +5,7 @@
 | ID | Invariante | Estado | Mecanismo | Fuente |
 | --- | --- | --- | --- | --- |
 | INV-I1 | La existencia de un lote (suma de sus movimientos) nunca es negativa | VIGENTE | Anular una compra (`stockLedger.reverseEntries`) y despachar una venta (`stockLedger.removeStock`) verifican la existencia bajo el bloqueo de `PRODUCTO → LOTE`. La existencia no se guarda | [SPEC_COMPRAS](../../docs/specs/SPEC_COMPRAS.md), [SPEC_VENTAS](../../docs/specs/SPEC_VENTAS.md) |
-| INV-I2 | Un lote es único por producto y número (el producto sin lote tiene un solo lote sin número) | VIGENTE | `uq_inventory_lots_product_number` sobre `lot_number_key`; se crea bajo el bloqueo del producto | SPEC_COMPRAS |
+| INV-I2 | Un lote es único por producto y número (el producto sin lote tiene un solo lote sin número); un lote con número no cambia de vencimiento, marca, laboratorio ni registro sanitario | VIGENTE | `uq_inventory_lots_product_number` sobre `lot_number_key`; se crea bajo el bloqueo del producto; `obtainLot` rechaza (409) el mismo lote con otros datos | SPEC_COMPRAS, DESGLOSE_LOTE_MARCA_REGISTRO |
 | INV-I3 | Una compra confirmada o anulada tiene fecha de confirmación; un borrador no | VIGENTE | `ck_purchases_confirmed_at` | SPEC_COMPRAS |
 | INV-I4 | Una factura de un proveedor se registra una sola vez entre compras vigentes (no eliminadas ni anuladas) | VIGENTE | `uq_purchases_invoice_active` (columna generada) + verificación en el service | SPEC_COMPRAS |
 | INV-I5 | Los totales de la compra son la suma de sus líneas, cada una redondeada una vez | VIGENTE | `purchasesTerms.resolveLines` / `totalsOf` con `money.utils.lineAmounts` (DEC-024) + test; `ck_purchase_lines_values` exige total = subtotal + IVA | SPEC_COMPRAS |

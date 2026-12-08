@@ -3,6 +3,7 @@
 // movimientos del lote (regla 3, INV-I1). Las usan la compra (entradas) y la venta (salidas).
 import { httpError } from "../../../common/utils/httpError.utils.js";
 import { weightedUnitCost } from "../../../common/utils/money.utils.js";
+import { registrationKey } from "./lotIdentity.js";
 
 export const MOVEMENT_TYPES = Object.freeze({
   PURCHASE: "PURCHASE",
@@ -46,22 +47,42 @@ export const stockByProduct = async (client, prdIds) => {
   return stock;
 };
 
+const orNone = (value) => value || "sin dato";
+
 /**
- * Lote de un producto por número (nulo si el producto no maneja lote), creándolo si no existe (INV-I2).
- * Un lote existente con otro vencimiento se rechaza: el mismo lote no puede vencer en dos fechas.
+ * Lote de un producto por número (nulo si el producto no maneja lote), creándolo si no existe (INV-I2)
+ * con la marca, el laboratorio y el registro sanitario de la línea (solo si tiene número).
+ * Un lote existente con otro vencimiento, otra marca, otro laboratorio u otro registro se rechaza: el
+ * mismo lote es la misma mercancía (DESGLOSE_LOTE_MARCA_REGISTRO).
  * Debe llamarse con el PRODUCTO bloqueado: así dos compras no crean el mismo lote a la vez.
  */
-export const obtainLot = async (tx, { product, lotNumber, expiryDate, purId, ctx }) => {
-  const existing = await tx.tbl_inventory_lots.findFirst({ where: { prd_id: product.prd_id, lot_number_key: lotNumber ?? "" } });
+export const obtainLot = async (tx, { product, lotNumber, expiryDate, brandId = null, laboratoryId = null, sanitaryRegistration = null, purId, ctx }) => {
+  const existing = await tx.tbl_inventory_lots.findFirst({
+    where: { prd_id: product.prd_id, lot_number_key: lotNumber ?? "" },
+    include: { tbl_brands: { select: { bra_name: true } }, tbl_laboratories: { select: { lab_name: true } } },
+  });
   if (existing) {
     if (lotNumber && dateOnly(existing.lot_expiry_date) !== dateOnly(expiryDate)) {
       const current = dateOnly(existing.lot_expiry_date) ?? "sin fecha";
       throw httpError(409, `El lote ${lotNumber} de ${product.prd_code} ya existe con vencimiento ${current}.`);
     }
+    const sameIdentity =
+      (existing.bra_id ?? null) === (brandId ?? null) &&
+      (existing.lab_id ?? null) === (laboratoryId ?? null) &&
+      registrationKey(existing.lot_sanitary_registration) === registrationKey(sanitaryRegistration);
+    if (lotNumber && !sameIdentity) {
+      throw httpError(
+        409,
+        `El lote ${lotNumber} de ${product.prd_code} ya existe con marca ${orNone(existing.tbl_brands?.bra_name)}, ` +
+          `laboratorio ${orNone(existing.tbl_laboratories?.lab_name)} y registro ${orNone(existing.lot_sanitary_registration)}. ` +
+          "Corrige la línea o usa otro número de lote."
+      );
+    }
     return existing;
   }
+  const identity = lotNumber ? { bra_id: brandId ?? null, lab_id: laboratoryId ?? null, lot_sanitary_registration: registrationKey(sanitaryRegistration) } : {};
   return tx.tbl_inventory_lots.create({
-    data: { prd_id: product.prd_id, lot_number: lotNumber ?? null, lot_expiry_date: expiryDate ?? null, pur_id: purId ?? null, lot_create_by: ctx.useId },
+    data: { prd_id: product.prd_id, lot_number: lotNumber ?? null, lot_expiry_date: expiryDate ?? null, ...identity, pur_id: purId ?? null, lot_create_by: ctx.useId },
   });
 };
 

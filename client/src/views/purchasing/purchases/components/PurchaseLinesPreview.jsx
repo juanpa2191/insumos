@@ -8,6 +8,7 @@ import { getPurchaseAPI } from 'api/requests/purchasesApi';
 import { apiErrorMessage } from 'services/ToastService';
 import { fDateOnly } from 'utils/formatDate';
 import { fMoneyText, fPercentText } from 'utils/formatMoney';
+import { identityText } from 'utils/lotIdentity';
 
 const lotText = (line) =>
   [line.lotNumber && `Lote ${line.lotNumber}`, line.expiryDate && `vence ${fDateOnly(line.expiryDate)}`].filter(Boolean).join(' · ');
@@ -62,6 +63,11 @@ export default function PurchaseLinesPreview({ purId }) {
                 {lotText(line)}
               </Typography>
             )}
+            {identityText(line) && (
+              <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: 'anywhere' }}>
+                {identityText(line)}
+              </Typography>
+            )}
           </Box>
         ))}
       </Stack>
@@ -91,6 +97,11 @@ export default function PurchaseLinesPreview({ purId }) {
           <TableRow key={line.pulId}>
             <TableCell>
               {line.productCode} · {line.productName}
+              {identityText(line) && (
+                <Typography variant="caption" color="text.secondary" component="p">
+                  {identityText(line)}
+                </Typography>
+              )}
             </TableCell>
             <TableCell align="right">{line.quantity}</TableCell>
             <TableCell align="right">{fMoneyText(line.unitCost)}</TableCell>

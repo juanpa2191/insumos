@@ -27,7 +27,7 @@ export const SEED_PAGES = Object.freeze([
   { pag_id: 12, pag_parent: 10, pag_name: "Perfiles", pag_url: "/security/profiles", pag_icon: "Badge", pag_order: 2, pag_type: "item" },
   // 0015_seed_catalog_pages_permissions.sql
   { pag_id: 3, pag_parent: 1, pag_name: "Parámetros", pag_url: "/app/settings", pag_icon: "Settings", pag_order: 2, pag_type: "item" },
-  { pag_id: 100, pag_parent: null, pag_name: "Maestros", pag_url: null, pag_icon: null, pag_order: 10, pag_type: "group" },
+  { pag_id: 100, pag_parent: null, pag_name: "Maestros", pag_url: null, pag_icon: null, pag_order: 40, pag_type: "group" },
   { pag_id: 101, pag_parent: 100, pag_name: "Productos", pag_url: "/admin/products", pag_icon: "Inventory2", pag_order: 1, pag_type: "item" },
   { pag_id: 102, pag_parent: 100, pag_name: "Categorías", pag_url: "/admin/categories", pag_icon: "Category", pag_order: 2, pag_type: "item" },
   { pag_id: 103, pag_parent: 100, pag_name: "Marcas", pag_url: "/admin/brands", pag_icon: "LocalOffer", pag_order: 3, pag_type: "item" },

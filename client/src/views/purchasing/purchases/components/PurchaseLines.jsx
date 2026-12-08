@@ -4,11 +4,14 @@
 // servidor (DEC-024). Bajo el producto, su precio de venta actual frente al costo y, con el permiso
 // admin.products.editPrice, dos columnas más en la misma fila: % de ganancia y precio nuevo, enlazadas, que
 // pasan al producto al confirmar la compra (SPEC_PRECIO_GANANCIA). Todo en una fila (lista compacta).
+// Debajo de la fila, si el producto maneja lote: marca, laboratorio y registro sanitario de la mercancía,
+// que guarda el lote (DESGLOSE_LOTE_MARCA_REGISTRO).
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { Autocomplete, Chip, Stack, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Chip, Stack, TextField, Typography } from '@mui/material';
 import DateField from 'ui-component/forms/DateField';
+import SearchSelect from 'ui-component/forms/SearchSelect';
 import EditableList from 'ui-component/forms/EditableList';
 import MoneyField from 'ui-component/forms/MoneyField';
 import PercentField from 'ui-component/forms/PercentField';
@@ -17,6 +20,7 @@ import { fMoneyText } from 'utils/formatMoney';
 import { fMoneyText as fMoneyInput, fPercentText as fPercentInput } from 'utils/formatNumber';
 import useMarkupOf from 'hooks/useMarkupOf';
 import { ProfitPercentField, SalePriceField } from 'views/admin/products/components/SalePriceInputs';
+import { identityOf } from '../purchaseOptions';
 
 const QUANTITY = /^[1-9]\d{0,6}$/;
 const lotLabel = (lot) => (typeof lot === 'string' ? lot : lot.lotNumber);
@@ -115,6 +119,8 @@ function LotCell({ index, label, lots }) {
             if (!value || typeof value === 'string') return;
             f.onChange(value.lotNumber);
             if (tracksExpiry && value.expiryDate) setValue(`lines.${index}.expiryDate`, value.expiryDate, { shouldDirty: true });
+            // El lote ya recibido guarda su marca, laboratorio y registro: se toman de él.
+            Object.entries(identityOf(value)).forEach(([key, v]) => setValue(`lines.${index}.${key}`, v, { shouldDirty: true }));
           }}
           slotProps={{ popper: { sx: { minWidth: 260 } } }}
           renderOption={({ key, ...props }, lot) => (
@@ -124,6 +130,11 @@ function LotCell({ index, label, lots }) {
                 <Typography variant="caption" color="text.secondary">
                   {[lot.expiryDate && `Vence ${fDateOnly(lot.expiryDate)}`, `${lot.stock} en existencia`].filter(Boolean).join(' · ')}
                 </Typography>
+                {(lot.brandName || lot.sanitaryRegistration) && (
+                  <Typography variant="caption" color="text.secondary">
+                    {[lot.brandName, lot.sanitaryRegistration].filter(Boolean).join(' · ')}
+                  </Typography>
+                )}
               </Stack>
             </li>
           )}
@@ -162,6 +173,64 @@ function ExpiryCell({ index, name, label }) {
 }
 
 ExpiryCell.propTypes = { index: PropTypes.number.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
+
+/** Opciones activas más la actual de la línea si no está entre ellas (inactiva, o del lote). */
+const withCurrent = (options, value, label) =>
+  value && label && !options.some((o) => String(o.value) === String(value)) ? [{ value, label }, ...options] : options;
+
+/**
+ * Marca, laboratorio y registro sanitario de la mercancía, debajo de la fila; solo si el producto maneja
+ * lote. Se proponen los del producto o los del lote elegido; un lote ya recibido con otros datos no se
+ * puede confirmar (el servidor lo rechaza).
+ */
+function IdentityRow({ index, catalogs }) {
+  const tracksLot = useLine(index, 'tracksLot');
+  const braId = useLine(index, 'braId');
+  const brandName = useLine(index, 'brandName');
+  const labId = useLine(index, 'labId');
+  const laboratoryName = useLine(index, 'laboratoryName');
+  if (!tracksLot) return null;
+  return (
+    <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 1 }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <SearchSelect name={`lines.${index}.braId`} label="Marca" size="small" options={withCurrent(catalogs.brands, braId, brandName)} />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <SearchSelect
+          name={`lines.${index}.labId`}
+          label="Laboratorio"
+          size="small"
+          options={withCurrent(catalogs.laboratories, labId, laboratoryName)}
+        />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Controller
+          name={`lines.${index}.sanitaryRegistration`}
+          rules={{ maxLength: { value: 100, message: 'Máximo 100.' } }}
+          render={({ field, fieldState }) => (
+            <TextField
+              {...field}
+              value={field.value ?? ''}
+              fullWidth
+              size="small"
+              label="Registro sanitario"
+              placeholder="INVIMA, ICA…"
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error?.message}
+            />
+          )}
+        />
+      </Box>
+    </Stack>
+  );
+}
+
+const OPTIONS_SHAPE = PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.number, label: PropTypes.string }));
+
+IdentityRow.propTypes = {
+  index: PropTypes.number.isRequired,
+  catalogs: PropTypes.shape({ brands: OPTIONS_SHAPE, laboratories: OPTIONS_SHAPE }).isRequired
+};
 
 /** Seriales de la línea, debajo de la fila; solo si el producto los usa. */
 function SerialsRow({ index }) {
@@ -267,7 +336,7 @@ function NewPriceCell({ index, name, label }) {
 
 NewPriceCell.propTypes = { index: PropTypes.number.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
 
-export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, highlight, canEditPrice = false }) {
+export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, catalogs, highlight, canEditPrice = false }) {
   const lineAmounts = (index) => amounts?.lines?.[index];
   const columns = [
     {
@@ -329,7 +398,12 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, high
       keyName="fieldId"
       rowLabel={(field) => `${field.code} · ${field.name}`}
       renderRowTitle={({ index }) => <ProductCell index={index} amounts={lineAmounts(index)} />}
-      renderDetail={({ index }) => <SerialsRow index={index} />}
+      renderDetail={({ index }) => (
+        <Stack sx={{ gap: 1, '&:empty': { display: 'none' } }}>
+          <IdentityRow index={index} catalogs={catalogs} />
+          <SerialsRow index={index} />
+        </Stack>
+      )}
       dense
       isHighlighted={(field) => field.key === highlight}
       emptyText="Lee el código de un producto o búscalo para agregarlo."
@@ -341,6 +415,7 @@ PurchaseLines.propTypes = {
   fieldArray: PropTypes.shape({ fields: PropTypes.array.isRequired, remove: PropTypes.func.isRequired }).isRequired,
   amounts: PropTypes.shape({ lines: PropTypes.array }),
   lotsByProduct: PropTypes.object.isRequired,
+  catalogs: PropTypes.shape({ brands: PropTypes.array, laboratories: PropTypes.array }).isRequired,
   highlight: PropTypes.string,
   canEditPrice: PropTypes.bool
 };

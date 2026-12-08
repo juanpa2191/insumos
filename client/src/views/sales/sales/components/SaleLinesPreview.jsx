@@ -8,6 +8,7 @@ import { getSaleAPI } from 'api/requests/salesApi';
 import { apiErrorMessage } from 'services/ToastService';
 import { fDateOnly } from 'utils/formatDate';
 import { fMoneyText } from 'utils/formatMoney';
+import { identityText } from 'utils/lotIdentity';
 
 const lotText = (line) =>
   [line.lotNumber && `Lote ${line.lotNumber}`, line.expiryDate && `vence ${fDateOnly(line.expiryDate)}`].filter(Boolean).join(' · ');
@@ -61,6 +62,11 @@ export default function SaleLinesPreview({ salId }) {
                 {lotText(line)}
               </Typography>
             )}
+            {line.tracksStock && identityText(line) && (
+              <Typography variant="caption" color="text.secondary" component="p" sx={{ overflowWrap: 'anywhere' }}>
+                {identityText(line)}
+              </Typography>
+            )}
           </Box>
         ))}
       </Stack>
@@ -85,6 +91,11 @@ export default function SaleLinesPreview({ salId }) {
           <TableRow key={line.sllId}>
             <TableCell>
               {line.productCode} · {line.productName}
+              {line.tracksStock && identityText(line) && (
+                <Typography variant="caption" color="text.secondary" component="p">
+                  {identityText(line)}
+                </Typography>
+              )}
             </TableCell>
             <TableCell align="right">{line.quantity}</TableCell>
             <TableCell align="right">{fMoneyText(line.unitPrice)}</TableCell>

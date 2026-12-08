@@ -57,6 +57,7 @@ import {
   TYPE_NAMES,
 } from "./documentsTerms.js";
 import { renderChargeAccountPdf } from "./chargeAccountPdf.js";
+import { LOT_IDENTITY_SELECT, lotIdentity, PRODUCT_IDENTITY_SELECT } from "../../inventory/stock/lotIdentity.js";
 
 const FIRST_NUMBER = SETTINGS.CHARGE_ACCOUNT_FIRST_NUMBER;
 const TERM_DAYS = SETTINGS.PAYMENT_TERM_DAYS;
@@ -336,11 +337,10 @@ const SALE_INCLUDE = Object.freeze({
           prd_usage: true,
           prd_sanitary_registration: true,
           prd_tracks_expiry: true,
-          tbl_laboratories: { select: { lab_name: true } },
-          tbl_brands: { select: { bra_name: true } },
+          ...PRODUCT_IDENTITY_SELECT,
         },
       },
-      tbl_inventory_lots: { select: { lot_number: true, lot_expiry_date: true } },
+      tbl_inventory_lots: { select: { lot_expiry_date: true, ...LOT_IDENTITY_SELECT } },
     },
   },
 });
@@ -350,6 +350,8 @@ const linesFromSale = (saleLines) =>
   saleLines.map((line, i) => {
     const product = line.tbl_products;
     const lot = line.tbl_inventory_lots;
+    // Marca, laboratorio y registro del lote vendido, no los de hoy del producto (DESGLOSE_LOTE_MARCA_REGISTRO).
+    const identity = lotIdentity(lot, product);
     return {
       bdl_order: i + 1,
       sll_id: line.sll_id,
@@ -358,12 +360,12 @@ const linesFromSale = (saleLines) =>
       bdl_item_code: product.prd_code,
       bdl_name: product.prd_name,
       bdl_description: lineDescription({
-        laboratory: product.tbl_laboratories?.lab_name,
-        brand: product.tbl_brands?.bra_name,
+        laboratory: identity.laboratoryName,
+        brand: identity.brandName,
         lotNumber: lot?.lot_number,
         expiryDate: lot?.lot_expiry_date,
         tracksExpiry: product.prd_tracks_expiry,
-        sanitaryRegistration: product.prd_sanitary_registration,
+        sanitaryRegistration: identity.sanitaryRegistration,
         usage: product.prd_usage,
       }),
       bdl_quantity: line.sll_quantity,

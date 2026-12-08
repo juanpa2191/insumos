@@ -20,6 +20,7 @@ Registrar lo que se le compra a cada proveedor, con sus costos, lotes y vencimie
 | 8 | **El código GS1 llena el lote y el vencimiento** | Si el código trae lote y vencimiento (DataMatrix o GS1-128 de los medicamentos), se llenan solos en la línea |
 | 9 | **Número de factura tal como viene** | Con su prefijo: `FV-001`, `FAV-452135` |
 | 10 | **Lote propuesto (2026-12-02)** | El usuario pidió guardar el lote y el vencimiento en el producto para no digitarlos en cada compra. Se decidió no hacerlo: el lote es de la mercancía recibida y un producto tiene varios a la vez (aviso de vencimiento, kardex y trazabilidad hacia el cliente). En su lugar, al agregar el producto la línea propone el **último lote recibido** con su vencimiento, y el campo Lote ofrece los lotes ya recibidos. Prioridad: GS1 leído → último lote recibido → vacío. Un lote que creó una compra y cuyas entradas se anularon todas no se propone. Los lotes de los Word se cargaron sin existencia (`server/scripts/importLots.js`) y se proponen desde el primer día |
+| 11 | **Marca, laboratorio y registro sanitario por lote (2026-12-07)** | El mismo producto llega con otra marca, otro laboratorio u otro registro (INVIMA, ICA, vital no disponible). La línea de compra los trae, propuestos del producto o del lote ya recibido que se elija, y el lote los guarda al confirmar. El mismo número de lote con otro dato se rechaza (409). Si el producto no maneja lote, se usan los del producto. Detalle: [`DESGLOSE_LOTE_MARCA_REGISTRO`](DESGLOSE_LOTE_MARCA_REGISTRO.md) |
 
 ## Clasificación y alcance
 
@@ -86,7 +87,7 @@ Estado anterior, nuevo, acción, motivo (`trr_id`), observación, autor, fecha y
 | `tbl_inventory_movements` (`mov`) | Kardex: cada entrada o salida | `lot_id`, `mov_type` (`PURCHASE`, `PURCHASE_CANCEL`, `SALE`, `SALE_CANCEL` desde [SPEC_VENTAS](SPEC_VENTAS.md); ajustes después), `mov_quantity` (con signo), `mov_unit_cost`, `pur_id`/`pul_id`, fecha, autor |
 | `tbl_inventory_serials` (`ser`) | Una unidad de un equipo | `prd_id`, `lot_id`, `ser_serial`, `ser_state` (`IN_STOCK`, `CANCELLED`, `SOLD` al despachar una venta), `pul_id`. `UNIQUE` (`prd_id`, serial) entre no anulados |
 
-**La existencia no se guarda: se calcula** sumando los movimientos del lote (CROSS_MODULE_OPERATION, regla 3). Un lote del mismo número con otro vencimiento se rechaza: "El lote {n} de {producto} ya existe con vencimiento {fecha}."
+**La existencia no se guarda: se calcula** sumando los movimientos del lote (CROSS_MODULE_OPERATION, regla 3). Un lote del mismo número con otro vencimiento se rechaza: "El lote {n} de {producto} ya existe con vencimiento {fecha}." Lo mismo con otra marca, otro laboratorio u otro registro sanitario (decisión 11): "El lote {n} de {producto} ya existe con marca {m}, laboratorio {l} y registro {r}. Corrige la línea o usa otro número de lote."
 
 ### Costo por proveedor (`tbl_supplier_products`, prefijo `spr`)
 

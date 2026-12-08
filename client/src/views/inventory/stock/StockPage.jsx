@@ -20,6 +20,7 @@ import DataTable from 'ui-component/extended/DataTable';
 import ExportButton from 'ui-component/extended/ExportButton';
 import FilterButton from 'ui-component/extended/FilterButton';
 import { fMoneyText } from 'utils/formatMoney';
+import { identityText } from 'utils/lotIdentity';
 import { apiErrorMessage, showError } from 'services/ToastService';
 import ExpiryChip from './components/ExpiryChip';
 import KardexDialog from './components/KardexDialog';
@@ -48,7 +49,21 @@ const COLUMNS = [
       </Stack>
     )
   },
-  { field: 'lotNumber', headerName: 'Lote', render: (row) => row.lotNumber ?? 'Sin lote' },
+  {
+    field: 'lotNumber',
+    headerName: 'Lote',
+    // Con la marca, el laboratorio y el registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+    render: (row) => (
+      <Stack sx={{ minWidth: 0 }}>
+        <Typography variant="body2">{row.lotNumber ?? 'Sin lote'}</Typography>
+        {identityText(row) && (
+          <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+            {identityText(row)}
+          </Typography>
+        )}
+      </Stack>
+    )
+  },
   { field: 'expiry', headerName: 'Vencimiento', sortable: true, mobile: 'badge', render: (row) => <ExpiryChip state={row.expiryState} name={row.expiryName} date={row.expiryDate} /> },
   {
     field: 'quantity',

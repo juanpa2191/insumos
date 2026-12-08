@@ -26,6 +26,7 @@ import useCanDo from 'hooks/useCanDo';
 import useConfirm from 'hooks/useConfirm';
 import { fDateOnly, fDateTime } from 'utils/formatDate';
 import { fMoneyText } from 'utils/formatMoney';
+import { identityText } from 'utils/lotIdentity';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 import CancelSaleDialog from './CancelSaleDialog';
@@ -48,7 +49,8 @@ Info.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node 
 const lotText = (line) => {
   if (!line.tracksStock) return 'Servicio';
   if (!line.lotId) return 'Sin lote';
-  return [line.lotNumber ? `Lote ${line.lotNumber}` : 'Sin número de lote', line.expiryDate && `vence ${fDateOnly(line.expiryDate)}`]
+  // Con la marca, el laboratorio y el registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+  return [line.lotNumber ? `Lote ${line.lotNumber}` : 'Sin número de lote', line.expiryDate && `vence ${fDateOnly(line.expiryDate)}`, identityText(line)]
     .filter(Boolean)
     .join(' · ');
 };

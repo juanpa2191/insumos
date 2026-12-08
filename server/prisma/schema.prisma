@@ -305,24 +305,26 @@ model tbl_administration_routes {
 }
 
 model tbl_brands {
-  bra_id               Int            @id @default(autoincrement())
-  bra_name             String         @db.VarChar(100)
-  bra_description      String?        @db.VarChar(255)
-  sta_id               Int            @default(1)
-  bra_name_active      String?        @unique(map: "uq_brands_name_active") @db.VarChar(100)
+  bra_id               Int                  @id @default(autoincrement())
+  bra_name             String               @db.VarChar(100)
+  bra_description      String?              @db.VarChar(255)
+  sta_id               Int                  @default(1)
+  bra_name_active      String?              @unique(map: "uq_brands_name_active") @db.VarChar(100)
   bra_create_by        Int?
-  bra_create_at        DateTime?      @default(now()) @db.Timestamp(0)
+  bra_create_at        DateTime?            @default(now()) @db.Timestamp(0)
   bra_update_by        Int?
-  bra_update_at        DateTime?      @default(now()) @db.Timestamp(0)
+  bra_update_at        DateTime?            @default(now()) @db.Timestamp(0)
   bra_delete_by        Int?
-  bra_delete_at        DateTime?      @db.Timestamp(0)
-  bra_idempotency_key  String?        @unique(map: "uq_brands_idempotency_key") @db.Char(36)
-  bra_idempotency_hash String?        @db.Char(64)
-  created_by_user      tbl_users?     @relation("BrandCreatedBy", fields: [bra_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_create_by")
-  deleted_by_user      tbl_users?     @relation("BrandDeletedBy", fields: [bra_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_delete_by")
-  tbl_status           tbl_status     @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_sta_id")
-  updated_by_user      tbl_users?     @relation("BrandUpdatedBy", fields: [bra_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_update_by")
+  bra_delete_at        DateTime?            @db.Timestamp(0)
+  bra_idempotency_key  String?              @unique(map: "uq_brands_idempotency_key") @db.Char(36)
+  bra_idempotency_hash String?              @db.Char(64)
+  created_by_user      tbl_users?           @relation("BrandCreatedBy", fields: [bra_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_create_by")
+  deleted_by_user      tbl_users?           @relation("BrandDeletedBy", fields: [bra_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_delete_by")
+  tbl_status           tbl_status           @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_sta_id")
+  updated_by_user      tbl_users?           @relation("BrandUpdatedBy", fields: [bra_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_brands_update_by")
+  tbl_inventory_lots   tbl_inventory_lots[]
   tbl_products         tbl_products[]
+  tbl_purchase_lines   tbl_purchase_lines[]
 
   @@index([sta_id, bra_name], map: "idx_brands_status_name")
   @@index([bra_create_by], map: "tbl_brands_create_by")
@@ -357,24 +359,26 @@ model tbl_categories {
 }
 
 model tbl_laboratories {
-  lab_id               Int            @id @default(autoincrement())
-  lab_name             String         @db.VarChar(100)
-  lab_description      String?        @db.VarChar(255)
-  sta_id               Int            @default(1)
-  lab_name_active      String?        @unique(map: "uq_laboratories_name_active") @db.VarChar(100)
+  lab_id               Int                  @id @default(autoincrement())
+  lab_name             String               @db.VarChar(100)
+  lab_description      String?              @db.VarChar(255)
+  sta_id               Int                  @default(1)
+  lab_name_active      String?              @unique(map: "uq_laboratories_name_active") @db.VarChar(100)
   lab_create_by        Int?
-  lab_create_at        DateTime?      @default(now()) @db.Timestamp(0)
+  lab_create_at        DateTime?            @default(now()) @db.Timestamp(0)
   lab_update_by        Int?
-  lab_update_at        DateTime?      @default(now()) @db.Timestamp(0)
+  lab_update_at        DateTime?            @default(now()) @db.Timestamp(0)
   lab_delete_by        Int?
-  lab_delete_at        DateTime?      @db.Timestamp(0)
-  lab_idempotency_key  String?        @unique(map: "uq_laboratories_idempotency_key") @db.Char(36)
-  lab_idempotency_hash String?        @db.Char(64)
-  created_by_user      tbl_users?     @relation("LaboratoryCreatedBy", fields: [lab_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_create_by")
-  deleted_by_user      tbl_users?     @relation("LaboratoryDeletedBy", fields: [lab_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_delete_by")
-  tbl_status           tbl_status     @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_sta_id")
-  updated_by_user      tbl_users?     @relation("LaboratoryUpdatedBy", fields: [lab_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_update_by")
+  lab_delete_at        DateTime?            @db.Timestamp(0)
+  lab_idempotency_key  String?              @unique(map: "uq_laboratories_idempotency_key") @db.Char(36)
+  lab_idempotency_hash String?              @db.Char(64)
+  tbl_inventory_lots   tbl_inventory_lots[]
+  created_by_user      tbl_users?           @relation("LaboratoryCreatedBy", fields: [lab_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_create_by")
+  deleted_by_user      tbl_users?           @relation("LaboratoryDeletedBy", fields: [lab_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_delete_by")
+  tbl_status           tbl_status           @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_sta_id")
+  updated_by_user      tbl_users?           @relation("LaboratoryUpdatedBy", fields: [lab_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_laboratories_update_by")
   tbl_products         tbl_products[]
+  tbl_purchase_lines   tbl_purchase_lines[]
 
   @@index([sta_id, lab_name], map: "idx_laboratories_status_name")
   @@index([lab_create_by], map: "tbl_laboratories_create_by")
@@ -693,6 +697,9 @@ model tbl_inventory_lots {
   prd_id                     Int
   lot_number                 String?                      @db.VarChar(40)
   lot_expiry_date            DateTime?                    @db.Date
+  bra_id                     Int?
+  lab_id                     Int?
+  lot_sanitary_registration  String?                      @db.VarChar(100)
   lot_expiring_notified_at   DateTime?                    @db.DateTime(0)
   lot_expired_notified_at    DateTime?                    @db.DateTime(0)
   lot_number_key             String?                      @db.VarChar(40)
@@ -700,7 +707,9 @@ model tbl_inventory_lots {
   lot_create_by              Int?
   lot_create_at              DateTime?                    @default(now()) @db.Timestamp(0)
   tbl_billing_document_lines tbl_billing_document_lines[]
+  tbl_brands                 tbl_brands?                  @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_bra_id")
   tbl_users                  tbl_users?                   @relation(fields: [lot_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_create_by")
+  tbl_laboratories           tbl_laboratories?            @relation(fields: [lab_id], references: [lab_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_lab_id")
   tbl_products               tbl_products                 @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_prd_id")
   tbl_purchases              tbl_purchases?               @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_inventory_lots_pur_id")
   tbl_inventory_movements    tbl_inventory_movements[]
@@ -711,6 +720,8 @@ model tbl_inventory_lots {
   @@index([lot_expiry_date], map: "idx_inventory_lots_expiry")
   @@index([lot_create_by], map: "tbl_inventory_lots_create_by")
   @@index([pur_id], map: "tbl_inventory_lots_pur_id")
+  @@index([bra_id], map: "tbl_inventory_lots_bra_id")
+  @@index([lab_id], map: "tbl_inventory_lots_lab_id")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -814,14 +825,21 @@ model tbl_purchase_lines {
   pul_new_profit_percent    Decimal?                    @db.Decimal(5, 2)
   pul_lot_number            String?                     @db.VarChar(40)
   pul_expiry_date           DateTime?                   @db.Date
+  bra_id                    Int?
+  lab_id                    Int?
+  pul_sanitary_registration String?                     @db.VarChar(100)
   tbl_inventory_movements   tbl_inventory_movements[]
   tbl_inventory_serials     tbl_inventory_serials[]
   tbl_purchase_line_serials tbl_purchase_line_serials[]
+  tbl_brands                tbl_brands?                 @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_bra_id")
+  tbl_laboratories          tbl_laboratories?           @relation(fields: [lab_id], references: [lab_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_lab_id")
   tbl_products              tbl_products                @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_prd_id")
   tbl_purchases             tbl_purchases               @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchase_lines_pur_id")
 
   @@unique([pur_id, pul_order], map: "uq_purchase_lines_order")
   @@index([prd_id], map: "idx_purchase_lines_product")
+  @@index([bra_id], map: "tbl_purchase_lines_bra_id")
+  @@index([lab_id], map: "tbl_purchase_lines_lab_id")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

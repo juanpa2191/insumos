@@ -22,7 +22,7 @@ const GREEN = "#4F6228";
 const RED = "#C00000";
 
 const MARGIN = 40;
-const HEADER_HEIGHT = 86;
+const HEADER_HEIGHT = 66;
 const FOOTER_HEIGHT = 72;
 
 const BOLD = "Helvetica-Bold";
@@ -34,7 +34,10 @@ export const pdfMoney = (text) => {
   return `$${formatted.endsWith(",00") ? formatted.slice(0, -3) : formatted}`;
 };
 
-const tryImage = (doc, buffer, x, y, options) => {
+/** "(57604) 3007107359" → "3007107359": el indicativo entre paréntesis del inicio no va en el PDF. */
+const withoutAreaCode = (phone) => String(phone ?? "").replace(/^\s*\(\d+\)\s*/, "").trim();
+
+const tryImage =(doc, buffer, x, y, options) => {
   if (!buffer) return false;
   try {
     doc.image(buffer, x, y, options);
@@ -86,8 +89,8 @@ export const renderChargeAccountPdf = ({ document, images }) =>
     const heightOf = (value, w, { font = REGULAR, size = 8, ...rest } = {}) => doc.font(font).fontSize(size).heightOfString(String(value ?? " ") || " ", { width: w, ...rest });
 
     const drawHeader = () => {
-      if (!tryImage(doc, images.logo, left, MARGIN - 6, { fit: [150, 86], align: "center", valign: "center" })) {
-        text(issuer.COMPANY_TRADE_NAME, left, MARGIN + 30, 150, { font: BOLD, size: 12, align: "center" });
+      if (!tryImage(doc, images.logo, left, MARGIN - 10, { fit: [150, 66], align: "center", valign: "center" })) {
+        text(issuer.COMPANY_TRADE_NAME, left, MARGIN + 20, 150, { font: BOLD, size: 12, align: "center" });
       }
       text(issuer.COMPANY_DESCRIPTION, left + 200, MARGIN + 4, width - 200, { size: 7.5, align: "justify" });
     };
@@ -104,9 +107,9 @@ export const renderChargeAccountPdf = ({ document, images }) =>
     };
 
     const sectionNumber = (label) => {
-      ensure(14);
-      text(label, left + 80, doc.y + 2, 40, { font: BOLD, size: 8 });
-      doc.y += 12;
+      ensure(11);
+      text(label, left + 80, doc.y + 1.5, 40, { font: BOLD, size: 8 });
+      doc.y += 10;
     };
 
     // — 1. Título, emisor y fecha —
@@ -118,7 +121,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
       text(title, left, doc.y + 3.5, width, { font: BOLD, size: 8.5, align: "center" });
       doc.y += titleHeight;
 
-      const rowHeight = 48;
+      const rowHeight = 44;
       const colLeft = width * 0.3;
       const colMid = width * 0.4;
       const colRight = width - colLeft - colMid;
@@ -128,7 +131,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
       box(left + colLeft + colMid, top, colRight, rowHeight);
 
       const issuerLines = [`NIT ${issuer.COMPANY_NIT ?? ""}`, issuer.COMPANY_PERSON_TYPE, issuer.COMPANY_REGIME].filter(Boolean).join("\n");
-      text(issuerLines, left, top + 8, colLeft, { size: 8, align: "center" });
+      text(issuerLines, left, top + 7, colLeft, { size: 8, align: "center" });
 
       const midX = left + colLeft;
       const cell = colMid / 3;
@@ -138,11 +141,11 @@ export const renderChargeAccountPdf = ({ document, images }) =>
         box(midX + cell * i, top + 14, cell, 14, BLUE);
         text(label, midX + cell * i, top + 18, cell, { font: BOLD, size: 8, align: "center" });
         box(midX + cell * i, top + 28, cell, rowHeight - 28);
-        text([day, month, year][i], midX + cell * i, top + 33, cell, { size: 8, align: "center" });
+        text([day, month, year][i], midX + cell * i, top + 32, cell, { size: 8, align: "center" });
       });
 
       const rightLines = [issuer.CHARGE_ACCOUNT_FORMAT, issuer.COMPANY_VAT_CONDITION].filter(Boolean).join("\n");
-      text(rightLines, left + colLeft + colMid, top + 14, colRight, { size: 8, align: "center" });
+      text(rightLines, left + colLeft + colMid, top + 12, colRight, { size: 8, align: "center" });
       doc.y = top + rowHeight;
     };
 
@@ -185,7 +188,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
         ["NIT /CC", customer.document],
         ["EMPRESA", customer.businessName],
         ["DIRECCION", customer.address],
-        ["TELEFONO", [customer.phone, customer.contactPhone && customer.contactPhone !== customer.phone ? customer.contactPhone : null].filter(Boolean).join(" · ")],
+        ["TELEFONO", [...new Set([customer.phone, customer.contactPhone].map(withoutAreaCode).filter(Boolean))].join(" · ")],
         ["SOLICITANTE DEL SERVICIO Y/O EQUIPO", customer.contactName],
       ];
       const labelWidth = width * 0.4;
@@ -235,7 +238,7 @@ export const renderChargeAccountPdf = ({ document, images }) =>
         const concept = [line.name, line.description].filter(Boolean).join(" ");
         const conceptWidth = columns[1].w - 6;
         // Se mide todo en negrilla (más ancha): la fila nunca queda corta.
-        const h = Math.max(18, heightOf(concept, conceptWidth, { font: BOLD, size: 7.5, lineGap: 2 }) + 8);
+        const h = Math.max(18, heightOf(concept, conceptWidth, { font: BOLD, size: 7.5, lineGap: 1.5 }) + 6);
         if (doc.y + h > contentBottom()) {
           newPage();
           drawColumnsHeader();
@@ -246,16 +249,16 @@ export const renderChargeAccountPdf = ({ document, images }) =>
           box(x, top, c.w, h, i === 0 ? BLUE : null);
           x += c.w;
         });
-        text(line.itemCode, left + 3, top + 4, columns[0].w - 6, { size: 7 });
+        text(line.itemCode, left + 3, top + 3, columns[0].w - 6, { size: 7 });
         const conceptX = left + columns[0].w + 3;
         const name = line.description ? `${line.name} ` : line.name;
-        doc.font(BOLD).fontSize(7.5).fillColor(BLACK).text(name, conceptX, top + 4, { width: conceptWidth, continued: Boolean(line.description), lineGap: 2, align: "justify" });
-        if (line.description) doc.font(REGULAR).text(line.description, { lineGap: 2, align: "justify" });
+        doc.font(BOLD).fontSize(7.5).fillColor(BLACK).text(name, conceptX, top + 3, { width: conceptWidth, continued: Boolean(line.description), lineGap: 1.5, align: "justify" });
+        if (line.description) doc.font(REGULAR).text(line.description, { lineGap: 1.5, align: "justify" });
         let valueX = left + columns[0].w + columns[1].w;
         const values = [pdfMoney(line.unitPrice), String(line.quantity), pdfMoney(line.subtotal)];
         values.forEach((value, i) => {
           const c = columns[i + 2];
-          text(value, valueX + 3, top + 4, c.w - 6, { font: i === 2 ? BOLD : REGULAR, size: 7.5, align: "right" });
+          text(value, valueX + 3, top + 3, c.w - 6, { font: i === 2 ? BOLD : REGULAR, size: 7.5, align: "right" });
           valueX += c.w;
         });
         doc.y = top + h;
@@ -313,8 +316,10 @@ export const renderChargeAccountPdf = ({ document, images }) =>
         issuer.COMPANY_ADDRESS && `DIRECCIÓN. ${issuer.COMPANY_ADDRESS}`,
       ].filter(Boolean);
       const signatureHeight = images.signature ? 32 : 14;
-      ensure(12 + 11 + signatureHeight + 11 + contact.length * 10 + 26);
-      doc.y += 12;
+      // Lo que de verdad ocupa: aire, título, firma, nombre, contacto y la línea de la cuenta bancaria.
+      const bankHeight = issuer.COMPANY_BANK_ACCOUNT && !isCredit ? 13 : 0;
+      ensure(8 + 11 + signatureHeight + 11 + contact.length * 10 + bankHeight);
+      doc.y += 8;
       text("EMITE Y TRANSCRIBE ESTE DOCUMENTO,", x, doc.y, w, { font: BOLD, size: 8, underline: true });
       doc.y += 11;
       tryImage(doc, images.signature, x, doc.y, { fit: [140, 32] });

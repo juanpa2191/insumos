@@ -82,14 +82,19 @@ const PRODUCT_FIELDS = Object.freeze({
   prd_tracks_expiry: true,
   prd_sale_price: true,
   prd_profit_percent: true,
+  bra_id: true,
+  lab_id: true,
+  prd_sanitary_registration: true,
   sta_id: true,
 });
+
+const NAME_SELECTS = Object.freeze({ tbl_brands: { select: { bra_name: true } }, tbl_laboratories: { select: { lab_name: true } } });
 
 const DETAIL_SELECT = Object.freeze({
   ...LIST_SELECT,
   tbl_purchase_lines: {
     orderBy: { pul_order: "asc" },
-    include: { tbl_products: { select: PRODUCT_FIELDS }, tbl_purchase_line_serials: { select: { pls_serial: true }, orderBy: { pls_id: "asc" } } },
+    include: { tbl_products: { select: PRODUCT_FIELDS }, ...NAME_SELECTS, tbl_purchase_line_serials: { select: { pls_serial: true }, orderBy: { pls_id: "asc" } } },
   },
   tbl_purchase_status_history: {
     orderBy: { psh_id: "asc" },
@@ -137,6 +142,12 @@ const lineDto = (line) => {
     total: moneyText(line.pul_total),
     lotNumber: line.pul_lot_number,
     expiryDate: dateText(line.pul_expiry_date),
+    // Marca, laboratorio y registro que pasan al lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+    braId: line.bra_id,
+    brandName: line.tbl_brands?.bra_name ?? null,
+    labId: line.lab_id,
+    laboratoryName: line.tbl_laboratories?.lab_name ?? null,
+    sanitaryRegistration: line.pul_sanitary_registration,
     serials: line.tbl_purchase_line_serials.map((s) => s.pls_serial),
     // Precio de venta actual del producto y el nuevo que pasa al confirmar (SPEC_PRECIO_GANANCIA).
     currentSalePrice: moneyText(product.prd_sale_price),
@@ -250,6 +261,9 @@ const EXPORT_DETAIL_COLUMNS = Object.freeze([
   { header: "Total", key: "total", width: 17, type: "money" },
   { header: "Lote", key: "lotNumber", width: 14 },
   { header: "Vencimiento", key: "expiryDate", width: 15 },
+  { header: "Marca", key: "brandName", width: 16, wrap: true },
+  { header: "Laboratorio", key: "laboratoryName", width: 16, wrap: true },
+  { header: "Registro sanitario", key: "sanitaryRegistration", width: 20, wrap: true },
   { header: "Seriales", key: "serials", width: 12, wrap: true },
 ]);
 
@@ -264,6 +278,8 @@ const EXPORT_LINE_SELECT = Object.freeze({
   pul_total: true,
   pul_lot_number: true,
   pul_expiry_date: true,
+  pul_sanitary_registration: true,
+  ...NAME_SELECTS,
   tbl_products: { select: { prd_code: true, prd_name: true } },
   tbl_purchase_line_serials: { select: { pls_serial: true }, orderBy: { pls_id: "asc" } },
 });
@@ -295,6 +311,9 @@ const exportDetailRows = async (purchases) => {
       total: moneyText(line.pul_total),
       lotNumber: line.pul_lot_number,
       expiryDate: dateText(line.pul_expiry_date),
+      brandName: line.tbl_brands?.bra_name ?? null,
+      laboratoryName: line.tbl_laboratories?.lab_name ?? null,
+      sanitaryRegistration: line.pul_sanitary_registration,
       serials: line.tbl_purchase_line_serials.map((s) => s.pls_serial).join(", ") || null,
     }));
 };
@@ -351,12 +370,22 @@ const PRODUCT_LOTS_LIMIT = 20;
  * el más reciente primero (por su última entrada, o por cuándo se registró si no tiene entradas, como
  * los cargados del portafolio sin existencia). Un lote que creó una compra y cuyas entradas se anularon
  * todas (p. ej. un lote mal digitado) no se propone. El lote y el vencimiento siguen siendo de la
- * mercancía recibida, no del producto.
+ * mercancía recibida, no del producto, igual que su marca, laboratorio y registro sanitario.
  */
 export const getProductLots = async ({ prdId }) => {
   const lots = await prisma.tbl_inventory_lots.findMany({
     where: { prd_id: prdId, lot_number_key: { not: "" } },
-    select: { lot_id: true, lot_number: true, lot_expiry_date: true, pur_id: true, lot_create_at: true },
+    select: {
+      lot_id: true,
+      lot_number: true,
+      lot_expiry_date: true,
+      pur_id: true,
+      lot_create_at: true,
+      bra_id: true,
+      lab_id: true,
+      lot_sanitary_registration: true,
+      ...NAME_SELECTS,
+    },
   });
   if (!lots.length) return [];
   const groups = await prisma.tbl_inventory_movements.groupBy({
@@ -379,7 +408,17 @@ export const getProductLots = async ({ prdId }) => {
     .map((l) => ({ ...l, recent: (l.lastReceivedAt ?? l.lot.lot_create_at)?.getTime() ?? 0 }))
     .sort((a, b) => b.recent - a.recent || b.lot.lot_id - a.lot.lot_id)
     .slice(0, PRODUCT_LOTS_LIMIT)
-    .map((l) => ({ lotNumber: l.lot.lot_number, expiryDate: dateText(l.lot.lot_expiry_date), stock: l.stock }));
+    .map((l) => ({
+      lotNumber: l.lot.lot_number,
+      expiryDate: dateText(l.lot.lot_expiry_date),
+      stock: l.stock,
+      // Lo que el lote ya guarda: elegirlo en la línea lo propone (un lote repetido con otros datos es 409).
+      braId: l.lot.bra_id ?? null,
+      brandName: l.lot.tbl_brands?.bra_name ?? null,
+      labId: l.lot.lab_id ?? null,
+      laboratoryName: l.lot.tbl_laboratories?.lab_name ?? null,
+      sanitaryRegistration: l.lot.lot_sanitary_registration ?? null,
+    }));
 };
 
 /** Vista previa de importes mientras se digita la compra (mismo redondeo que al guardar). */
@@ -412,6 +451,26 @@ const assertReferences = async (tx, header, productIds, before) => {
     }
   }
   return byId;
+};
+
+/**
+ * La marca y el laboratorio de cada línea existen y no están eliminados (uno inactivo se acepta: es el
+ * dato de la mercancía recibida). DESGLOSE_LOTE_MARCA_REGISTRO.
+ */
+const assertLineCatalogs = async (tx, lines, productsById) => {
+  const rows = lines.map((l) => l.data);
+  const catalogs = [
+    { model: "tbl_brands", column: "bra_id", message: (code) => `La marca de ${code} no está disponible.` },
+    { model: "tbl_laboratories", column: "lab_id", message: (code) => `El laboratorio de ${code} no está disponible.` },
+  ];
+  for (const { model, column, message } of catalogs) {
+    const ids = [...new Set(rows.map((r) => r[column]).filter(Boolean))];
+    if (!ids.length) continue;
+    const found = await tx[model].findMany({ where: { [column]: { in: ids }, sta_id: { not: DELETED_STATUS } }, select: { [column]: true } });
+    const available = new Set(found.map((r) => r[column]));
+    const missing = rows.find((r) => r[column] && !available.has(r[column]));
+    if (missing) throw httpError(400, message(productsById.get(missing.prd_id)?.prd_code ?? `#${missing.prd_id}`));
+  }
 };
 
 const assertInvoiceAvailable = async (tx, header, exceptId) => {
@@ -491,6 +550,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
         withLockedTransaction(locks, async (tx) => {
           const productsById = await assertReferences(tx, header, productIds, null);
           const { lines, totals } = resolveLines(input.lines, productsById);
+          await assertLineCatalogs(tx, lines, productsById);
           await assertInvoiceAvailable(tx, header, 0);
           const created = await tx.tbl_purchases.create({
             data: { ...header, ...totals, ...idempotencyData, pur_state: STATES.DRAFT, sta_id: ACTIVE_STATUS, pur_create_by: ctx.useId, pur_update_by: ctx.useId },
@@ -522,6 +582,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
       const productsById = await assertReferences(tx, header, productIds, before);
       const inputLines = canEditPrice ? input.lines : keepStoredPrices(input.lines, before.tbl_purchase_lines);
       const { lines, totals } = resolveLines(inputLines, productsById);
+      await assertLineCatalogs(tx, lines, productsById);
       await assertInvoiceAvailable(tx, header, purId);
 
       const oldLineIds = before.tbl_purchase_lines.map((l) => l.pul_id);
@@ -676,6 +737,9 @@ export const confirmPurchase = async ({ purId, ctx, idempotencyKey }) => {
               product,
               lotNumber: product.prd_tracks_lot ? line.pul_lot_number : null,
               expiryDate: product.prd_tracks_expiry ? line.pul_expiry_date : null,
+              brandId: line.bra_id,
+              laboratoryId: line.lab_id,
+              sanitaryRegistration: line.pul_sanitary_registration,
               purId,
               ctx,
             });

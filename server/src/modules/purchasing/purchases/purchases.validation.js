@@ -73,6 +73,10 @@ export const savePurchaseSchema = [
     .matches(LOT_PATTERN)
     .withMessage("El lote admite letras, números, espacios y - / ."),
   isoDate(body("lines.*.expiryDate").optional({ values: "falsy" }), "La fecha de vencimiento no es válida."),
+  // Marca, laboratorio y registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO): sin enviar, los del producto.
+  body("lines.*.braId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("La marca de la línea no es válida.").toInt(),
+  body("lines.*.labId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("El laboratorio de la línea no es válido.").toInt(),
+  upper(optionalText("lines.*.sanitaryRegistration", "El registro sanitario", 100)),
   body("lines.*.serials").optional({ values: "null" }).isArray({ max: MAX_SERIALS_PER_LINE }).withMessage(`Hasta ${MAX_SERIALS_PER_LINE} seriales por línea.`),
   upper(body("lines.*.serials.*").isString().trim().notEmpty().withMessage("Serial vacío.").isLength({ max: 60 }).withMessage("El serial admite hasta 60 caracteres.")),
   idempotencyKeyRule((req) => isNewRecord(req.body.purId)),

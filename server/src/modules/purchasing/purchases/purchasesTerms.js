@@ -129,10 +129,26 @@ const resolveNewPrice = (line, product) => {
 /** ¿Alguna línea trae precio o porcentaje nuevos? (exige admin.products.editPrice). */
 export const linesSetPrices = (lines) => (lines ?? []).some((l) => hasValue(l.newSalePrice) || hasValue(l.newProfitPercent));
 
+/** Un dato de la línea sin enviar (undefined) toma el del producto; enviado vacío, queda vacío. */
+const proposed = (value, productValue) => (value === undefined ? (productValue ?? null) : value || null);
+
+/**
+ * Marca, laboratorio y registro sanitario que pasan al lote (DESGLOSE_LOTE_MARCA_REGISTRO). Solo si el
+ * producto maneja lote; si no, vacíos (como pul_lot_number) y se leen del producto.
+ */
+export const lineIdentity = (line, product) => {
+  if (!product.prd_tracks_lot) return { bra_id: null, lab_id: null, pul_sanitary_registration: null };
+  return {
+    bra_id: proposed(line.braId, product.bra_id),
+    lab_id: proposed(line.labId, product.lab_id),
+    pul_sanitary_registration: proposed(line.sanitaryRegistration, product.prd_sanitary_registration),
+  };
+};
+
 /**
  * Normaliza las líneas contra los productos (leídos bajo bloqueo) y calcula los importes.
  * @param {object[]} lines    Líneas del body, ya validadas en forma.
- * @param {Map} productsById  prd_id → { prd_id, prd_code, prd_name, pty_id, prd_tracks_lot, prd_tracks_expiry }
+ * @param {Map} productsById  prd_id → { prd_id, prd_code, prd_name, pty_id, prd_tracks_lot, prd_tracks_expiry, bra_id, lab_id, prd_sanitary_registration }
  * @returns {{ lines: {data: object, serials: string[]}[], totals: {pur_subtotal, pur_vat, pur_total} }}
  */
 export const resolveLines = (lines, productsById) => {
@@ -170,6 +186,7 @@ export const resolveLines = (lines, productsById) => {
         pul_total: total,
         pul_lot_number: product.prd_tracks_lot ? line.lotNumber || null : null,
         pul_expiry_date: product.prd_tracks_expiry ? toDateValue(line.expiryDate || null) : null,
+        ...lineIdentity(line, product),
         pul_new_sale_price: newSalePrice,
         pul_new_profit_percent: newProfitPercent,
       },
@@ -235,6 +252,9 @@ export const linesText = (lineRows, productsById) =>
       const parts = [`${line.pul_order}. ${code} × ${line.pul_quantity} @ ${moneyText(line.pul_unit_cost)} IVA ${percentText(line.pul_vat_rate)}%`];
       if (line.pul_lot_number) parts.push(`lote ${line.pul_lot_number}`);
       if (line.pul_expiry_date) parts.push(`vence ${dateText(line.pul_expiry_date)}`);
+      if (line.bra_id) parts.push(`marca #${line.bra_id}`);
+      if (line.lab_id) parts.push(`laboratorio #${line.lab_id}`);
+      if (line.pul_sanitary_registration) parts.push(`registro ${line.pul_sanitary_registration}`);
       const serials = line.serials ?? (line.tbl_purchase_line_serials ?? []).map((s) => s.pls_serial);
       if (serials.length) parts.push(`[${serials.join(", ")}]`);
       if (line.pul_new_sale_price !== null && line.pul_new_sale_price !== undefined) {

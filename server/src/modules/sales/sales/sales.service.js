@@ -25,6 +25,7 @@ import { getSettingValue } from "../../app/settings/settings.service.js";
 import { addMonthsText, EXPIRY_NAMES, EXPIRY_STATES, expiryState } from "../../inventory/stock/stock.service.js";
 import { lotUnitCosts, MOVEMENT_TYPES, removeStock, returnStock, SERIAL_STATES, stockByLot } from "../../inventory/stock/stockLedger.js";
 import { notifyLowStockCrossings, removedByProduct } from "../../inventory/stock/stockAlerts.js";
+import { LOT_IDENTITY_SELECT, lotIdentity, PRODUCT_IDENTITY_SELECT } from "../../inventory/stock/lotIdentity.js";
 import { publishNotifications } from "../../../common/services/notification.service.js";
 import { applySalePrices } from "../../admin/products/products.service.js";
 import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
@@ -113,8 +114,8 @@ const DETAIL_SELECT = Object.freeze({
   tbl_sale_lines: {
     orderBy: { sll_order: "asc" },
     include: {
-      tbl_products: { select: PRODUCT_FIELDS },
-      tbl_inventory_lots: { select: LOT_FIELDS },
+      tbl_products: { select: { ...PRODUCT_FIELDS, ...PRODUCT_IDENTITY_SELECT } },
+      tbl_inventory_lots: { select: { ...LOT_FIELDS, ...LOT_IDENTITY_SELECT } },
       tbl_sale_line_serials: { orderBy: { sls_id: "asc" }, select: { ser_id: true, tbl_inventory_serials: { select: { ser_serial: true } } } },
       // Lo devuelto en notas crédito emitidas (SPEC_COBRO, "Efectos de la venta"; DESGLOSE_COBRO_ETAPA2, N15).
       tbl_billing_document_lines: { where: { tbl_billing_documents: { bdo_type: "CREDIT_NOTE", bdo_state: "ISSUED" } }, select: { bdl_quantity: true } },
@@ -185,6 +186,8 @@ const lineDto = (line) => {
     lotId: line.lot_id,
     lotNumber: lot?.lot_number ?? null,
     expiryDate: dateText(lot?.lot_expiry_date),
+    // Marca, laboratorio y registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+    ...lotIdentity(lot, product),
     quantity: line.sll_quantity,
     returnedQuantity: (line.tbl_billing_document_lines ?? []).reduce((acc, l) => acc + l.bdl_quantity, 0),
     unitPrice: moneyText(line.sll_unit_price),
@@ -388,7 +391,7 @@ const FEFO_LAST = "9999-12-31";
 export const getAvailableLots = async ({ prdId, date, withCost = false }) => {
   const product = await prisma.tbl_products.findFirst({
     where: { prd_id: prdId, sta_id: { not: DELETED_STATUS } },
-    select: PRODUCT_FIELDS,
+    select: { ...PRODUCT_FIELDS, ...PRODUCT_IDENTITY_SELECT },
   });
   if (!product) throw notFound("No se encontró el producto.");
   const type = productTypeById(product.pty_id);
@@ -406,7 +409,7 @@ export const getAvailableLots = async ({ prdId, date, withCost = false }) => {
   };
   if (!type?.tracksStock) return { product: productDto, lots: [] };
 
-  const lots = await prisma.tbl_inventory_lots.findMany({ where: { prd_id: prdId }, select: LOT_FIELDS });
+  const lots = await prisma.tbl_inventory_lots.findMany({ where: { prd_id: prdId }, select: { ...LOT_FIELDS, ...LOT_IDENTITY_SELECT } });
   const [stock, months] = await Promise.all([stockByLot(prisma, lots.map((l) => l.lot_id)), getSettingValue(SETTINGS.EXPIRY_WARNING_MONTHS.key)]);
   const day = date || todayText();
   const warningLimit = addMonthsText(day, Number.parseInt(months, 10));
@@ -422,6 +425,7 @@ export const getAvailableLots = async ({ prdId, date, withCost = false }) => {
         lotId: l.lot.lot_id,
         lotNumber: l.lot.lot_number,
         expiryDate: l.expiry,
+        ...lotIdentity(l.lot, product),
         stock: l.stock,
         expiryState: state,
         expiryName: EXPIRY_NAMES[state],
@@ -438,10 +442,11 @@ const SERVICE_TYPE_IDS = Object.values(PRODUCT_TYPES)
   .map((t) => t.id);
 
 /**
- * Productos que se pueden vender a la fecha: activos y, si manejan inventario, con existencia en algún
- * lote no vencido (el mismo día del vencimiento todavía se vende, como en el despacho). Los servicios
- * siempre. Busca por código, nombre o código de barras; sin texto, todos los disponibles. Devuelve la
- * cantidad vendible de cada uno. El despacho vuelve a verificarlo bajo bloqueo (INV-I1, INV-V5).
+ * Lo que se puede vender a la fecha, una opción por lote (DESGLOSE_LOTE_MARCA_REGISTRO): cada lote con
+ * existencia y no vencido (el mismo día del vencimiento todavía se vende, como en el despacho), con su
+ * marca, laboratorio y registro sanitario; los servicios, una opción sin lote. Busca por código, nombre o
+ * código de barras; sin texto, todo lo disponible. Por nombre del producto y, dentro de él, FEFO. El tope
+ * es por producto. El despacho vuelve a verificar la existencia bajo bloqueo (INV-I1, INV-V5).
  */
 export const searchSaleProducts = async ({ search, date }) => {
   const text = typeof search === "string" ? search.trim() : "";
@@ -456,7 +461,7 @@ export const searchSaleProducts = async ({ search, date }) => {
         OR: [{ lot_expiry_date: null }, { lot_expiry_date: { gte: day } }],
         tbl_products: { sta_id: ACTIVE_STATUS, pty_id: { notIn: SERVICE_TYPE_IDS }, ...matches },
       },
-      select: { lot_id: true, prd_id: true },
+      select: { ...LOT_FIELDS, ...LOT_IDENTITY_SELECT },
     }),
     prisma.tbl_products.findMany({
       where: { sta_id: ACTIVE_STATUS, pty_id: { in: SERVICE_TYPE_IDS }, ...matches },
@@ -464,31 +469,47 @@ export const searchSaleProducts = async ({ search, date }) => {
     }),
   ]);
   const stock = await stockByLot(prisma, lots.map((l) => l.lot_id));
-  const available = new Map();
+  const lotsByProduct = new Map();
   for (const lot of lots) {
     const quantity = stock.get(lot.lot_id) ?? 0;
-    if (quantity > 0) available.set(lot.prd_id, (available.get(lot.prd_id) ?? 0) + quantity);
+    if (quantity <= 0) continue;
+    if (!lotsByProduct.has(lot.prd_id)) lotsByProduct.set(lot.prd_id, []);
+    lotsByProduct.get(lot.prd_id).push({ lot, quantity, expiry: dateText(lot.lot_expiry_date) });
   }
-  const ids = [...available.keys(), ...services.map((p) => p.prd_id)];
+  const ids = [...lotsByProduct.keys(), ...services.map((p) => p.prd_id)];
   if (!ids.length) return [];
   const products = await prisma.tbl_products.findMany({
     where: { prd_id: { in: ids } },
-    select: { ...PRODUCT_FIELDS, prd_sale_price: true },
+    select: { ...PRODUCT_FIELDS, ...PRODUCT_IDENTITY_SELECT },
     orderBy: { prd_name: "asc" },
     take: SEARCH_LIMIT,
   });
-  return products.map((p) => {
+  return products.flatMap((p) => {
     const type = productTypeById(p.pty_id);
-    return {
-      value: p.prd_id,
+    const base = {
+      prdId: p.prd_id,
       label: `${p.prd_code} · ${p.prd_name}`,
       code: p.prd_code,
       name: p.prd_name,
       salePrice: moneyText(p.prd_sale_price),
       tracksStock: Boolean(type?.tracksStock),
       usesSerial: Boolean(type?.usesSerial),
-      available: type?.tracksStock ? (available.get(p.prd_id) ?? 0) : null,
     };
+    if (!type?.tracksStock) {
+      return [{ ...base, value: String(p.prd_id), lotId: null, available: null, lotNumber: null, expiryDate: null, ...lotIdentity(null, p) }];
+    }
+    return lotsByProduct
+      .get(p.prd_id)
+      .sort((a, b) => (a.expiry ?? FEFO_LAST).localeCompare(b.expiry ?? FEFO_LAST) || a.lot.lot_id - b.lot.lot_id)
+      .map(({ lot, quantity, expiry }) => ({
+        ...base,
+        value: `${p.prd_id}-${lot.lot_id}`,
+        lotId: lot.lot_id,
+        available: quantity,
+        lotNumber: lot.lot_number,
+        expiryDate: expiry,
+        ...lotIdentity(lot, p),
+      }));
   });
 };
 

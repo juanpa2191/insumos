@@ -310,6 +310,25 @@ export const getProduct = async (prdId) => {
 };
 
 /**
+ * Marca, laboratorio y registro sanitario del producto: la línea de compra los propone para el lote
+ * (DESGLOSE_LOTE_MARCA_REGISTRO).
+ */
+const IDENTITY_SELECT = Object.freeze({
+  bra_id: true,
+  lab_id: true,
+  prd_sanitary_registration: true,
+  tbl_brands: { select: { bra_name: true } },
+  tbl_laboratories: { select: { lab_name: true } },
+});
+const identityDto = (row) => ({
+  braId: row.bra_id ?? null,
+  brandName: row.tbl_brands?.bra_name ?? null,
+  labId: row.lab_id ?? null,
+  laboratoryName: row.tbl_laboratories?.lab_name ?? null,
+  sanitaryRegistration: row.prd_sanitary_registration ?? null,
+});
+
+/**
  * Selector (DEC-018): solo activos, más includeId si no está eliminado; sin paginar, tope fijo. Con
  * `search`, los que tienen el texto en el código o el nombre, o ese código de barras (buscador de las
  * líneas de compra). Trae lo que la línea necesita saber del producto.
@@ -332,6 +351,7 @@ export const getProductsSelect = async ({ includeId, search }) => {
       prd_tracks_expiry: true,
       prd_sale_price: true,
       prd_profit_percent: true,
+      ...IDENTITY_SELECT,
     },
     orderBy: { prd_name: "asc" },
     take: MAX_ROWS,
@@ -350,6 +370,7 @@ export const getProductsSelect = async ({ includeId, search }) => {
       tracksStock: Boolean(type?.tracksStock),
       salePrice: moneyText(row.prd_sale_price),
       profitPercent: percentText(row.prd_profit_percent),
+      ...identityDto(row),
     };
   });
 };
@@ -606,6 +627,7 @@ const BARCODE_PRODUCT_SELECT = Object.freeze({
   prd_sale_price: true,
   prd_profit_percent: true,
   sta_id: true,
+  ...IDENTITY_SELECT,
 });
 
 /** Lo que necesita una línea de compra o de venta para agregar el producto leído. */
@@ -626,6 +648,7 @@ const toScanDto = (row, read) => {
     lotNumber: row.prd_tracks_lot ? read.lotNumber : null,
     expiryDate: row.prd_tracks_expiry ? read.expiryDate : null,
     serial: type?.usesSerial ? read.serial : null,
+    ...identityDto(row),
   };
 };
 

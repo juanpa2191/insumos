@@ -13,15 +13,22 @@ import { Autocomplete, Box, Checkbox, FormControlLabel, MenuItem, Stack, TextFie
 import { getLotSerialsAPI } from 'api/requests/salesApi';
 import EditableList from 'ui-component/forms/EditableList';
 import MoneyField from 'ui-component/forms/MoneyField';
+import { identityText } from 'utils/lotIdentity';
 import { fDateOnly } from 'utils/formatDate';
 import { fMoneyText } from 'utils/formatMoney';
 import { ProfitPercentField, SalePriceField } from 'views/admin/products/components/SalePriceInputs';
-import { EXPIRY_COLORS } from '../saleOptions';
+import { EXPIRY_COLORS, takenByLot } from '../saleOptions';
 
 const QUANTITY = /^[1-9]\d{0,6}$/;
 
 /** Valor de un campo de la línea, que se vuelve a dibujar cuando cambia. */
 const useLine = (index, key) => useWatch({ name: `lines.${index}.${key}` });
+
+/** Lo que las demás líneas de la venta ya toman de cada lote: lo que queda es la existencia menos eso. */
+const useTakenByOthers = (index) => {
+  const all = useWatch({ name: 'lines' });
+  return takenByLot(all ?? [], index);
+};
 
 const lotText = (lot) => [lot.lotNumber ? `Lote ${lot.lotNumber}` : 'Sin lote', lot.expiryDate && `vence ${fDateOnly(lot.expiryDate)}`].filter(Boolean).join(' · ');
 
@@ -71,14 +78,16 @@ ProductCell.propTypes = {
 
 /**
  * Lote de la línea entre los que tienen existencia. Si el lote guardado en el borrador ya no tiene
- * existencia, se sigue mostrando para que se vea qué cambió.
+ * existencia, se sigue mostrando para que se vea qué cambió. Un lote que las demás líneas ya toman completo
+ * no se ofrece; cada lote dice cuánto queda. Al cambiar de lote, la pantalla reparte lo que no alcance.
  */
-function LotCell({ index, label, lots }) {
+function LotCell({ index, label, lots, onLotChange }) {
   const { setValue } = useFormContext();
   const tracksStock = useLine(index, 'tracksStock');
   const lotId = useLine(index, 'lotId');
   const lotNumber = useLine(index, 'lotNumber');
   const expiryDate = useLine(index, 'expiryDate');
+  const taken = useTakenByOthers(index);
   if (!tracksStock) {
     return (
       <Typography variant="body2" color="text.disabled" sx={{ pt: { md: 1 } }} aria-label="Servicio: sin lote">
@@ -86,7 +95,11 @@ function LotCell({ index, label, lots }) {
       </Typography>
     );
   }
-  const options = lotId && !lots.some((l) => l.lotId === lotId) ? [{ lotId, lotNumber, expiryDate, stock: 0, sellable: false, missing: true }, ...lots] : lots;
+  const remaining = lots
+    .map((l) => ({ ...l, free: l.stock - (taken.get(l.lotId) ?? 0) }))
+    .filter((l) => l.lotId === lotId || l.free > 0);
+  const options =
+    lotId && !lots.some((l) => l.lotId === lotId) ? [{ lotId, lotNumber, expiryDate, stock: 0, free: 0, sellable: false, missing: true }, ...remaining] : remaining;
   const current = options.find((l) => l.lotId === lotId);
 
   return (
@@ -99,7 +112,8 @@ function LotCell({ index, label, lots }) {
       // El valor elegido en una sola línea, a la altura de los demás campos; la existencia va bajo la cantidad.
       slotProps={{ select: { renderValue: () => (current ? lotText(current) : '') } }}
       error={!lotId || Boolean(current?.missing)}
-      helperText={(!lotId && 'Requerido para despachar.') || (current?.missing && 'Sin existencia: elige otro.') || undefined}
+      // Marca, laboratorio y registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+      helperText={(!lotId && 'Requerido para despachar.') || (current?.missing && 'Sin existencia: elige otro.') || identityText(current) || undefined}
       onChange={(e) => {
         const lot = lots.find((l) => l.lotId === Number(e.target.value));
         if (!lot) return;
@@ -107,6 +121,7 @@ function LotCell({ index, label, lots }) {
         setValue(`lines.${index}.lotNumber`, lot.lotNumber, { shouldDirty: true });
         setValue(`lines.${index}.expiryDate`, lot.expiryDate, { shouldDirty: true });
         setValue(`lines.${index}.serIds`, [], { shouldDirty: true });
+        onLotChange(index);
       }}
     >
       {options.map((lot) => (
@@ -114,10 +129,15 @@ function LotCell({ index, label, lots }) {
           <Stack>
             <Typography variant="body2">{lotText(lot)}</Typography>
             <Typography variant="caption" color={lot.expiryState ? `${EXPIRY_COLORS[lot.expiryState]}.main` : 'text.secondary'}>
-              {[`${lot.stock} en existencia`, lot.expiryState && lot.expiryState !== 'OK' && lot.expiryState !== 'NO_EXPIRY' && lot.expiryName]
+              {[lot.free === 1 ? '1 disponible' : `${lot.free} disponibles`, lot.free !== lot.stock && `${lot.stock} en existencia`, lot.expiryState && lot.expiryState !== 'OK' && lot.expiryState !== 'NO_EXPIRY' && lot.expiryName]
                 .filter(Boolean)
                 .join(' · ')}
             </Typography>
+            {identityText(lot) && (
+              <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                {identityText(lot)}
+              </Typography>
+            )}
           </Stack>
         </MenuItem>
       ))}
@@ -128,14 +148,19 @@ function LotCell({ index, label, lots }) {
 LotCell.propTypes = {
   index: PropTypes.number.isRequired,
   label: PropTypes.string.isRequired,
-  lots: PropTypes.arrayOf(PropTypes.shape({ lotId: PropTypes.number, lotNumber: PropTypes.string, stock: PropTypes.number })).isRequired
+  lots: PropTypes.arrayOf(PropTypes.shape({ lotId: PropTypes.number, lotNumber: PropTypes.string, stock: PropTypes.number })).isRequired,
+  onLotChange: PropTypes.func.isRequired
 };
 
-/** Cantidad con la existencia del lote como ayuda; al salir del campo, la pantalla reparte lo que no alcance. */
+/**
+ * Cantidad con lo que queda del lote como ayuda (la existencia menos lo que toman las demás líneas); al salir
+ * del campo, la pantalla reparte lo que no alcance.
+ */
 function QuantityCell({ name, label, index, stockOf, onQuantityBlur }) {
   const lotId = useLine(index, 'lotId');
   const tracksStock = useLine(index, 'tracksStock');
-  const stock = tracksStock && lotId ? stockOf(lotId) : null;
+  const taken = useTakenByOthers(index);
+  const stock = tracksStock && lotId ? Math.max(stockOf(lotId) - (taken.get(Number(lotId)) ?? 0), 0) : null;
   return (
     <Controller
       name={name}
@@ -302,7 +327,7 @@ export default function SaleLines({ fieldArray, amounts, lotsByProduct, highligh
       label: 'Lote',
       width: 'minmax(0, 1.2fr)',
       xs: 12,
-      render: ({ index, label }) => <LotCell index={index} label={label} lots={lotsByProduct[fieldArray.fields[index]?.prdId] ?? []} />
+      render: ({ index, label }) => <LotCell index={index} label={label} lots={lotsByProduct[fieldArray.fields[index]?.prdId] ?? []} onLotChange={onQuantityBlur} />
     },
     {
       name: 'quantity',

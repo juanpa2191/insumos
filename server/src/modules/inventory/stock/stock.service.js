@@ -15,6 +15,7 @@ import { notFound } from "../../../common/utils/httpError.utils.js";
 import { getSettingValue } from "../../app/settings/settings.service.js";
 import { documentNumber } from "../../billing/documents/documentsTerms.js";
 import { MOVEMENT_NAMES, MOVEMENT_TYPES, stockByLot } from "./stockLedger.js";
+import { LOT_IDENTITY_SELECT, lotIdentity, PRODUCT_IDENTITY_SELECT } from "./lotIdentity.js";
 
 export const EXPIRY_STATES = Object.freeze({ EXPIRED: "EXPIRED", EXPIRING: "EXPIRING", OK: "OK", NO_EXPIRY: "NO_EXPIRY" });
 export const EXPIRY_NAMES = Object.freeze({ EXPIRED: "Vencido", EXPIRING: "Por vencer", OK: "Vigente", NO_EXPIRY: "Sin vencimiento" });
@@ -52,8 +53,10 @@ const LOT_SELECT = Object.freeze({
   lot_number: true,
   lot_expiry_date: true,
   prd_id: true,
+  ...LOT_IDENTITY_SELECT,
   tbl_products: {
     select: {
+      ...PRODUCT_IDENTITY_SELECT,
       prd_code: true,
       prd_name: true,
       pty_id: true,
@@ -125,6 +128,8 @@ const loadRows = async (filters) => {
       coldChain: product.prd_cold_chain,
       lotNumber: lot.lot_number,
       expiryDate: expiry,
+      // Marca, laboratorio y registro del lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+      ...lotIdentity(lot, product),
       expiryState: state,
       expiryName: EXPIRY_NAMES[state],
       quantity: stock.get(lot.lot_id) ?? 0,
@@ -207,6 +212,9 @@ const EXPORT_COLUMNS = Object.freeze([
   { header: "Lote", key: "lotNumber", width: 14 },
   { header: "Vencimiento", key: "expiryDate", width: 12 },
   { header: "Aviso", key: "expiryName", width: 14 },
+  { header: "Marca", key: "brandName", width: 16, wrap: true },
+  { header: "Laboratorio", key: "laboratoryName", width: 16, wrap: true },
+  { header: "Registro sanitario", key: "sanitaryRegistration", width: 20, wrap: true },
   { header: "Cantidad", key: "quantity", width: 10 },
   { header: "Unidad", key: "saleUnitName", width: 12 },
   { header: "Último costo", key: "lastUnitCost", width: 14, type: "money" },

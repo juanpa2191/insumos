@@ -92,6 +92,16 @@ describe("purchasesTerms: encabezado, líneas y totales", () => {
     expect(lines[0].data).toMatchObject({ pul_lot_number: null, pul_expiry_date: null });
   });
 
+  it("marca, laboratorio y registro: sin enviar, los del producto; enviados vacíos, vacíos; sin lote, nulos", () => {
+    const withIdentity = product({ bra_id: 2, lab_id: 3, prd_sanitary_registration: "INVIMA 2024DM-0028356" });
+    const proposed = resolveLines([line()], products(withIdentity)).lines[0].data;
+    expect(proposed).toMatchObject({ bra_id: 2, lab_id: 3, pul_sanitary_registration: "INVIMA 2024DM-0028356" });
+    const sent = resolveLines([line({ braId: 5, labId: null, sanitaryRegistration: "" })], products(withIdentity)).lines[0].data;
+    expect(sent).toMatchObject({ bra_id: 5, lab_id: null, pul_sanitary_registration: null });
+    const withoutLot = resolveLines([line({ braId: 5 })], products({ ...withIdentity, prd_tracks_lot: false })).lines[0].data;
+    expect(withoutLot).toMatchObject({ bra_id: null, lab_id: null, pul_sanitary_registration: null });
+  });
+
   it("un servicio no se compra; seriales solo en equipos y no más que la cantidad", () => {
     expect(() => resolveLines([line()], products(product({ pty_id: PRODUCT_TYPES.SERVICE.id, prd_name: "DOMICILIO" })))).toThrow("DOMICILIO es un servicio");
     expect(() => resolveLines([line({ serials: ["S1"] })], products(product()))).toThrow("35 no maneja seriales.");

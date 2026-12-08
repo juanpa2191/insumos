@@ -8,7 +8,7 @@ import { canEditSalePrice } from "../../admin/products/products.service.js";
 // El autor nunca sale del body (DEC-005).
 
 const INPUT_FIELDS = ["supId", "invoiceNumber", "invoiceDate", "notes", "lines"];
-const LINE_FIELDS = ["prdId", "quantity", "unitCost", "vatRate", "lotNumber", "expiryDate", "serials", "newSalePrice", "newProfitPercent"];
+const LINE_FIELDS = ["prdId", "quantity", "unitCost", "vatRate", "lotNumber", "expiryDate", "serials", "newSalePrice", "newProfitPercent", "braId", "labId", "sanitaryRegistration"];
 
 const handle = (work, status = 200) => async (req, res, next) => {
   try {

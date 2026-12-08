@@ -150,7 +150,7 @@ describe("sales.service: lotes disponibles", () => {
     prismaMock.tbl_products.findFirst.mockResolvedValue({ ...product, prd_sale_price: D("5000") });
     prismaMock.tbl_inventory_lots.findMany.mockResolvedValue([
       { lot_id: 1, prd_id: 7, lot_number: "LATE", lot_expiry_date: day("2029-01-31") },
-      { lot_id: 2, prd_id: 7, lot_number: "SOON", lot_expiry_date: day("2027-01-31") },
+      { lot_id: 2, prd_id: 7, lot_number: "SOON", lot_expiry_date: day("2027-01-31"), lot_sanitary_registration: "INVIMA 2021DM-0023559", tbl_brands: { bra_name: "MARCA A" } },
       { lot_id: 3, prd_id: 7, lot_number: "OLD", lot_expiry_date: day("2026-10-31") },
       { lot_id: 4, prd_id: 7, lot_number: "EMPTY", lot_expiry_date: day("2026-12-31") },
     ]);
@@ -168,6 +168,7 @@ describe("sales.service: lotes disponibles", () => {
       ["SOON", 3, "EXPIRING", true],
       ["LATE", 5, "OK", true],
     ]);
+    expect(result.lots[1]).toMatchObject({ brandName: "MARCA A", laboratoryName: null, sanitaryRegistration: "INVIMA 2021DM-0023559" });
   });
 
   it("el costo de cada lote solo va con el permiso de cambiar el precio", async () => {
@@ -191,11 +192,11 @@ describe("sales.service: lotes disponibles", () => {
 });
 
 describe("sales.service: buscar productos vendibles", () => {
-  it("solo los que tienen existencia en lotes no vencidos, y los servicios; con la cantidad disponible", async () => {
+  it("una opción por lote con existencia y no vencido (FEFO, con marca y registro del lote), y los servicios", async () => {
     prismaMock.tbl_inventory_lots.findMany.mockResolvedValue([
-      { lot_id: 1, prd_id: 7 },
-      { lot_id: 2, prd_id: 7 },
-      { lot_id: 3, prd_id: 9 },
+      { lot_id: 1, prd_id: 7, lot_number: "B2", lot_expiry_date: day("2028-01-31"), lot_sanitary_registration: "INVIMA 2024DM-0028356", tbl_brands: { bra_name: "MARCA B" }, tbl_laboratories: null },
+      { lot_id: 2, prd_id: 7, lot_number: "A1", lot_expiry_date: day("2027-05-31"), lot_sanitary_registration: "INVIMA 2021DM-0023559", tbl_brands: { bra_name: "MARCA A" }, tbl_laboratories: { lab_name: "LAB A" } },
+      { lot_id: 3, prd_id: 9, lot_number: "C3", lot_expiry_date: null },
     ]);
     prismaMock.tbl_products.findMany.mockResolvedValueOnce([{ prd_id: 8 }]).mockResolvedValueOnce([
       { ...product, prd_sale_price: D("5000") },
@@ -213,10 +214,13 @@ describe("sales.service: buscar productos vendibles", () => {
     expect(lotsWhere.tbl_products).toMatchObject({ sta_id: 1, pty_id: { notIn: [PRODUCT_TYPES.SERVICE.id] } });
     // El producto 9 no tiene existencia: no se consulta.
     expect(prismaMock.tbl_products.findMany.mock.calls[1][0].where).toEqual({ prd_id: { in: [7, 8] } });
-    expect(result.map((p) => [p.code, p.available, p.salePrice])).toEqual([
-      ["35", 8, "5000.00"],
-      ["DOM", null, "8000.00"],
+    expect(result.map((o) => [o.value, o.prdId, o.lotId, o.lotNumber, o.available, o.salePrice])).toEqual([
+      ["7-2", 7, 2, "A1", 3, "5000.00"],
+      ["7-1", 7, 1, "B2", 5, "5000.00"],
+      ["8", 8, null, null, null, "8000.00"],
     ]);
+    expect(result[0]).toMatchObject({ expiryDate: "2027-05-31", brandName: "MARCA A", laboratoryName: "LAB A", sanitaryRegistration: "INVIMA 2021DM-0023559" });
+    expect(result[1]).toMatchObject({ brandName: "MARCA B", laboratoryName: null, sanitaryRegistration: "INVIMA 2024DM-0028356" });
   });
 
   it("sin nada vendible: lista vacía sin otra consulta", async () => {

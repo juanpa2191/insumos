@@ -7,7 +7,7 @@ export default function AuthCard({ title, subtitle, children }) {
   return (
     <Paper sx={{ width: '100%', maxWidth: 440, p: { xs: 3, sm: 5 }, textAlign: 'center', boxShadow: 12 }}>
       <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', justifyContent: 'center', mb: 3 }}>
-        <Box component="img" src="/images/logo.svg" alt="" sx={{ width: 34 }} />
+        <Box component="img" src="/images/logo.png" alt="" sx={{ width: 34 }} />
         <Typography variant="h4" component="span" sx={{ fontWeight: 600 }}>
           {APP_NAME}
         </Typography>

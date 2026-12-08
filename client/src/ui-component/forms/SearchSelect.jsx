@@ -19,7 +19,8 @@ export default function SearchSelect({
   helperText,
   placeholder,
   disabled,
-  noOptionsText = 'Sin resultados'
+  noOptionsText = 'Sin resultados',
+  size
 }) {
   const { control } = useFormContext();
   const { field, fieldState } = useController({ name, control, rules });
@@ -82,6 +83,7 @@ export default function SearchSelect({
       closeText="Cerrar"
       clearText="Borrar"
       fullWidth
+      size={size}
       renderInput={({ InputProps, inputProps, InputLabelProps, ...params }) => (
         // Autocomplete entrega InputProps (con la ref que ancla la lista desplegable) e inputProps:
         // se pasan completos a slotProps; reemplazarlos deja la lista sin ancla y no se abre.
@@ -125,5 +127,6 @@ SearchSelect.propTypes = {
   helperText: PropTypes.node,
   placeholder: PropTypes.string,
   disabled: PropTypes.bool,
-  noOptionsText: PropTypes.string
+  noOptionsText: PropTypes.string,
+  size: PropTypes.oneOf(['small', 'medium'])
 };

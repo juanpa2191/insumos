@@ -25,6 +25,18 @@ export const newLineKey = () => {
   return `l${lineSeq}`;
 };
 
+/**
+ * Marca, laboratorio y registro sanitario que pasan al lote (DESGLOSE_LOTE_MARCA_REGISTRO): los del
+ * producto al agregar la línea, o los de un lote ya recibido al elegirlo.
+ */
+export const identityOf = (source) => ({
+  braId: source?.braId ?? null,
+  brandName: source?.brandName ?? null,
+  labId: source?.labId ?? null,
+  laboratoryName: source?.laboratoryName ?? null,
+  sanitaryRegistration: source?.sanitaryRegistration ?? ''
+});
+
 /** Línea nueva a partir de un producto (del buscador o del lector). */
 export const lineFromProduct = (product, extra = {}) => ({
   key: newLineKey(),
@@ -39,6 +51,7 @@ export const lineFromProduct = (product, extra = {}) => ({
   vatRate: '0',
   lotNumber: '',
   expiryDate: '',
+  ...identityOf(product),
   serials: [],
   // Precio de venta (SPEC_PRECIO_GANANCIA): el actual del producto y el nuevo (vacío = no cambia).
   currentSalePrice: product.salePrice ?? null,
@@ -63,6 +76,7 @@ export const lineFromDetail = (line) => ({
   vatRate: line.vatRate,
   lotNumber: line.lotNumber ?? '',
   expiryDate: line.expiryDate ?? '',
+  ...identityOf(line),
   serials: line.serials ?? [],
   currentSalePrice: line.currentSalePrice,
   currentProfitPercent: line.currentProfitPercent,
@@ -88,6 +102,9 @@ export const toPayload = (values, { canEditPrice = false } = {}) => ({
     vatRate: String(line.vatRate).trim() || '0',
     lotNumber: line.tracksLot ? line.lotNumber.trim().toUpperCase() || null : null,
     expiryDate: line.tracksExpiry ? line.expiryDate || null : null,
+    braId: line.tracksLot ? line.braId || null : null,
+    labId: line.tracksLot ? line.labId || null : null,
+    sanitaryRegistration: line.tracksLot ? line.sanitaryRegistration.trim().toUpperCase() || null : null,
     serials: line.usesSerial ? line.serials : [],
     ...(canEditPrice ? { newSalePrice: line.newSalePrice || null, newProfitPercent: line.newSalePrice ? line.newProfitPercent || null : null } : {})
   }))

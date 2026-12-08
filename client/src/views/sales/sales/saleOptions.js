@@ -69,6 +69,16 @@ export const lineFromDetail = (line) => ({
 export const quantityOf = (line) => (/^\d{1,7}$/.test(String(line.quantity)) ? Number.parseInt(line.quantity, 10) : 0);
 
 /** Del formulario al cuerpo de save_sale. La casilla y el porcentaje solo van con admin.products.editPrice. */
+/** Unidades que las líneas (menos la indicada) ya toman de cada lote, por id de lote. */
+export const takenByLot = (lines, exceptIndex = -1) => {
+  const taken = new Map();
+  lines.forEach((line, i) => {
+    if (i === exceptIndex || !line.lotId) return;
+    taken.set(Number(line.lotId), (taken.get(Number(line.lotId)) ?? 0) + quantityOf(line));
+  });
+  return taken;
+};
+
 export const toPayload = (values, { canEditPrice = false } = {}) => ({
   salId: values.salId || 0,
   cusId: values.cusId,

@@ -101,6 +101,23 @@ describe("purchases.service: borrador", () => {
     await expect(service.savePurchase({ purId: 0, input: input(), ctx, idempotencyKey: KEY })).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it("una marca o un laboratorio eliminados o inexistentes: 400", async () => {
+    purchaseIs(null);
+    prismaMock.tbl_brands.findMany.mockResolvedValue([]);
+    const lines = [{ ...input().lines[0], braId: 9 }];
+    await expect(service.savePurchase({ purId: 0, input: input({ lines }), ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "La marca de 35 no está disponible.",
+    });
+    expect(prismaMock.tbl_brands.findMany.mock.calls[0][0].where).toEqual({ bra_id: { in: [9] }, sta_id: { not: 3 } });
+    prismaMock.tbl_brands.findMany.mockResolvedValue([{ bra_id: 9 }]);
+    prismaMock.tbl_laboratories.findMany.mockResolvedValue([]);
+    await expect(service.savePurchase({ purId: 0, input: input({ lines: [{ ...lines[0], labId: 4 }] }), ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "El laboratorio de 35 no está disponible.",
+    });
+  });
+
   it("editar bloquea la compra primero y reemplaza las líneas", async () => {
     purchaseIs(storedPurchase());
     await service.savePurchase({ purId: 4, input: input({ lines: [{ prdId: 7, quantity: 2, unitCost: "1000", vatRate: "19" }] }), ctx });
@@ -218,6 +235,22 @@ describe("purchases.service: confirmar", () => {
     expect(prismaMock.tbl_purchases.update).not.toHaveBeenCalled();
   });
 
+  it("el lote nuevo guarda la marca, el laboratorio y el registro de la línea", async () => {
+    purchaseIs(storedPurchase({ tbl_purchase_lines: [storedLine({ bra_id: 2, lab_id: 3, pul_sanitary_registration: "INVIMA 2021DM-0023559" })] }));
+    await service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_inventory_lots.create.mock.calls[0][0].data).toMatchObject({ bra_id: 2, lab_id: 3, lot_sanitary_registration: "INVIMA 2021DM-0023559" });
+  });
+
+  it("un lote existente con otro registro sanitario: 409 y no cambia el estado", async () => {
+    purchaseIs(storedPurchase({ tbl_purchase_lines: [storedLine({ pul_sanitary_registration: "INVIMA 2024DM-0028356" })] }));
+    prismaMock.tbl_inventory_lots.findFirst.mockResolvedValue({ lot_id: 91, lot_number: "L1", lot_expiry_date: day("2028-01-31"), lot_sanitary_registration: "INVIMA 2021DM-0023559" });
+    await expect(service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY })).rejects.toMatchObject({
+      statusCode: 409,
+      message: "El lote L1 de 35 ya existe con marca sin dato, laboratorio sin dato y registro INVIMA 2021DM-0023559. Corrige la línea o usa otro número de lote.",
+    });
+    expect(prismaMock.tbl_purchases.update).not.toHaveBeenCalled();
+  });
+
   it("un lote existente con el mismo vencimiento recibe la entrada", async () => {
     prismaMock.tbl_inventory_lots.findFirst.mockResolvedValue({ lot_id: 91, lot_number: "L1", lot_expiry_date: day("2028-01-31") });
     await service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY });
@@ -311,11 +344,24 @@ describe("purchases.service: anular", () => {
   });
 });
 
+const NO_IDENTITY = { braId: null, brandName: null, labId: null, laboratoryName: null, sanitaryRegistration: null };
+
 describe("purchases.service: costo propuesto", () => {
   it("lotes del producto: el último recibido primero; los cargados sin existencia también; sin los anulados por completo", async () => {
     prismaMock.tbl_inventory_lots.findMany.mockResolvedValue([
       { lot_id: 1, lot_number: "A1", lot_expiry_date: day("2027-05-31"), pur_id: 1, lot_create_at: new Date("2026-10-01T10:00:00Z") },
-      { lot_id: 2, lot_number: "B2", lot_expiry_date: day("2028-01-31"), pur_id: 2, lot_create_at: new Date("2026-11-20T10:00:00Z") },
+      {
+        lot_id: 2,
+        lot_number: "B2",
+        lot_expiry_date: day("2028-01-31"),
+        pur_id: 2,
+        lot_create_at: new Date("2026-11-20T10:00:00Z"),
+        bra_id: 2,
+        lab_id: 3,
+        lot_sanitary_registration: "INVIMA 2021DM-0023559",
+        tbl_brands: { bra_name: "MARCA A" },
+        tbl_laboratories: { lab_name: "LAB A" },
+      },
       { lot_id: 3, lot_number: "MAL", lot_expiry_date: day("2028-01-31"), pur_id: 3, lot_create_at: new Date("2026-12-01T10:00:00Z") },
       { lot_id: 4, lot_number: "WORD", lot_expiry_date: day("2029-03-31"), pur_id: null, lot_create_at: new Date("2026-09-01T10:00:00Z") },
     ]);
@@ -326,9 +372,9 @@ describe("purchases.service: costo propuesto", () => {
       { lot_id: 3, mov_type: "PURCHASE_CANCEL", _sum: { mov_quantity: -4 }, _max: { mov_create_at: new Date("2026-12-01T11:00:00Z") } },
     ]);
     await expect(service.getProductLots({ prdId: 7 })).resolves.toEqual([
-      { lotNumber: "B2", expiryDate: "2028-01-31", stock: 5 },
-      { lotNumber: "A1", expiryDate: "2027-05-31", stock: 10 },
-      { lotNumber: "WORD", expiryDate: "2029-03-31", stock: 0 },
+      { lotNumber: "B2", expiryDate: "2028-01-31", stock: 5, braId: 2, brandName: "MARCA A", labId: 3, laboratoryName: "LAB A", sanitaryRegistration: "INVIMA 2021DM-0023559" },
+      { lotNumber: "A1", expiryDate: "2027-05-31", stock: 10, ...NO_IDENTITY },
+      { lotNumber: "WORD", expiryDate: "2029-03-31", stock: 0, ...NO_IDENTITY },
     ]);
     expect(prismaMock.tbl_inventory_lots.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { prd_id: 7, lot_number_key: { not: "" } } }));
     prismaMock.tbl_inventory_lots.findMany.mockResolvedValue([]);
