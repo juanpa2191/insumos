@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "db:setup": "node scripts/dbSetup.js",
+    "db:load": "node scripts/loadData.js",
+    "db:build-sql": "node scripts/buildDataSql.js",
     "db:seed": "node prisma/seed.js",
     "job": "node scripts/runJob.js",
     "prisma:generate": "prisma generate",
