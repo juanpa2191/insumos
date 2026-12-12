@@ -57,8 +57,24 @@ export default function DashboardPage() {
 
   return (
     <Stack spacing={2}>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Tabs value={active} onChange={changeTab} variant="scrollable" allowScrollButtonsMobile aria-label="Secciones del tablero">
+      {/* Las pestañas van sobre la banda de marca, como el título de la página: texto en
+          brand.contrastText (4,5:1 contra el degradado, themes/palette.js) en claro y en oscuro. La
+          elegida se distingue por el peso y la raya, no solo por el color. */}
+      <Box sx={{ borderBottom: 1, borderColor: 'rgba(255, 255, 255, 0.3)' }}>
+        <Tabs
+          value={active}
+          onChange={changeTab}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          aria-label="Secciones del tablero"
+          sx={{
+            '& .MuiTabs-indicator': { bgcolor: 'brand.contrastText', height: 3, borderRadius: '3px 3px 0 0' },
+            '& .MuiTabs-scrollButtons': { color: 'brand.contrastText' },
+            '& .MuiTab-root': { color: 'brand.contrastText', fontWeight: 500 },
+            '& .MuiTab-root.Mui-selected': { color: 'brand.contrastText', fontWeight: 700 },
+            '& .MuiTab-root.Mui-focusVisible': { outline: '2px solid', outlineColor: 'brand.contrastText', outlineOffset: -2 }
+          }}
+        >
           {tabs.map((tab) => (
             <Tab
               key={tab.value}

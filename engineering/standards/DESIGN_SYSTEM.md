@@ -4,7 +4,7 @@ Cómo se ve y se comporta la interfaz. Vale para toda pantalla nueva. El *cómo 
 
 **Base:** diseño de **Dandelion Pro** (paleta Mint, layout "left-sidebar") migrado a MUI 7 ([DEC-038](../decisiones/DEC-038-dandelion-base-visual.md)). El paquete original queda como referencia visual fuera del proyecto; no se copia su código.
 
-**Carácter del producto** (ajustar al adoptar): herramienta interna de gestión, usada a diario. Prioridades, en orden: **exactitud** (importes y estados se leen sin ambigüedad), **densidad legible** (mucha información por pantalla sin apretarla), **accesibilidad** (WCAG 2.1 AA) y **consistencia** (una misma cosa se ve igual en todas partes). Sin animaciones decorativas ni ilustraciones. El único degradado es la banda de marca de Dandelion (detrás del título de la página y en el header al bajar); dentro de las tarjetas, superficies lisas.
+**Carácter del producto** (ajustar al adoptar): herramienta interna de gestión, usada a diario. Prioridades, en orden: **exactitud** (importes y estados se leen sin ambigüedad), **densidad legible** (mucha información por pantalla sin apretarla), **accesibilidad** (WCAG 2.1 AA) y **consistencia** (una misma cosa se ve igual en todas partes). Sin animaciones decorativas ni ilustraciones. El único degradado es la banda de marca de Dandelion (detrás del panel de la página y en el header al bajar); dentro de las tarjetas, superficies lisas.
 
 ## Tokens
 
@@ -76,7 +76,7 @@ Decidido con el usuario el 2026-12-01: **toda pantalla se diseña primero para e
 - **Nada se sale de la pantalla:** sin scroll horizontal de página, sin botones, flechas ni pestañas cortadas. La paginación en móvil no muestra "Filas por página".
 - **Objetivos táctiles de 44 px** como mínimo (el ⋮ de las tarjetas es `medium`). Lo pone el tema con `@media (pointer: coarse)` (`themes/overrides.js`): los `Button` medianos y las filas de `ListItemButton` crecen a 44 px visibles; `IconButton`, `Fab`, `ToggleButton`, `Checkbox`, `Radio` y los `Button` pequeños ganan una zona táctil invisible de 44 × 44 sin mover el diseño. Con mouse no cambia nada. No se repite pantalla por pantalla. Nada depende de pasar el mouse por encima (un `Tooltip` acompaña, no explica).
 - **Listados en tarjetas** bajo `md`: cada columna declara su papel con `mobile` (`title`, `badge`, `footer`, `hidden`; ver `DataTable`). El título es lo que identifica el registro (el nombre o la razón social, no el código); el estado y el menú ⋮ van arriba a la derecha; la última modificación, al pie; los demás datos, en dos columnas; un dato vacío no ocupa lugar.
-- **Sin repetir:** en móvil el título de la página está en la banda; `MainCard` lo omite con `hideTitleOnMobile` y las migas se ocultan.
+- **Sin repetir:** no hay título ni migas de pan sobre la banda (2026-12-11). El título de la página va en el panel (`MainCard`) y en el header: en móvil siempre visible en el header (junto al botón del menú), por eso `MainCard` lo omite con `hideTitleOnMobile`; desde `sm`, el header lo muestra al bajar. La descripción de `MainCard` no se muestra en móvil. El `h1` de la página queda oculto a la vista, para lectores de pantalla.
 - Las acciones de la cabecera reparten el ancho; los diálogos largos, `fullScreenOnMobile`; los paneles flotantes (filtros) se ajustan al ancho de la pantalla.
 - **Verificación:** se prueba con toques reales (no solo capturas) a 360 y 390 px, y se revisa que a 768 y 1440 px siga bien.
 

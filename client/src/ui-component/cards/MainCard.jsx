@@ -1,6 +1,7 @@
 // Contenedor de página (DESIGN_SYSTEM): el "PapperBlock" de Dandelion. Uno por página; los botones
 // van en `actions`, a la derecha del título (en móvil, debajo y repartiendo el ancho).
-// `hideTitleOnMobile`: el título repite el de la página (la banda de arriba); en móvil se omite.
+// `hideTitleOnMobile`: el título repite el del header; en móvil se omite. La descripción no se
+// muestra en móvil, para dejar más espacio al contenido.
 import PropTypes from 'prop-types';
 import { Box, Paper, Stack, Typography } from '@mui/material';
 import config from 'config';
@@ -30,7 +31,7 @@ export default function MainCard({ title, description, icon: Icon, actions, chil
               <Icon />
             </Box>
           )}
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 1, minWidth: 0, display: hideTitleOnMobile || !title ? { xs: 'none', sm: 'block' } : undefined }}>
             {title && (
               <Typography
                 variant="h2"
@@ -46,7 +47,7 @@ export default function MainCard({ title, description, icon: Icon, actions, chil
               </Typography>
             )}
             {description && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: hideTitleOnMobile ? { xs: 0, sm: 0.5 } : 0.5 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, mt: 0.5 }}>
                 {description}
               </Typography>
             )}

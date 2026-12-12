@@ -110,7 +110,12 @@ export default function SettingsPage() {
   const groups = [...settings.reduce((map, s) => map.set(s.group ?? GENERAL, [...(map.get(s.group ?? GENERAL) ?? []), s]), new Map())];
 
   return (
-    <MainCard icon={SettingsIcon} title="Parámetros" description="Valores generales que cambian el comportamiento del sistema.">
+    <MainCard
+      icon={SettingsIcon}
+      title="Parámetros"
+      description="Valores generales que cambian el comportamiento del sistema."
+      hideTitleOnMobile
+    >
       {loading ? (
         <Stack sx={{ alignItems: 'center', py: 4 }}>
           <CircularProgress />

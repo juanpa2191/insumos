@@ -59,8 +59,9 @@ export default function Header({ onToggleSidebar, title }) {
           variant="h5"
           component="p"
           noWrap
-          sx={{ flex: 1, opacity: scrolled ? 1 : 0, transition: 'opacity .3s ease' }}
-          aria-hidden={!scrolled}
+          // En el teléfono el título va siempre aquí (el panel no lo repite); desde sm aparece al bajar.
+          sx={{ flex: 1, opacity: { xs: 1, sm: scrolled ? 1 : 0 }, transition: 'opacity .3s ease' }}
+          aria-hidden
         >
           {title}
         </Typography>
