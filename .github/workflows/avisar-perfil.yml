@@ -1,0 +1,36 @@
+# Avisa al README del perfil de GitHub (juanpa2191/juanpa2191) que hubo un push nuevo,
+# para que regenere su tabla de actividad sin esperar a su revisión programada.
+# No es parte del CI ni del despliegue (ci.yml): no instala, no compila y no usa secretos de
+# la app. Necesita el secreto PROFILE_DISPATCH_TOKEN (token fine-grained con acceso solo a
+# juanpa2191/juanpa2191 y permiso Contents: Read and write). Sin el secreto, se salta.
+name: Avisar al perfil de GitHub
+
+on:
+  push:
+
+permissions: {}
+
+concurrency:
+  group: avisar-perfil
+  cancel-in-progress: true
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Enviar aviso
+        env:
+          TOKEN: ${{ secrets.PROFILE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::Falta el secreto PROFILE_DISPATCH_TOKEN: no se avisa al perfil."
+            exit 0
+          fi
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/juanpa2191/juanpa2191/dispatches \
+            -d "{\"event_type\":\"actividad\",\"client_payload\":{\"repo\":\"${GITHUB_REPOSITORY}\",\"sha\":\"${GITHUB_SHA}\"}}" \
+            || echo "::warning::No se pudo avisar al perfil (revisa el token). No afecta al CI."
