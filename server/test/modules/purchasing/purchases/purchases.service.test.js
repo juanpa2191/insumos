@@ -30,10 +30,14 @@ const storedLine = (extra = {}) => ({
   prd_id: 7,
   pul_quantity: 10,
   pul_unit_cost: D("1200"),
+  pul_discount_percent: D("0"),
+  pul_discount: D("0"),
   pul_vat_rate: D("0"),
   pul_subtotal: D("12000"),
+  pul_purchase_discount: D("0"),
   pul_vat: D("0"),
   pul_total: D("12000"),
+  pul_net_unit_cost: D("1200"),
   pul_lot_number: "L1",
   pul_expiry_date: day("2028-01-31"),
   tbl_purchase_line_serials: [],
@@ -83,6 +87,20 @@ describe("purchases.service: borrador", () => {
     expect(created.pur_total.toFixed(2)).toBe("12000.00");
     expect(prismaMock.tbl_purchase_lines.create.mock.calls[0][0].data).toMatchObject({ pur_id: 4, prd_id: 7, pul_lot_number: "L1" });
     expect(prismaMock.tbl_audit_log.createMany).toHaveBeenCalled();
+  });
+
+  it("una línea leída de la factura enseña al proveedor su código y su equivalencia (DESGLOSE_LECTURA_FOTO)", async () => {
+    purchaseIs(null);
+    prismaMock.tbl_purchases.create.mockResolvedValue({ pur_id: 4 });
+    const source = { key: "D:AGUJA 21G X 1 1 2", description: "AGUJA 21G X 1 1/2", invoiceUnits: 100, productUnits: 1 };
+    const lines = [{ ...input().lines[0], source }, { ...input().lines[0], lotNumber: "L2" }];
+    await service.savePurchase({ purId: 0, input: input({ lines }), ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_supplier_product_aliases.upsert).toHaveBeenCalledTimes(1);
+    expect(prismaMock.tbl_supplier_product_aliases.upsert).toHaveBeenCalledWith({
+      where: { sup_id_spa_key: { sup_id: 3, spa_key: "D:AGUJA 21G X 1 1 2" } },
+      create: { sup_id: 3, spa_key: "D:AGUJA 21G X 1 1 2", prd_id: 7, spa_description: "AGUJA 21G X 1 1/2", spa_invoice_units: 100, spa_product_units: 1, spa_update_by: 1, spa_create_by: 1 },
+      update: { prd_id: 7, spa_description: "AGUJA 21G X 1 1/2", spa_invoice_units: 100, spa_product_units: 1, spa_update_by: 1 },
+    });
   });
 
   it("la misma factura del mismo proveedor: 409 con la compra existente", async () => {
@@ -206,6 +224,15 @@ describe("purchases.service: confirmar", () => {
       psh_idempotency_key: KEY,
     });
     expect(prismaMock.tbl_audit_log.createMany.mock.calls[0][0].data[0]).toMatchObject({ aud_entity: "COMPRA", aud_operation: "CONFIRMAR" });
+  });
+
+  it("con descuentos, la entrada lleva el costo neto y el costo por proveedor el de antes con su %", async () => {
+    purchaseIs(storedPurchase({ tbl_purchase_lines: [storedLine({ pul_discount_percent: D("5"), pul_net_unit_cost: D("1026") })] }));
+    await service.confirmPurchase({ purId: 4, ctx, idempotencyKey: KEY });
+    expect(prismaMock.tbl_inventory_movements.create.mock.calls[0][0].data.mov_unit_cost.toFixed(2)).toBe("1026.00");
+    const supplierCost = prismaMock.tbl_supplier_products.create.mock.calls[0][0].data;
+    expect(supplierCost.spr_last_unit_cost.toFixed(2)).toBe("1200.00");
+    expect(supplierCost.spr_last_discount_percent.toFixed(2)).toBe("5.00");
   });
 
   it("confirmar pasa el precio nuevo al producto con bitácora (INV-P1)", async () => {
@@ -381,11 +408,29 @@ describe("purchases.service: costo propuesto", () => {
     await expect(service.getProductLots({ prdId: 7 })).resolves.toEqual([]);
   });
 
-  it("el último con ese proveedor; si no hay, el IVA del producto", async () => {
-    prismaMock.tbl_supplier_products.findFirst.mockResolvedValue({ spr_last_unit_cost: D("1500"), spr_last_vat_rate: D("19"), spr_last_invoice_date: day("2026-10-01") });
+  it("el último costo y descuento con ese proveedor; si no hay, el IVA del producto y sin descuento", async () => {
+    prismaMock.tbl_supplier_products.findFirst.mockResolvedValue({ spr_last_unit_cost: D("1500"), spr_last_discount_percent: D("5"), spr_last_vat_rate: D("19"), spr_last_invoice_date: day("2026-10-01") });
     prismaMock.tbl_products.findUnique.mockResolvedValue({ prd_vat_rate: null });
-    await expect(service.getSupplierProductCost({ supId: 3, prdId: 7 })).resolves.toEqual({ unitCost: "1500.00", vatRate: "19.00", lastInvoiceDate: "2026-10-01", source: "SUPPLIER" });
+    await expect(service.getSupplierProductCost({ supId: 3, prdId: 7 })).resolves.toEqual({ unitCost: "1500.00", discountPercent: "5.00", vatRate: "19.00", lastInvoiceDate: "2026-10-01", source: "SUPPLIER" });
     prismaMock.tbl_supplier_products.findFirst.mockResolvedValue(null);
-    await expect(service.getSupplierProductCost({ supId: 3, prdId: 7 })).resolves.toMatchObject({ unitCost: null, vatRate: "0.00", source: "NONE" });
+    await expect(service.getSupplierProductCost({ supId: 3, prdId: 7 })).resolves.toMatchObject({ unitCost: null, discountPercent: "0.00", vatRate: "0.00", source: "NONE" });
+  });
+});
+
+describe("siglas del número de factura del proveedor", () => {
+  it("de la más reciente a la más antigua, con cuántas veces, hasta 4; sin sigla no cuenta", () => {
+    expect(service.invoicePrefixes(["MEGAN-91", "MEGA-80", "1959", "mega 77", "FEVM-746-090", "FV.12", "A-1", "NQI-4"])).toEqual([
+      { prefix: "MEGAN", count: 1 },
+      { prefix: "MEGA", count: 2 },
+      { prefix: "FEVM", count: 1 },
+      { prefix: "FV", count: 1 },
+    ]);
+    expect(service.invoicePrefixes([])).toEqual([]);
+  });
+
+  it("consulta las últimas compras del proveedor", async () => {
+    prismaMock.tbl_purchases.findMany.mockResolvedValue([{ pur_invoice_number: "FEPS-55676" }, { pur_invoice_number: "FEPS-55647" }]);
+    expect(await service.getSupplierInvoicePrefixes({ supId: 70 })).toEqual([{ prefix: "FEPS", count: 2 }]);
+    expect(prismaMock.tbl_purchases.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { sup_id: 70 }, take: 50 }));
   });
 });

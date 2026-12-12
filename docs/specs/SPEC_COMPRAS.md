@@ -41,9 +41,10 @@ Primer módulo de `purchasing/` y de `inventory/`: crea sus carpetas (las áreas
 | `pur_id` | int AI | Se muestra como número de compra: `C-000123` |
 | `sup_id` | FK → `tbl_suppliers` | Proveedor activo (uno inactivo solo si la compra ya lo tenía) |
 | `pur_invoice_number` | varchar(40) | Número de la factura del proveedor **con su prefijo, tal como viene** (`FV-001`, `FAV-452135`): en mayúsculas, sin espacios a los lados; solo letras, dígitos, `-`, `/` y `.`. No se rellenan ceros: `FV-001` y `FV-0001` son facturas distintas |
-| `pur_invoice_date` | date | Fecha de la factura. No futura |
+| `pur_invoice_date` | date | **Fecha de pago** (así se muestra desde la migración 0043; la columna conserva el nombre). Obligatoria, empieza vacía y no puede ser futura ([DESGLOSE_DESCUENTO_FECHA_PAGO](DESGLOSE_DESCUENTO_FECHA_PAGO.md)) |
 | `pur_state` | varchar(12), CHECK | `DRAFT` · `CONFIRMED` · `CANCELLED` |
 | `pur_subtotal`, `pur_vat`, `pur_total` | decimal(18,2) | Suma de las líneas; los calcula el servidor |
+| `pur_discount_percent`, `pur_discount` | decimal(5,2) y decimal(18,2) | Descuento de toda la compra, manual, de 0 a menos de 100 %; se aplica a cada producto (subtotal × %), redondeado a pesos enteros por producto, y **no baja el IVA**; el de la compra es la suma ([DESGLOSE_DESCUENTO_FECHA_PAGO](DESGLOSE_DESCUENTO_FECHA_PAGO.md)) |
 | `pur_notes` | varchar(500), nulo | |
 | `pur_confirmed_at` | datetime, nulo | CHECK: no nulo ⇔ estado `CONFIRMED` o `CANCELLED` |
 | autoría, idempotencia, `sta_id` | estándar | `sta_id` solo para eliminar un borrador (DAT-02) |
@@ -60,7 +61,9 @@ Mensaje del `UNIQUE`: "Esa factura de ese proveedor ya está registrada."
 | `pul_quantity` | int | ≥ 1, en la unidad de venta del producto |
 | `pul_unit_cost` | decimal(18,2) | ≥ 0, sin IVA |
 | `pul_vat_rate` | decimal(5,2) | 0 a 100. Por defecto: la última tarifa con ese proveedor; si no hay, la del producto; si no, 0 |
-| `pul_subtotal`, `pul_vat`, `pul_total` | decimal(18,2) | `cantidad × costo`, `percentOf(subtotal, tarifa)`, suma. Las calcula el servidor |
+| `pul_discount_percent`, `pul_discount` | decimal(5,2) y decimal(18,2) | Descuento del producto, de 0 a menos de 100 %, sobre `cantidad × costo`; **baja la base del IVA**. Se propone el último con el proveedor ([DESGLOSE_DESCUENTO_FECHA_PAGO](DESGLOSE_DESCUENTO_FECHA_PAGO.md)) |
+| `pul_subtotal`, `pul_vat`, `pul_total` | decimal(18,2) | `cantidad × costo − pul_discount`, `percentOf(subtotal, tarifa)`, `subtotal − pul_purchase_discount + IVA`. Las calcula el servidor |
+| `pul_purchase_discount`, `pul_net_unit_cost` | decimal(18,2) | Parte de la línea en el descuento de la compra; costo unitario con los dos descuentos y sin IVA, que es el que entra al kardex y al historial de precios |
 | `pul_lot_number` | varchar(40), nulo | **Obligatorio si el producto maneja lote**; nulo si no |
 | `pul_expiry_date` | date, nulo | **Obligatoria si maneja vencimiento**; nula si no. Puede estar vencida (se avisa, no se bloquea) |
 | `pul_new_sale_price`, `pul_new_profit_percent` | decimal(18,2) y decimal(5,2), nulos | Precio de venta y porcentaje de ganancia que pasan al producto **al confirmar**; nulos = el producto no cambia. Exigen `admin.products.editPrice` ([SPEC_PRECIO_GANANCIA](SPEC_PRECIO_GANANCIA.md)) |
@@ -91,7 +94,7 @@ Estado anterior, nuevo, acción, motivo (`trr_id`), observación, autor, fecha y
 
 ### Costo por proveedor (`tbl_supplier_products`, prefijo `spr`)
 
-`sup_id`, `prd_id` (`UNIQUE` juntos), `spr_last_unit_cost`, `spr_last_vat_rate`, `spr_last_invoice_date`, `pur_id`. Lo escribe solo la confirmación (y la anulación lo recalcula). No tiene pantalla propia de edición.
+`sup_id`, `prd_id` (`UNIQUE` juntos), `spr_last_unit_cost` (antes de descuentos), `spr_last_discount_percent`, `spr_last_vat_rate`, `spr_last_invoice_date`, `pur_id`. Lo escribe solo la confirmación (y la anulación lo recalcula). No tiene pantalla propia de edición.
 
 ### Códigos de barras del producto (`tbl_product_barcodes`, prefijo `pbc`)
 
@@ -196,9 +199,13 @@ Crear el borrador: `Idempotency-Key` en la compra. `confirm` y `cancel`: clave e
 | `POST /pagination_purchases`, `/get_purchases_filter_options` | `view` | Filtros: número, factura, proveedor, estado (pestañas Borrador · Confirmadas · Anuladas), rango de fechas, producto. Desplegables según los datos (DEC-040) |
 | `POST /export_purchases` | `export` | Excel o PDF del listado, con el detalle: una fila por producto comprado (código, producto, cantidad, costo, IVA, importes, lote, vencimiento y seriales) con los datos de su compra; en Excel, la hoja "Detalle de compras" |
 | `GET /get_purchase?purId=` | `view` | Encabezado, líneas, seriales, historial y `allowedActions` |
+| `GET /get_supplier_invoice_prefixes?supId=` | `view` | Siglas del número de factura (FEVM, FEM, FAC…) de las últimas 50 compras del proveedor, la más reciente primero, hasta 4. Al elegir el proveedor, si el número está vacío o es solo una sigla, la pantalla escribe la más reciente ("FEVM-"); con varias, botones para cambiarla sin perder el número. Lo leído de una foto o un XML la reemplaza. Guardar exige al menos un dígito: "Escribe el número de la factura, no solo la sigla." (2026-12-11) |
 | `GET /get_supplier_product_cost?supId=&prdId=` | `view` | Último costo y tarifa de ese producto con ese proveedor, para proponerlos |
 | `GET /get_product_lots?prdId=` | `view` | Lotes ya recibidos del producto (lote, vencimiento, existencia), el último recibido primero, hasta 20; sin los anulados por completo (decisión 10) |
-| `POST /save_purchase` | `create` | Crear o editar un **borrador** (idempotente al crear). 409 si no es borrador |
+| `POST /save_purchase` | `create` | Crear o editar un **borrador** (idempotente al crear). 409 si no es borrador. Una línea leída de la factura trae `source` (clave, descripción y equivalencia de unidades) y el proveedor la aprende en `tbl_supplier_product_aliases` |
+| `POST /read_invoice_photo?supId=` | `create` | Lee la foto de la factura (cuerpo binario JPG/PNG, hasta 5 MB; 30 lecturas cada 15 min por usuario; 503 si el lector está ocupado). Devuelve proveedor, número, fecha impresa y renglones marcados Reconocido / Sugerido / Sin producto ([`SPEC_LECTURA_FACTURAS`](SPEC_LECTURA_FACTURAS.md), DEC-044) |
+| `POST /read_invoice_xml?supId=` | `create` | El XML o el .zip de la factura electrónica DIAN (cuerpo binario, hasta 5 MB, mismo límite de lecturas). La misma respuesta que la foto ([`DESGLOSE_LECTURA_XML`](DESGLOSE_LECTURA_XML.md)) |
+| `POST /convert_invoice_units` | `create` | Pasa cantidad y costo de la unidad de la factura a la del producto ("N de la factura = M del producto"); 400 si la cantidad no da entera |
 | `PUT /delete_purchase` | `delete` | Eliminar un borrador |
 | `POST /confirm_purchase` | `confirm` | `Idempotency-Key` |
 | `POST /cancel_purchase` | `cancel` | `trrId`, `observation`; `Idempotency-Key` |

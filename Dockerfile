@@ -37,7 +37,9 @@ COPY server/src/bootstrap/loadEnv.js ./src/bootstrap/
 # --include=dev: el CLI de Prisma (dependencia de desarrollo) corre `prisma generate` en el
 # postinstall. prisma.config.js lee DATABASE_URL; generate no se conecta, basta un valor de relleno.
 RUN DATABASE_URL=mysql://build:build@localhost:3306/build npm ci --include=dev --no-audit --no-fund \
- && npm cache clean --force
+ && npm cache clean --force \
+ # Lector de facturas (DEC-044): onnxruntime-node trae binarios de todas las plataformas; la imagen es Linux.
+ && rm -rf node_modules/onnxruntime-node/bin/napi-v6/win32 node_modules/onnxruntime-node/bin/napi-v6/darwin
 
 COPY server/ ./
 COPY database/ /app/database/

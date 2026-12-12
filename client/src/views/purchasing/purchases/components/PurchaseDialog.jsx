@@ -4,6 +4,9 @@
 // de productos. En el teléfono, pantalla completa: el panel arriba y las líneas en tarjetas. Pie fijo con
 // subtotal, IVA y total para comparar con la factura. "Guardar borrador" no toca el inventario; "Guardar y confirmar" además lo hace entrar.
 // Los importes los calcula el servidor (DEC-024); las reglas las vuelve a aplicar al guardar.
+// "Cargar factura (foto)" llena la compra con lo leído (DESGLOSE_LECTURA_FOTO): lo reconocido entra como
+// línea; lo sugerido y lo que no tiene producto queda en "Renglones por revisar", y no se guarda mientras
+// quede alguno sin decidir.
 import PropTypes from 'prop-types';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Controller, FormProvider, useFieldArray, useForm } from 'react-hook-form';
@@ -33,8 +36,10 @@ import { getProductByBarcodeAPI } from 'api/requests/productsApi';
 import {
   calculatePurchaseAPI,
   confirmPurchaseAPI,
+  convertInvoiceUnitsAPI,
   getProductLotsAPI,
   getPurchaseAPI,
+  getSupplierInvoicePrefixesAPI,
   getSupplierProductCostAPI,
   savePurchaseAPI
 } from 'api/requests/purchasesApi';
@@ -45,15 +50,34 @@ import { fMoneyText } from 'utils/formatMoney';
 import { newIdempotencyKey } from 'utils/idempotency';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
 import DateField from 'ui-component/forms/DateField';
+import PercentField from 'ui-component/forms/PercentField';
 import FormSection from 'ui-component/forms/FormSection';
 import { todayDateOnly } from 'utils/dateValue';
-import { identityOf, INVOICE, isRateInRange, lineFromDetail, lineFromProduct, MONEY, toPayload } from '../purchaseOptions';
+import {
+  identityOf,
+  INVOICE,
+  isInvoicePrefixOnly,
+  isDiscountInRange,
+  isRateInRange,
+  lineFromDetail,
+  lineFromProduct,
+  lineFromReading,
+  lotKey,
+  MONEY,
+  newLineKey,
+  READ_MARKS,
+  toPayload,
+  withInvoicePrefix
+} from '../purchaseOptions';
+import InvoiceReader from './InvoiceReader';
+import InvoiceReview from './InvoiceReview';
 import AssignBarcodeDialog from './AssignBarcodeDialog';
 import ProductSearch from './ProductSearch';
 import SupplierDialog from 'views/partners/suppliers/components/SupplierDialog';
 import PurchaseLines from './PurchaseLines';
 
-const EMPTY = { purId: 0, supId: null, invoiceNumber: '', invoiceDate: '', notes: '', lines: [] };
+// invoiceDate es la fecha de pago (DESGLOSE_DESCUENTO_FECHA_PAGO): empieza vacía y la escribe el usuario.
+const EMPTY = { purId: 0, supId: null, invoiceNumber: '', invoiceDate: '', discountPercent: '', notes: '', lines: [] };
 
 const filterSuppliers = createFilterOptions();
 
@@ -68,7 +92,22 @@ const supplierDraft = (typed) => {
   return { businessName: textTyped.toUpperCase() };
 };
 
+const PENDING_REVIEW = 'Revisa los renglones de la factura antes de guardar.';
+const countMarks = (rows) => ({
+  rows: rows.length,
+  recognized: rows.filter((r) => r.mark === READ_MARKS.RECOGNIZED).length,
+  suggested: rows.filter((r) => r.mark === READ_MARKS.SUGGESTED).length,
+  none: rows.filter((r) => r.mark === READ_MARKS.NONE).length
+});
+const addCounts = (a, b) => ({ rows: a.rows + b.rows, recognized: a.recognized + b.recognized, suggested: a.suggested + b.suggested, none: a.none + b.none });
+
 const sameLot = (a, b) => (a ?? '').trim().toUpperCase() === (b ?? '').trim().toUpperCase();
+
+/** Descuento escrito o 0 si está vacío o fuera de rango (el guardado lo rechaza con su mensaje). */
+const discountOf = (value) => {
+  const text = String(value ?? '').trim();
+  return isDiscountInRange(text) ? text : '0';
+};
 
 /** Líneas con datos completos para la vista previa de importes; las demás cuentan como 0. */
 const previewLines = (lines) =>
@@ -76,7 +115,7 @@ const previewLines = (lines) =>
     const quantity = /^\d{1,7}$/.test(String(l.quantity)) ? Number.parseInt(l.quantity, 10) : 0;
     const unitCost = MONEY.test(String(l.unitCost).trim()) ? String(l.unitCost).trim() : '0';
     const rate = String(l.vatRate ?? '').trim() || '0';
-    return { quantity, unitCost, vatRate: isRateInRange(rate) ? rate : '0' };
+    return { quantity, unitCost, discountPercent: discountOf(l.discountPercent), vatRate: isRateInRange(rate) ? rate : '0' };
   });
 
 const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
@@ -90,6 +129,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   const [amounts, setAmounts] = useState(null);
   const [highlight, setHighlight] = useState(null);
   const [unknownScan, setUnknownScan] = useState(null);
+  // Factura leída en revisión: resumen, avisos y renglones por decidir (DESGLOSE_LECTURA_FOTO).
+  const [review, setReview] = useState(null);
   const saveKey = useRef(null);
   const confirmKey = useRef(null);
   const costCache = useRef(new Map());
@@ -101,9 +142,30 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   const methods = useForm({ defaultValues: EMPTY });
   const { control, getValues, setValue, watch } = methods;
   const lines = useFieldArray({ control, name: 'lines', keyName: 'fieldId' });
-  const [purId, supId] = watch(['purId', 'supId']);
+  const [purId, supId, purchaseDiscount] = watch(['purId', 'supId', 'discountPercent']);
   const watchedLines = watch('lines');
-  const previewKey = JSON.stringify(previewLines(watchedLines ?? []));
+  const [prefixes, setPrefixes] = useState([]);
+
+  // Siglas del proveedor (FEVM, FEM, FAC…) sacadas de sus compras: al elegirlo, si el número de factura
+  // está vacío o es solo una sigla, se escribe la más reciente y el usuario completa el número.
+  useEffect(() => {
+    if (!supId) {
+      setPrefixes([]);
+      return undefined;
+    }
+    let current = true;
+    getSupplierInvoicePrefixesAPI(supId)
+      .then(({ data }) => {
+        if (!current) return;
+        setPrefixes(data);
+        if (data.length && isInvoicePrefixOnly(getValues('invoiceNumber'))) setValue('invoiceNumber', `${data[0].prefix}-`, { shouldDirty: true });
+      })
+      .catch(() => current && setPrefixes([]));
+    return () => {
+      current = false;
+    };
+  }, [supId, getValues, setValue]);
+  const previewKey = JSON.stringify({ lines: previewLines(watchedLines ?? []), discountPercent: discountOf(purchaseDiscount) });
 
   const canConfirm = canDo('purchasing.purchases.confirm');
   const canAssign = canDo('admin.products.edit');
@@ -115,7 +177,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   useEffect(() => {
     if (!open) return undefined;
     const body = JSON.parse(previewKey);
-    if (body.length === 0) {
+    if (body.lines.length === 0) {
       setAmounts(null);
       return undefined;
     }
@@ -140,6 +202,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     confirmKey.current = newIdempotencyKey();
     setAmounts(null);
     setHighlight(null);
+    setReview(null);
     setOpen(true);
     setLoading(true);
     try {
@@ -158,7 +221,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   useImperativeHandle(ref, () => ({
     newItem() {
       saveKey.current = newIdempotencyKey();
-      methods.reset({ ...EMPTY, invoiceDate: todayDateOnly() });
+      methods.reset({ ...EMPTY });
       return start(() => loadSuppliers());
     },
     editItem(row) {
@@ -172,6 +235,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
           supId: data.supId,
           invoiceNumber: data.invoiceNumber,
           invoiceDate: data.invoiceDate,
+          discountPercent: data.discountPercent === '0.00' ? '' : (data.discountPercent ?? ''),
           notes: data.notes ?? '',
           lines: data.lines.map(lineFromDetail)
         });
@@ -179,7 +243,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     }
   }));
 
-  /** Costo e IVA propuestos para el producto con el proveedor elegido (último costo, o IVA del producto). */
+  /** Costo, descuento e IVA propuestos para el producto con el proveedor elegido (los últimos, o el IVA del producto). */
   const proposal = async (prdId) => {
     const supplier = getValues('supId');
     if (!supplier) return {};
@@ -189,7 +253,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
       costCache.current.set(cacheKey, data);
     }
     const cost = costCache.current.get(cacheKey);
-    return { unitCost: cost.unitCost ?? '', vatRate: cost.vatRate ?? '0' };
+    const discountPercent = cost.discountPercent && cost.discountPercent !== '0.00' ? cost.discountPercent : '';
+    return { unitCost: cost.unitCost ?? '', discountPercent, vatRate: cost.vatRate ?? '0' };
   };
 
   /** Lotes ya recibidos del producto (el último primero), una sola consulta por producto. */
@@ -309,6 +374,76 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     [canAssign]
   );
 
+  /** Lote ya recibido del producto que coincide con el leído sin separadores: se usa como está guardado. */
+  const knownLot = async (product, lotNumber) => {
+    if (!product.tracksLot || !lotNumber) return null;
+    const lots = await productLots(product.prdId ?? product.value);
+    return lots.find((l) => lotKey(l.lotNumber) === lotKey(lotNumber)) ?? null;
+  };
+
+  /** Lo leído de la factura: encabezado si falta, lo reconocido como líneas y lo demás a revisión. */
+  const onInvoiceRead = async (result, mode) => {
+    if (result.supId && !getValues('supId')) {
+      await loadSuppliers(result.supId).catch(() => {});
+      costCache.current = new Map();
+      setValue('supId', result.supId, { shouldDirty: true, shouldValidate: true });
+    }
+    if (result.invoiceNumber && isInvoicePrefixOnly(getValues('invoiceNumber'))) setValue('invoiceNumber', result.invoiceNumber, { shouldDirty: true, shouldValidate: true });
+    const recognized = result.rows.filter((r) => r.mark === READ_MARKS.RECOGNIZED && r.product);
+    const toReview = result.rows.filter((r) => !(r.mark === READ_MARKS.RECOGNIZED && r.product));
+    const newLines = recognized.map((r) =>
+      lineFromReading(r, r.product, { quantity: r.quantity, unitCost: r.unitCost, invoiceUnits: r.source?.invoiceUnits, productUnits: r.source?.productUnits, lot: r.lot })
+    );
+    if (mode === 'replace') lines.replace(newLines);
+    else lines.append(newLines);
+    const previous = mode === 'append' ? review : null;
+    const summary = countMarks(result.rows);
+    setReview({
+      printedDate: result.printedDate ?? previous?.printedDate ?? null,
+      warnings: [...(previous?.warnings ?? []), ...result.warnings],
+      summary: previous ? addCounts(previous.summary, summary) : summary,
+      items: [...(previous?.items ?? []), ...toReview.map((row) => ({ key: newLineKey(), row, discarded: false }))]
+    });
+    if (!result.rows.length) showError('No se leyó ningún producto en la factura.');
+  };
+
+  /** Renglón revisado: con el producto elegido y la equivalencia (que convierte el servidor), pasa a las líneas. */
+  const acceptReviewed = async (key, product, { invoiceUnits, productUnits }) => {
+    const item = review.items.find((i) => i.key === key);
+    const row = item.row;
+    let converted = { quantity: row.invoice?.quantity ?? null, unitCost: row.invoice?.unitCost ?? null };
+    try {
+      if (invoiceUnits !== 1 || productUnits !== 1) {
+        const { data } = await convertInvoiceUnitsAPI({ quantity: converted.quantity, unitCost: converted.unitCost, invoiceUnits, productUnits });
+        converted = data;
+      }
+      const lot = await knownLot(product, row.lotNumber);
+      const line = lineFromReading(row, product, { ...converted, invoiceUnits, productUnits, lot, mark: 'REVIEWED' });
+      lines.append(line);
+      flash(line.key);
+      setReview((current) => ({ ...current, items: current.items.filter((i) => i.key !== key) }));
+    } catch (err) {
+      showError(apiErrorMessage(err, 'No se pudo agregar el renglón.'));
+    }
+  };
+
+  const setDiscarded = (key, discarded) =>
+    setReview((current) => ({ ...current, items: current.items.map((i) => (i.key === key ? { ...i, discarded } : i)) }));
+
+  /** "No es este producto": la línea leída vuelve a revisión, con su producto como sugerencia. */
+  const returnToReview = (index) => {
+    const line = getValues(`lines.${index}`);
+    if (!line?.readRow) return;
+    lines.remove(index);
+    const row = { ...line.readRow, mark: READ_MARKS.SUGGESTED, product: line.readRow.product ?? null };
+    setReview((current) => ({
+      printedDate: current?.printedDate ?? null,
+      warnings: current?.warnings ?? [],
+      summary: current?.summary ?? countMarks([]),
+      items: [...(current?.items ?? []), { key: newLineKey(), row, discarded: false }]
+    }));
+  };
+
   const save = async (values) => {
     const { data } = await savePurchaseAPI(toPayload(values, { canEditPrice }), saveKey.current);
     if (!values.purId) {
@@ -321,6 +456,10 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
 
   const submit = (andConfirm) =>
     methods.handleSubmit(async (values) => {
+      if (review?.items.some((i) => !i.discarded)) {
+        showError(PENDING_REVIEW);
+        return;
+      }
       if (values.lines.length === 0 && andConfirm) {
         showError('La compra no tiene productos.');
         return;
@@ -351,6 +490,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
 
   const supplierOption = suppliers.find((s) => s.value === supId) ?? null;
   const lineCount = watchedLines?.length ?? 0;
+  const hasPurchaseDiscount = Boolean(amounts?.discount && amounts.discount !== '0.00');
+  const hasLineDiscount = Boolean(amounts?.lines?.some((l) => l.discount !== '0.00'));
   const saveLabel = isMobile ? 'Guardar' : 'Guardar borrador';
   const confirmLabel = isMobile ? 'Confirmar' : 'Guardar y confirmar';
 
@@ -451,7 +592,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                       rules={{
                         required: 'Requerido.',
                         maxLength: { value: 40, message: 'Máximo 40.' },
-                        pattern: { value: INVOICE, message: 'Letras, números y - / .' }
+                        pattern: { value: INVOICE, message: 'Letras, números y - / .' },
+                        validate: { number: (v) => /\d/.test(v ?? '') || 'Falta el número.' }
                       }}
                       render={({ field, fieldState }) => (
                         <TextField
@@ -466,12 +608,32 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                         />
                       )}
                     />
+                    {prefixes.length > 1 && (
+                      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.5 }} aria-label="Siglas de este proveedor">
+                        {prefixes.map(({ prefix }) => (
+                          <Button
+                            key={prefix}
+                            size="small"
+                            variant="outlined"
+                            sx={{ minWidth: 0, px: 1 }}
+                            onClick={() => setValue('invoiceNumber', withInvoicePrefix(getValues('invoiceNumber'), prefix), { shouldDirty: true })}
+                          >
+                            {prefix}
+                          </Button>
+                        ))}
+                      </Stack>
+                    )}
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3, lg: 6 }}>
+                    {/* Descuento de toda la compra: manual, no baja el IVA (DESGLOSE_DESCUENTO_FECHA_PAGO). */}
+                    <PercentField name="discountPercent" label="Dcto. compra" max={99.99} />
+                  </Grid>
+                  {/* Media fila o la fila completa: vacía, la etiqueta no cabe junto al ícono del calendario. */}
+                  <Grid size={{ xs: 12, sm: 6, lg: 12 }}>
                     {/* Calendario de Dandelion (ui-component/forms): en español y sin fechas futuras. */}
                     <DateField
                       name="invoiceDate"
-                      label="Fecha"
+                      label="Fecha de pago"
                       disableFuture
                       rules={{
                         required: 'Requerida.',
@@ -496,6 +658,9 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                   </Grid>
                 </FormSection>
                 <FormSection title="Agregar producto">
+                  <Grid size={{ xs: 12 }}>
+                    <InvoiceReader supId={supId ?? undefined} hasLines={lineCount > 0} disabled={Boolean(busy)} onRead={onInvoiceRead} />
+                  </Grid>
                   {!supId && (
                     <Grid size={{ xs: 12 }}>
                       <Alert severity="info">Elige el proveedor primero: así se propone el último costo de cada producto.</Alert>
@@ -516,7 +681,17 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
               </Stack>
 
               <Box sx={{ order: { lg: 1 }, minWidth: 0 }}>
+                {review && (
+                  <InvoiceReview
+                    review={review}
+                    onAccept={acceptReviewed}
+                    onDiscard={(key) => setDiscarded(key, true)}
+                    onRestore={(key) => setDiscarded(key, false)}
+                    onClose={() => setReview(null)}
+                  />
+                )}
                 <PurchaseLines
+                  onReview={returnToReview}
                   fieldArray={lines}
                   amounts={amounts}
                   lotsByProduct={lotsByProduct}
@@ -532,12 +707,18 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
       <Box sx={{ px: { xs: 2, sm: 3 }, py: 1.5, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            Subtotal {fMoneyText(amounts?.subtotal ?? '0')} · IVA {fMoneyText(amounts?.vat ?? '0')}
+            Subtotal {fMoneyText(amounts?.subtotal ?? '0')}
+            {hasPurchaseDiscount && ` · Dcto. compra −${fMoneyText(amounts.discount)}`} · IVA {fMoneyText(amounts?.vat ?? '0')}
           </Typography>
           <Typography variant="h4" component="p">
             Total {fMoneyText(amounts?.total ?? '0')}
           </Typography>
         </Stack>
+        {hasPurchaseDiscount && hasLineDiscount && (
+          <Typography variant="caption" component="p" color="warning.dark" sx={{ mb: 1 }}>
+            Esta compra tiene descuentos por producto y uno de la compra: se aplican los dos.
+          </Typography>
+        )}
         {/* En móvil, una sola fila (la ✕ cierra): la pantalla queda para las líneas. */}
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', '& > .MuiButton-root': { flex: { xs: 1, sm: 'none' } } }}>
           <Button color="inherit" onClick={close} disabled={Boolean(busy)} sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>

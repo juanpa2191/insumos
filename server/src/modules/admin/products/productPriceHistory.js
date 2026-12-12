@@ -24,11 +24,11 @@ const LINE_SELECT = Object.freeze({
   prd_id: true,
   pur_id: true,
   pul_quantity: true,
-  pul_unit_cost: true,
+  pul_net_unit_cost: true,
   tbl_purchases: { select: { pur_invoice_date: true, pur_invoice_number: true, tbl_suppliers: { select: { sup_business_name: true } } } },
 });
 
-/** Solo compras confirmadas y no eliminadas (SPEC_HISTORIAL_PRECIOS, decisión 4). */
+/** Solo compras confirmadas y no eliminadas (SPEC_HISTORIAL_PRECIOS, decisión 4). El costo es el neto, con los descuentos (DESGLOSE_DESCUENTO_FECHA_PAGO). */
 const confirmedLines = (where) =>
   prisma.tbl_purchase_lines.findMany({ where: { ...where, tbl_purchases: { pur_state: PURCHASE_STATES.CONFIRMED, sta_id: { not: DELETED_STATUS } } }, select: LINE_SELECT });
 
@@ -40,7 +40,7 @@ export const purchasePoints = (lines) => {
   const byPurchase = new Map();
   for (const line of lines) {
     const point = byPurchase.get(line.pur_id) ?? { purId: line.pur_id, purchase: line.tbl_purchases, entries: [] };
-    point.entries.push({ quantity: line.pul_quantity, unitCost: line.pul_unit_cost });
+    point.entries.push({ quantity: line.pul_quantity, unitCost: line.pul_net_unit_cost });
     byPurchase.set(line.pur_id, point);
   }
   const ascending = [...byPurchase.values()]

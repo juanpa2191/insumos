@@ -32,7 +32,7 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D18 | `uq_product_barcodes_code`: un código de barras es de un solo producto (INV-I7) | `0023` |
 | INV-D19 | `uq_purchases_invoice_active`: una factura de un proveedor una vez entre compras no eliminadas ni anuladas (INV-I4) | `0024` |
 | INV-D20 | `ck_purchases_state`, `ck_purchases_confirmed_at`, `ck_purchases_delete_draft`: estado del workflow, fecha de confirmación ⇔ no borrador (INV-I3), solo un borrador se elimina | `0024` |
-| INV-D21 | `ck_purchase_lines_values`: cantidad ≥ 1, costo ≥ 0, IVA entre 0 y 100, total = subtotal + IVA | `0024` |
+| INV-D21 | `ck_purchase_lines_values`: cantidad ≥ 1, costo ≥ 0, IVA entre 0 y 100, descuento del producto de 0 a menos de 100, subtotal = cantidad × costo − descuento, descuento de la compra entre 0 y el subtotal, total = subtotal − descuento de la compra + IVA | `0024`, `0043` |
 | INV-D22 | `uq_inventory_lots_product_number`: un lote por producto y número (INV-I2) | `0024` |
 | INV-D23 | `ck_inventory_movements_quantity`: una entrada suma y una anulación resta (nunca 0) | `0024` |
 | INV-D24 | `uq_inventory_serials_active`: serial único por producto entre no anulados (INV-I6) | `0024` |
@@ -51,3 +51,5 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D37 | `ck_products_min_stock`: la existencia mínima de un producto es nula (sin aviso) o un entero mayor o igual a 0 | `0037` |
 | INV-D38 | `ck_billing_document_lines_restock`: solo una línea de devolución (con `sll_id`) dice si vuelve a existencias; `uq_billing_line_serials_serial`: un serial se devuelve una vez por línea; los movimientos `RETURN` suman y `RETURN_CANCEL` restan (CHECK de tipo y signo) | `0038` |
 | INV-D39 | `uq_push_subscriptions_endpoint`: un navegador suscrito (endpoint) pertenece a una sola sesión; `ck_push_subscriptions_endpoint`: el endpoint es `https://`; la FK a `tbl_sessions` con `ON DELETE CASCADE` borra la suscripción con su sesión | `0039` |
+| INV-D40 | `ck_purchases_discount`: el descuento de la compra va de 0 a menos de 100 % y su valor es ≥ 0 | `0043` |
+| INV-D41 | `uq_supplier_product_aliases_key`: una sola equivalencia por proveedor y clave de la factura; `ck_supplier_product_aliases_units`: unidades entre 1 y 100000 | `0044` |

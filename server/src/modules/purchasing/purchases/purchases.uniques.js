@@ -1,4 +1,5 @@
-// Índices UNIQUE de compras, de su catálogo de motivos y del costo por proveedor (DEC-036).
+// Índices UNIQUE de compras, de su catálogo de motivos, del costo por proveedor y de la memoria del
+// lector de facturas (DEC-036). La memoria se escribe con upsert: su UNIQUE nunca llega al usuario.
 import { defineUniques } from "../../../common/constants/uniqueConstraints.constants.js";
 
 export default defineUniques({
@@ -10,5 +11,6 @@ export default defineUniques({
     "uq_purchase_status_history_idempotency_key",
     "uq_transition_reasons_scope_key",
     "uq_supplier_products_supplier_product",
+    "uq_supplier_product_aliases_key",
   ],
 });

@@ -18,6 +18,17 @@ const toDecimal = (value) => (value instanceof Decimal ? value : new Decimal(Str
 /** Importe exacto, redondeado a 2 decimales. */
 export const toMoney = (value) => toDecimal(value).toDecimalPlaces(MONEY_SCALE, Decimal.ROUND_HALF_UP);
 
+/** Importe redondeado a pesos enteros (medio hacia arriba), con 2 decimales en cero. */
+export const toPesos = (value) => toDecimal(value).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toDecimalPlaces(MONEY_SCALE);
+
+/**
+ * Costo de un renglón de la factura en unidades del producto (DESGLOSE_LECTURA_FOTO, "Unidades"):
+ * "invoiceUnits de la factura = productUnits del producto" → costo × invoiceUnits / productUnits, a centavos.
+ * Ejemplo: 300 agujas a 71,87 con 100 = 1 → 7.187 por caja.
+ */
+export const convertUnitCost = (unitCost, invoiceUnits, productUnits) =>
+  toMoney(toDecimal(unitCost).times(String(invoiceUnits)).dividedBy(String(productUnits)));
+
 /** Porcentaje pactado, redondeado a 2 decimales. */
 export const toPercent = (value) => toDecimal(value).toDecimalPlaces(PERCENT_SCALE, Decimal.ROUND_HALF_UP);
 
@@ -44,6 +55,26 @@ export const lineAmounts = (quantity, unitCost, vatRate) => {
   const subtotal = toMoney(toDecimal(unitCost).times(new Decimal(String(quantity))));
   const vat = toMoney(subtotal.times(toDecimal(vatRate ?? 0)).dividedBy(HUNDRED));
   return { subtotal, vat, total: subtotal.plus(vat) };
+};
+
+/** ¿El descuento está en [0, 100)? (0 = sin descuento; 100 regalaría la mercancía). */
+export const isDiscountPercentInRange = (value) => {
+  const percent = toPercent(value);
+  return percent.greaterThanOrEqualTo(0) && percent.lessThan(HUNDRED);
+};
+
+/**
+ * Importes de una línea con descuento del producto (DESGLOSE_DESCUENTO_FECHA_PAGO): bruto = cantidad ×
+ * costo (exacto); descuento = bruto × % / 100 redondeado una vez; subtotal = bruto − descuento; IVA =
+ * subtotal × tarifa / 100 redondeado una vez. El descuento baja la base del IVA.
+ * @returns {{ gross: Decimal, discount: Decimal, subtotal: Decimal, vat: Decimal }}
+ */
+export const discountedLineAmounts = (quantity, unitCost, discountPercent, vatRate) => {
+  const gross = toMoney(toDecimal(unitCost).times(new Decimal(String(quantity))));
+  const discount = toMoney(gross.times(toDecimal(discountPercent ?? 0)).dividedBy(HUNDRED));
+  const subtotal = gross.minus(discount);
+  const vat = toMoney(subtotal.times(toDecimal(vatRate ?? 0)).dividedBy(HUNDRED));
+  return { gross, discount, subtotal, vat };
 };
 
 /**

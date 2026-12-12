@@ -313,3 +313,19 @@ describe("products.service: códigos de barras (SPEC_COMPRAS)", () => {
     expect(prismaMock.tbl_product_barcodes.deleteMany.mock.calls[0][0].where).toEqual({ prd_id: 9 });
   });
 });
+
+describe("getProductsSelect: búsqueda por nombre", () => {
+  it("varias palabras: todas en el nombre, en cualquier orden; el código, con el texto completo", async () => {
+    prismaMock.tbl_products.findMany.mockResolvedValue([]);
+    await service.getProductsSelect({ search: " rollo  gasa " });
+    const { where } = prismaMock.tbl_products.findMany.mock.calls.at(-1)[0];
+    expect(where.OR[0].OR.slice(0, 2)).toEqual([{ prd_code: { contains: "rollo  gasa" } }, { AND: [{ prd_name: { contains: "rollo" } }, { prd_name: { contains: "gasa" } }] }]);
+  });
+
+  it("una palabra: el nombre la contiene", async () => {
+    prismaMock.tbl_products.findMany.mockResolvedValue([]);
+    await service.getProductsSelect({ search: "gasa" });
+    const { where } = prismaMock.tbl_products.findMany.mock.calls.at(-1)[0];
+    expect(where.OR[0].OR[1]).toEqual({ prd_name: { contains: "gasa" } });
+  });
+});

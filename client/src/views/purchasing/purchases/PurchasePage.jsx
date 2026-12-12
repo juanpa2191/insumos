@@ -46,7 +46,7 @@ const COLUMNS = [
     )
   },
   { field: 'invoiceNumber', headerName: 'Factura' },
-  { field: 'invoiceDate', headerName: 'Fecha', sortable: true, render: (row) => fDateOnly(row.invoiceDate) },
+  { field: 'invoiceDate', headerName: 'Fecha de pago', sortable: true, render: (row) => fDateOnly(row.invoiceDate) },
   { field: 'lineCount', headerName: 'Productos', align: 'right' },
   { field: 'total', headerName: 'Total', sortable: true, align: 'right', render: (row) => fMoneyText(row.total) },
   { field: 'state', headerName: 'Estado', mobile: 'badge', render: (row) => <PurchaseStateChip state={row.state} name={row.stateName} /> },
@@ -68,8 +68,8 @@ const FILTER_FIELDS = [
   { key: 'invoiceNumber', label: 'Factura', type: 'text' },
   { key: 'supId', label: 'Proveedor', type: 'select', facet: true },
   { key: 'prdId', label: 'Producto', type: 'select', facet: true },
-  { key: 'dateFrom', label: 'Desde', type: 'date' },
-  { key: 'dateTo', label: 'Hasta', type: 'date' }
+  { key: 'dateFrom', label: 'Pago desde', type: 'date' },
+  { key: 'dateTo', label: 'Pago hasta', type: 'date' }
 ];
 
 export default function PurchasePage() {

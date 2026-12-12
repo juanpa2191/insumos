@@ -328,51 +328,60 @@ const identityDto = (row) => ({
   sanitaryRegistration: row.prd_sanitary_registration ?? null,
 });
 
+/** Lo que la línea de compra necesita saber de un producto (selector y lector de facturas). */
+export const PRODUCT_OPTION_SELECT = Object.freeze({
+  prd_id: true,
+  prd_code: true,
+  prd_name: true,
+  sta_id: true,
+  pty_id: true,
+  prd_tracks_lot: true,
+  prd_tracks_expiry: true,
+  prd_sale_price: true,
+  prd_profit_percent: true,
+  ...IDENTITY_SELECT,
+});
+
+/** Opción de producto con la forma del selector, a partir de una fila con PRODUCT_OPTION_SELECT. */
+export const toProductOption = (row) => {
+  const type = productTypeById(row.pty_id);
+  return {
+    value: row.prd_id,
+    label: `${row.prd_code} · ${row.prd_name}`,
+    staId: row.sta_id,
+    code: row.prd_code,
+    name: row.prd_name,
+    tracksLot: row.prd_tracks_lot,
+    tracksExpiry: row.prd_tracks_expiry,
+    usesSerial: Boolean(type?.usesSerial),
+    tracksStock: Boolean(type?.tracksStock),
+    salePrice: moneyText(row.prd_sale_price),
+    profitPercent: percentText(row.prd_profit_percent),
+    ...identityDto(row),
+  };
+};
+
 /**
  * Selector (DEC-018): solo activos, más includeId si no está eliminado; sin paginar, tope fijo. Con
  * `search`, los que tienen el texto en el código o el nombre, o ese código de barras (buscador de las
  * líneas de compra). Trae lo que la línea necesita saber del producto.
  */
+const MAX_SEARCH_WORDS = 8;
+
 export const getProductsSelect = async ({ includeId, search }) => {
   const text = typeof search === "string" ? search.trim() : "";
   const barcode = text ? parseBarcode(text).code : "";
-  const matches = text
-    ? { OR: [{ prd_code: { contains: text } }, { prd_name: { contains: text } }, ...(barcode ? [{ tbl_product_barcodes: { some: { pbc_code: barcode } } }] : [])] }
-    : {};
+  // El nombre se busca por palabras, en cualquier orden ("rollo gasa" encuentra "GASA ROLLO…").
+  const words = text.split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_WORDS);
+  const byName = words.length > 1 ? { AND: words.map((w) => ({ prd_name: { contains: w } })) } : { prd_name: { contains: text } };
+  const matches = text ? { OR: [{ prd_code: { contains: text } }, byName, ...(barcode ? [{ tbl_product_barcodes: { some: { pbc_code: barcode } } }] : [])] } : {};
   const rows = await prisma.tbl_products.findMany({
     where: { OR: [{ sta_id: ACTIVE_STATUS, ...matches }, ...(includeId ? [{ prd_id: includeId, sta_id: { not: DELETED_STATUS } }] : [])] },
-    select: {
-      prd_id: true,
-      prd_code: true,
-      prd_name: true,
-      sta_id: true,
-      pty_id: true,
-      prd_tracks_lot: true,
-      prd_tracks_expiry: true,
-      prd_sale_price: true,
-      prd_profit_percent: true,
-      ...IDENTITY_SELECT,
-    },
+    select: PRODUCT_OPTION_SELECT,
     orderBy: { prd_name: "asc" },
     take: MAX_ROWS,
   });
-  return rows.map((row) => {
-    const type = productTypeById(row.pty_id);
-    return {
-      value: row.prd_id,
-      label: `${row.prd_code} · ${row.prd_name}`,
-      staId: row.sta_id,
-      code: row.prd_code,
-      name: row.prd_name,
-      tracksLot: row.prd_tracks_lot,
-      tracksExpiry: row.prd_tracks_expiry,
-      usesSerial: Boolean(type?.usesSerial),
-      tracksStock: Boolean(type?.tracksStock),
-      salePrice: moneyText(row.prd_sale_price),
-      profitPercent: percentText(row.prd_profit_percent),
-      ...identityDto(row),
-    };
-  });
+  return rows.map(toProductOption);
 };
 
 /** Tipos de producto con sus indicadores: el formulario los usa para mostrar u ocultar campos. */

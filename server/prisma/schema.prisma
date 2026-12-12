@@ -256,6 +256,8 @@ model tbl_users {
   tbl_sales_updated                                                    tbl_sales[]                    @relation("SaleUpdatedBy")
   tbl_sessions                                                         tbl_sessions[]
   tbl_settings_updated                                                 tbl_settings[]                 @relation("SettingUpdatedBy")
+  tbl_supplier_product_aliases_created                                 tbl_supplier_product_aliases[] @relation("SupplierProductAliasCreatedBy")
+  tbl_supplier_product_aliases_updated                                 tbl_supplier_product_aliases[] @relation("SupplierProductAliasUpdatedBy")
   tbl_supplier_products                                                tbl_supplier_products[]
   tbl_suppliers_created                                                tbl_suppliers[]                @relation("SupplierCreatedBy")
   tbl_suppliers_deleted                                                tbl_suppliers[]                @relation("SupplierDeletedBy")
@@ -476,60 +478,61 @@ model tbl_product_types {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_products {
-  prd_id                     Int                          @id @default(autoincrement())
-  prd_code                   String                       @db.VarChar(30)
-  prd_name                   String                       @db.VarChar(200)
-  prd_description            String?                      @db.VarChar(1000)
-  pty_id                     Int
-  cat_id                     Int
-  bra_id                     Int?
-  lab_id                     Int?
-  prd_reference              String?                      @db.VarChar(100)
-  prd_sanitary_registration  String?                      @db.VarChar(100)
-  prd_usage                  String                       @db.VarChar(10)
-  prd_sale_unit_prs_id       Int
-  prd_content_quantity       Int?
-  prd_content_prs_id         Int?
-  prd_sale_price             Decimal                      @db.Decimal(18, 2)
-  prd_profit_percent         Decimal?                     @db.Decimal(5, 2)
-  prd_has_vat                Boolean                      @default(false)
-  prd_vat_rate               Decimal?                     @db.Decimal(5, 2)
-  prd_tracks_lot             Boolean                      @default(true)
-  prd_tracks_expiry          Boolean                      @default(true)
-  prd_is_sterile             Boolean                      @default(false)
-  prd_cold_chain             Boolean                      @default(false)
-  prd_min_stock              Int?
-  phf_id                     Int?
-  sta_id                     Int                          @default(1)
-  prd_code_active            String?                      @unique(map: "uq_products_code_active") @db.VarChar(30)
-  prd_create_by              Int?
-  prd_create_at              DateTime?                    @default(now()) @db.Timestamp(0)
-  prd_update_by              Int?
-  prd_update_at              DateTime?                    @default(now()) @db.Timestamp(0)
-  prd_delete_by              Int?
-  prd_delete_at              DateTime?                    @db.Timestamp(0)
-  prd_idempotency_key        String?                      @unique(map: "uq_products_idempotency_key") @db.Char(36)
-  prd_idempotency_hash       String?                      @db.Char(64)
-  tbl_billing_document_lines tbl_billing_document_lines[]
-  tbl_inventory_lots         tbl_inventory_lots[]
-  tbl_inventory_serials      tbl_inventory_serials[]
-  tbl_product_barcodes       tbl_product_barcodes[]
-  tbl_product_ingredients    tbl_product_ingredients[]
-  tbl_product_routes         tbl_product_routes[]
-  tbl_brands                 tbl_brands?                  @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_bra_id")
-  tbl_categories             tbl_categories               @relation(fields: [cat_id], references: [cat_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_cat_id")
-  content_presentation       tbl_presentations?           @relation("ProductContent", fields: [prd_content_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_content_prs_id")
-  created_by_user            tbl_users?                   @relation("ProductCreatedBy", fields: [prd_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_create_by")
-  deleted_by_user            tbl_users?                   @relation("ProductDeletedBy", fields: [prd_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_delete_by")
-  tbl_laboratories           tbl_laboratories?            @relation(fields: [lab_id], references: [lab_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_lab_id")
-  tbl_pharmaceutical_forms   tbl_pharmaceutical_forms?    @relation(fields: [phf_id], references: [phf_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_phf_id")
-  tbl_product_types          tbl_product_types            @relation(fields: [pty_id], references: [pty_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_pty_id")
-  sale_unit_presentation     tbl_presentations            @relation("ProductSaleUnit", fields: [prd_sale_unit_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sale_unit_prs_id")
-  tbl_status                 tbl_status                   @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sta_id")
-  updated_by_user            tbl_users?                   @relation("ProductUpdatedBy", fields: [prd_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_update_by")
-  tbl_purchase_lines         tbl_purchase_lines[]
-  tbl_sale_lines             tbl_sale_lines[]
-  tbl_supplier_products      tbl_supplier_products[]
+  prd_id                       Int                            @id @default(autoincrement())
+  prd_code                     String                         @db.VarChar(30)
+  prd_name                     String                         @db.VarChar(200)
+  prd_description              String?                        @db.VarChar(1000)
+  pty_id                       Int
+  cat_id                       Int
+  bra_id                       Int?
+  lab_id                       Int?
+  prd_reference                String?                        @db.VarChar(100)
+  prd_sanitary_registration    String?                        @db.VarChar(100)
+  prd_usage                    String                         @db.VarChar(10)
+  prd_sale_unit_prs_id         Int
+  prd_content_quantity         Int?
+  prd_content_prs_id           Int?
+  prd_sale_price               Decimal                        @db.Decimal(18, 2)
+  prd_profit_percent           Decimal?                       @db.Decimal(5, 2)
+  prd_has_vat                  Boolean                        @default(false)
+  prd_vat_rate                 Decimal?                       @db.Decimal(5, 2)
+  prd_tracks_lot               Boolean                        @default(true)
+  prd_tracks_expiry            Boolean                        @default(true)
+  prd_is_sterile               Boolean                        @default(false)
+  prd_cold_chain               Boolean                        @default(false)
+  prd_min_stock                Int?
+  phf_id                       Int?
+  sta_id                       Int                            @default(1)
+  prd_code_active              String?                        @unique(map: "uq_products_code_active") @db.VarChar(30)
+  prd_create_by                Int?
+  prd_create_at                DateTime?                      @default(now()) @db.Timestamp(0)
+  prd_update_by                Int?
+  prd_update_at                DateTime?                      @default(now()) @db.Timestamp(0)
+  prd_delete_by                Int?
+  prd_delete_at                DateTime?                      @db.Timestamp(0)
+  prd_idempotency_key          String?                        @unique(map: "uq_products_idempotency_key") @db.Char(36)
+  prd_idempotency_hash         String?                        @db.Char(64)
+  tbl_billing_document_lines   tbl_billing_document_lines[]
+  tbl_inventory_lots           tbl_inventory_lots[]
+  tbl_inventory_serials        tbl_inventory_serials[]
+  tbl_product_barcodes         tbl_product_barcodes[]
+  tbl_product_ingredients      tbl_product_ingredients[]
+  tbl_product_routes           tbl_product_routes[]
+  tbl_brands                   tbl_brands?                    @relation(fields: [bra_id], references: [bra_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_bra_id")
+  tbl_categories               tbl_categories                 @relation(fields: [cat_id], references: [cat_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_cat_id")
+  content_presentation         tbl_presentations?             @relation("ProductContent", fields: [prd_content_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_content_prs_id")
+  created_by_user              tbl_users?                     @relation("ProductCreatedBy", fields: [prd_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_create_by")
+  deleted_by_user              tbl_users?                     @relation("ProductDeletedBy", fields: [prd_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_delete_by")
+  tbl_laboratories             tbl_laboratories?              @relation(fields: [lab_id], references: [lab_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_lab_id")
+  tbl_pharmaceutical_forms     tbl_pharmaceutical_forms?      @relation(fields: [phf_id], references: [phf_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_phf_id")
+  tbl_product_types            tbl_product_types              @relation(fields: [pty_id], references: [pty_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_pty_id")
+  sale_unit_presentation       tbl_presentations              @relation("ProductSaleUnit", fields: [prd_sale_unit_prs_id], references: [prs_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sale_unit_prs_id")
+  tbl_status                   tbl_status                     @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_sta_id")
+  updated_by_user              tbl_users?                     @relation("ProductUpdatedBy", fields: [prd_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_products_update_by")
+  tbl_purchase_lines           tbl_purchase_lines[]
+  tbl_sale_lines               tbl_sale_lines[]
+  tbl_supplier_product_aliases tbl_supplier_product_aliases[]
+  tbl_supplier_products        tbl_supplier_products[]
 
   @@index([cat_id, sta_id], map: "idx_products_category")
   @@index([sta_id, prd_name], map: "idx_products_status_name")
@@ -653,35 +656,36 @@ model tbl_municipalities {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_suppliers {
-  sup_id                      Int                         @id @default(autoincrement())
-  idt_id                      Int
-  sup_document_number         String                      @db.VarChar(20)
-  sup_check_digit             String?                     @db.Char(1)
-  sup_person_type             String                      @db.VarChar(10)
-  sup_business_name           String                      @db.VarChar(150)
-  sup_trade_name              String?                     @db.VarChar(150)
-  sup_phone                   String?                     @db.VarChar(30)
-  sup_email                   String?                     @db.VarChar(120)
-  sup_address                 String                      @db.VarChar(200)
-  mun_id                      Int
-  sta_id                      Int                         @default(1)
-  sup_document_active         String?                     @unique(map: "uq_suppliers_document_active") @db.VarChar(32)
-  sup_create_by               Int?
-  sup_create_at               DateTime?                   @default(now()) @db.Timestamp(0)
-  sup_update_by               Int?
-  sup_update_at               DateTime?                   @default(now()) @db.Timestamp(0)
-  sup_delete_by               Int?
-  sup_delete_at               DateTime?                   @db.Timestamp(0)
-  sup_idempotency_key         String?                     @unique(map: "uq_suppliers_idempotency_key") @db.Char(36)
-  sup_idempotency_hash        String?                     @db.Char(64)
-  tbl_purchases               tbl_purchases[]
-  tbl_supplier_products       tbl_supplier_products[]
-  created_by_user             tbl_users?                  @relation("SupplierCreatedBy", fields: [sup_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_create_by")
-  deleted_by_user             tbl_users?                  @relation("SupplierDeletedBy", fields: [sup_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_delete_by")
-  tbl_identity_document_types tbl_identity_document_types @relation(fields: [idt_id], references: [idt_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_idt_id")
-  tbl_municipalities          tbl_municipalities          @relation(fields: [mun_id], references: [mun_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_mun_id")
-  tbl_status                  tbl_status                  @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_sta_id")
-  updated_by_user             tbl_users?                  @relation("SupplierUpdatedBy", fields: [sup_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_update_by")
+  sup_id                       Int                            @id @default(autoincrement())
+  idt_id                       Int
+  sup_document_number          String                         @db.VarChar(20)
+  sup_check_digit              String?                        @db.Char(1)
+  sup_person_type              String                         @db.VarChar(10)
+  sup_business_name            String                         @db.VarChar(150)
+  sup_trade_name               String?                        @db.VarChar(150)
+  sup_phone                    String?                        @db.VarChar(30)
+  sup_email                    String?                        @db.VarChar(120)
+  sup_address                  String                         @db.VarChar(200)
+  mun_id                       Int
+  sta_id                       Int                            @default(1)
+  sup_document_active          String?                        @unique(map: "uq_suppliers_document_active") @db.VarChar(32)
+  sup_create_by                Int?
+  sup_create_at                DateTime?                      @default(now()) @db.Timestamp(0)
+  sup_update_by                Int?
+  sup_update_at                DateTime?                      @default(now()) @db.Timestamp(0)
+  sup_delete_by                Int?
+  sup_delete_at                DateTime?                      @db.Timestamp(0)
+  sup_idempotency_key          String?                        @unique(map: "uq_suppliers_idempotency_key") @db.Char(36)
+  sup_idempotency_hash         String?                        @db.Char(64)
+  tbl_purchases                tbl_purchases[]
+  tbl_supplier_product_aliases tbl_supplier_product_aliases[]
+  tbl_supplier_products        tbl_supplier_products[]
+  created_by_user              tbl_users?                     @relation("SupplierCreatedBy", fields: [sup_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_create_by")
+  deleted_by_user              tbl_users?                     @relation("SupplierDeletedBy", fields: [sup_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_delete_by")
+  tbl_identity_document_types  tbl_identity_document_types    @relation(fields: [idt_id], references: [idt_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_idt_id")
+  tbl_municipalities           tbl_municipalities             @relation(fields: [mun_id], references: [mun_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_mun_id")
+  tbl_status                   tbl_status                     @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_sta_id")
+  updated_by_user              tbl_users?                     @relation("SupplierUpdatedBy", fields: [sup_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_update_by")
 
   @@index([sup_document_number], map: "idx_suppliers_document")
   @@index([sta_id, sup_business_name], map: "idx_suppliers_status_name")
@@ -817,10 +821,14 @@ model tbl_purchase_lines {
   prd_id                    Int
   pul_quantity              Int
   pul_unit_cost             Decimal                     @db.Decimal(18, 2)
+  pul_discount_percent      Decimal                     @default(0.00) @db.Decimal(5, 2)
+  pul_discount              Decimal                     @default(0.00) @db.Decimal(18, 2)
   pul_vat_rate              Decimal                     @default(0.00) @db.Decimal(5, 2)
   pul_subtotal              Decimal                     @db.Decimal(18, 2)
+  pul_purchase_discount     Decimal                     @default(0.00) @db.Decimal(18, 2)
   pul_vat                   Decimal                     @db.Decimal(18, 2)
   pul_total                 Decimal                     @db.Decimal(18, 2)
+  pul_net_unit_cost         Decimal                     @db.Decimal(18, 2)
   pul_new_sale_price        Decimal?                    @db.Decimal(18, 2)
   pul_new_profit_percent    Decimal?                    @db.Decimal(5, 2)
   pul_lot_number            String?                     @db.VarChar(40)
@@ -872,6 +880,8 @@ model tbl_purchases {
   pur_invoice_date            DateTime                      @db.Date
   pur_state                   String                        @default("DRAFT") @db.VarChar(12)
   pur_subtotal                Decimal                       @default(0.00) @db.Decimal(18, 2)
+  pur_discount_percent        Decimal                       @default(0.00) @db.Decimal(5, 2)
+  pur_discount                Decimal                       @default(0.00) @db.Decimal(18, 2)
   pur_vat                     Decimal                       @default(0.00) @db.Decimal(18, 2)
   pur_total                   Decimal                       @default(0.00) @db.Decimal(18, 2)
   pur_notes                   String?                       @db.VarChar(500)
@@ -906,19 +916,20 @@ model tbl_purchases {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_supplier_products {
-  spr_id                Int           @id @default(autoincrement())
-  sup_id                Int
-  prd_id                Int
-  spr_last_unit_cost    Decimal       @db.Decimal(18, 2)
-  spr_last_vat_rate     Decimal       @db.Decimal(5, 2)
-  spr_last_invoice_date DateTime      @db.Date
-  pur_id                Int
-  spr_update_by         Int?
-  spr_update_at         DateTime?     @default(now()) @db.Timestamp(0)
-  tbl_products          tbl_products  @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_prd_id")
-  tbl_purchases         tbl_purchases @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_pur_id")
-  tbl_suppliers         tbl_suppliers @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_sup_id")
-  tbl_users             tbl_users?    @relation(fields: [spr_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_update_by")
+  spr_id                    Int           @id @default(autoincrement())
+  sup_id                    Int
+  prd_id                    Int
+  spr_last_unit_cost        Decimal       @db.Decimal(18, 2)
+  spr_last_discount_percent Decimal       @default(0.00) @db.Decimal(5, 2)
+  spr_last_vat_rate         Decimal       @db.Decimal(5, 2)
+  spr_last_invoice_date     DateTime      @db.Date
+  pur_id                    Int
+  spr_update_by             Int?
+  spr_update_at             DateTime?     @default(now()) @db.Timestamp(0)
+  tbl_products              tbl_products  @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_prd_id")
+  tbl_purchases             tbl_purchases @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_pur_id")
+  tbl_suppliers             tbl_suppliers @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_sup_id")
+  tbl_users                 tbl_users?    @relation(fields: [spr_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_products_update_by")
 
   @@unique([sup_id, prd_id], map: "uq_supplier_products_supplier_product")
   @@index([prd_id], map: "idx_supplier_products_product")
@@ -1271,4 +1282,29 @@ model tbl_push_subscriptions {
   @@index([psu_create_by], map: "tbl_push_subscriptions_create_by")
   @@index([ses_id], map: "tbl_push_subscriptions_ses_id")
   @@index([psu_update_by], map: "tbl_push_subscriptions_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tbl_supplier_product_aliases {
+  spa_id            Int           @id @default(autoincrement())
+  sup_id            Int
+  prd_id            Int
+  spa_key           String        @db.VarChar(160)
+  spa_description   String        @db.VarChar(300)
+  spa_invoice_units Int           @default(1)
+  spa_product_units Int           @default(1)
+  spa_create_by     Int?
+  spa_create_at     DateTime?     @default(now()) @db.Timestamp(0)
+  spa_update_by     Int?
+  spa_update_at     DateTime?     @default(now()) @db.Timestamp(0)
+  created_by_user   tbl_users?    @relation("SupplierProductAliasCreatedBy", fields: [spa_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_product_aliases_create_by")
+  tbl_products      tbl_products  @relation(fields: [prd_id], references: [prd_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_product_aliases_prd_id")
+  tbl_suppliers     tbl_suppliers @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_product_aliases_sup_id")
+  updated_by_user   tbl_users?    @relation("SupplierProductAliasUpdatedBy", fields: [spa_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_product_aliases_update_by")
+
+  @@unique([sup_id, spa_key], map: "uq_supplier_product_aliases_key")
+  @@index([prd_id], map: "idx_supplier_product_aliases_product")
+  @@index([spa_create_by], map: "tbl_supplier_product_aliases_create_by")
+  @@index([spa_update_by], map: "tbl_supplier_product_aliases_update_by")
 }

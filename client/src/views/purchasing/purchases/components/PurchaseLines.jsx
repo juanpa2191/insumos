@@ -5,11 +5,15 @@
 // admin.products.editPrice, dos columnas más en la misma fila: % de ganancia y precio nuevo, enlazadas, que
 // pasan al producto al confirmar la compra (SPEC_PRECIO_GANANCIA). Todo en una fila (lista compacta).
 // Debajo de la fila, si el producto maneja lote: marca, laboratorio y registro sanitario de la mercancía,
-// que guarda el lote (DESGLOSE_LOTE_MARCA_REGISTRO).
+// que guarda el lote (DESGLOSE_LOTE_MARCA_REGISTRO). El % de descuento del producto baja la base del IVA;
+// la ganancia se calcula sobre el costo neto, con los descuentos (DESGLOSE_DESCUENTO_FECHA_PAGO).
+// Una línea leída de la factura muestra su marca ("Reconocido" o "Revisado"), el texto de la factura y
+// sus avisos, y "No es este producto" la devuelve a revisión (DESGLOSE_LECTURA_FOTO).
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { Autocomplete, Box, Chip, Stack, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DateField from 'ui-component/forms/DateField';
 import SearchSelect from 'ui-component/forms/SearchSelect';
 import EditableList from 'ui-component/forms/EditableList';
@@ -38,11 +42,47 @@ function NotApplicable({ text }) {
 
 NotApplicable.propTypes = { text: PropTypes.string.isRequired };
 
+const READ_CHIPS = { RECOGNIZED: 'Reconocido', REVIEWED: 'Revisado' };
+
+/** Marca y texto de la factura de una línea leída, con sus avisos y "No es este producto". */
+function ReadInfo({ index, onReview }) {
+  const readMark = useLine(index, 'readMark');
+  const readText = useLine(index, 'readText');
+  const readWarnings = useLine(index, 'readWarnings');
+  if (!readMark) return null;
+  return (
+    <Stack sx={{ alignItems: 'flex-start', gap: 0.25, mt: 0.25 }}>
+      <Chip
+        size="small"
+        variant="outlined"
+        color={readMark === 'RECOGNIZED' ? 'success' : 'info'}
+        icon={<CheckCircleOutlineIcon />}
+        label={READ_CHIPS[readMark] ?? 'Leído'}
+      />
+      <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+        Factura: {readText}
+      </Typography>
+      {(readWarnings ?? []).map((w) => (
+        <Typography key={w} variant="caption" color="warning.dark" sx={{ lineHeight: 1.3 }}>
+          {w}
+        </Typography>
+      ))}
+      {onReview && (
+        <Button size="small" onClick={() => onReview(index)} sx={{ p: 0, minHeight: 32, minWidth: 0 }}>
+          No es este producto
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
+ReadInfo.propTypes = { index: PropTypes.number.isRequired, onReview: PropTypes.func };
+
 /**
  * Producto de la línea, su total y su precio de venta actual (en la tabla; en el teléfono va en el título
  * de la tarjeta). Con el permiso, el % actual frente a este costo se ve dentro de la caja de % ganancia.
  */
-function ProductCell({ index, amounts }) {
+function ProductCell({ index, amounts, onReview }) {
   const code = useLine(index, 'code');
   const name = useLine(index, 'name');
   const currentSalePrice = useLine(index, 'currentSalePrice');
@@ -51,6 +91,11 @@ function ProductCell({ index, amounts }) {
       <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere', fontSize: { md: '0.8125rem' }, lineHeight: 1.3 }}>
         {code} · {name}
       </Typography>
+      {amounts && amounts.discount !== '0.00' && (
+        <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.3 }}>
+          Descontado {fMoneyText(amounts.discount)} · Con dcto. {fMoneyText(amounts.subtotal)}
+        </Typography>
+      )}
       <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.3 }}>
         Total {amounts ? fMoneyText(amounts.total) : '—'}
         {amounts && amounts.vat !== '0.00' && ` · IVA ${fMoneyText(amounts.vat)}`}
@@ -58,13 +103,23 @@ function ProductCell({ index, amounts }) {
       <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.3 }}>
         Venta actual {fMoneyText(currentSalePrice)}
       </Typography>
+      <ReadInfo index={index} onReview={onReview} />
     </Stack>
   );
 }
 
 ProductCell.propTypes = {
   index: PropTypes.number.isRequired,
-  amounts: PropTypes.shape({ vat: PropTypes.string, total: PropTypes.string })
+  amounts: PropTypes.shape({ discount: PropTypes.string, subtotal: PropTypes.string, vat: PropTypes.string, total: PropTypes.string }),
+  onReview: PropTypes.func
+};
+
+const AMOUNTS_SHAPE = PropTypes.shape({ netUnitCost: PropTypes.string });
+
+/** Costo sobre el que se calcula la ganancia: el neto de la vista previa (con descuentos) o, sin ella, el escrito. */
+const useCostOf = (index, amounts) => {
+  const unitCost = useLine(index, 'unitCost');
+  return amounts?.netUnitCost ?? unitCost;
 };
 
 function QuantityCell({ name, label }) {
@@ -298,8 +353,8 @@ SerialsRow.propTypes = { index: PropTypes.number.isRequired };
  * % de ganancia nuevo, enlazado con el precio nuevo (con el permiso). Vacío, muestra en gris el % que da
  * el precio actual sobre este costo (en rojo si queda por debajo); lo que se escribe lo reemplaza.
  */
-function NewPercentCell({ index, name, label }) {
-  const unitCost = useLine(index, 'unitCost');
+function NewPercentCell({ index, name, label, amounts }) {
+  const unitCost = useCostOf(index, amounts);
   const currentSalePrice = useLine(index, 'currentSalePrice');
   const markup = useMarkupOf(unitCost, currentSalePrice, true);
   const below = typeof markup === 'string' && markup.startsWith('-');
@@ -316,11 +371,16 @@ function NewPercentCell({ index, name, label }) {
   );
 }
 
-NewPercentCell.propTypes = { index: PropTypes.number.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
+NewPercentCell.propTypes = {
+  index: PropTypes.number.isRequired,
+  name: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  amounts: AMOUNTS_SHAPE
+};
 
 /** Precio de venta nuevo: vacío no cambia el del producto (muestra en gris el actual); pasa al confirmar la compra. */
-function NewPriceCell({ index, name, label }) {
-  const unitCost = useLine(index, 'unitCost');
+function NewPriceCell({ index, name, label, amounts }) {
+  const unitCost = useCostOf(index, amounts);
   const currentSalePrice = useLine(index, 'currentSalePrice');
   return (
     <SalePriceField
@@ -334,9 +394,14 @@ function NewPriceCell({ index, name, label }) {
   );
 }
 
-NewPriceCell.propTypes = { index: PropTypes.number.isRequired, name: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
+NewPriceCell.propTypes = {
+  index: PropTypes.number.isRequired,
+  name: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  amounts: AMOUNTS_SHAPE
+};
 
-export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, catalogs, highlight, canEditPrice = false }) {
+export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, catalogs, highlight, canEditPrice = false, onReview }) {
   const lineAmounts = (index) => amounts?.lines?.[index];
   const columns = [
     {
@@ -344,7 +409,7 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, cata
       label: 'Producto',
       width: 'minmax(0, 1.6fr)',
       hideOnMobile: true,
-      render: ({ index }) => <ProductCell index={index} amounts={lineAmounts(index)} />
+      render: ({ index }) => <ProductCell index={index} amounts={lineAmounts(index)} onReview={onReview} />
     },
     { name: 'quantity', label: 'Cant.', width: '60px', xs: 4, render: (props) => <QuantityCell {...props} /> },
     {
@@ -355,17 +420,24 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, cata
       render: ({ name, label }) => <MoneyField name={name} label={label} size="small" rules={{ required: 'Requerido.' }} />
     },
     {
+      name: 'discountPercent',
+      label: '% dcto.',
+      width: '64px',
+      xs: 6,
+      render: ({ name, label }) => <PercentField name={name} label={label} size="small" max={99.99} />
+    },
+    {
       name: 'vatRate',
       label: 'IVA',
       width: '64px',
-      xs: 4,
+      xs: 6,
       render: ({ name, label }) => <PercentField name={name} label={label} size="small" />
     },
     {
       name: 'lotNumber',
       label: 'Lote',
       width: 'minmax(0, 1fr)',
-      xs: 8,
+      xs: 12,
       render: ({ index, label }) => <LotCell index={index} label={label} lots={lotsByProduct[fieldArray.fields[index]?.prdId] ?? []} />
     },
     { name: 'expiryDate', label: 'Vencimiento', width: '136px', xs: 12, render: (props) => <ExpiryCell {...props} /> },
@@ -375,15 +447,15 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, cata
             name: 'newProfitPercent',
             label: '% ganancia',
             width: '76px',
-            xs: 4,
-            render: (props) => <NewPercentCell {...props} />
+            xs: 6,
+            render: (props) => <NewPercentCell {...props} amounts={lineAmounts(props.index)} />
           },
           {
             name: 'newSalePrice',
             label: 'Precio venta nuevo',
             width: 'minmax(0, 1fr)',
-            xs: 8,
-            render: ({ index, name, label }) => <NewPriceCell index={index} name={name} label={label} />
+            xs: 6,
+            render: ({ index, name, label }) => <NewPriceCell index={index} name={name} label={label} amounts={lineAmounts(index)} />
           }
         ]
       : [])
@@ -397,7 +469,7 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, cata
       fieldArray={fieldArray}
       keyName="fieldId"
       rowLabel={(field) => `${field.code} · ${field.name}`}
-      renderRowTitle={({ index }) => <ProductCell index={index} amounts={lineAmounts(index)} />}
+      renderRowTitle={({ index }) => <ProductCell index={index} amounts={lineAmounts(index)} onReview={onReview} />}
       renderDetail={({ index }) => (
         <Stack sx={{ gap: 1, '&:empty': { display: 'none' } }}>
           <IdentityRow index={index} catalogs={catalogs} />
@@ -406,7 +478,7 @@ export default function PurchaseLines({ fieldArray, amounts, lotsByProduct, cata
       )}
       dense
       isHighlighted={(field) => field.key === highlight}
-      emptyText="Lee el código de un producto o búscalo para agregarlo."
+      emptyText="Carga la foto de la factura, lee el código de un producto o búscalo para agregarlo."
     />
   );
 }
@@ -417,5 +489,6 @@ PurchaseLines.propTypes = {
   lotsByProduct: PropTypes.object.isRequired,
   catalogs: PropTypes.shape({ brands: PropTypes.array, laboratories: PropTypes.array }).isRequired,
   highlight: PropTypes.string,
-  canEditPrice: PropTypes.bool
+  canEditPrice: PropTypes.bool,
+  onReview: PropTypes.func
 };

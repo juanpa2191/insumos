@@ -43,6 +43,7 @@ const MODELS = [
   "tbl_inventory_movements",
   "tbl_inventory_serials",
   "tbl_supplier_products",
+  "tbl_supplier_product_aliases",
   "tbl_sales",
   "tbl_sale_lines",
   "tbl_sale_line_serials",

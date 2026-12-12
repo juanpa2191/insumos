@@ -1,5 +1,8 @@
 import {
   averageMoney,
+  toPesos,
+  discountedLineAmounts,
+  isDiscountPercentInRange,
   isPercentInRange,
   isProfitPercentInRange,
   markupFromPrice,
@@ -45,6 +48,31 @@ describe("money.utils (DEC-024)", () => {
     expect(isPercentInRange("100")).toBe(true);
     expect(isPercentInRange("0")).toBe(false);
     expect(isPercentInRange("100.01")).toBe(false);
+  });
+});
+
+describe("descuentos de la compra (DESGLOSE_DESCUENTO_FECHA_PAGO)", () => {
+  const texts = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toFixed(2)]));
+
+  it("el descuento del producto baja la base del IVA y se redondea una vez", () => {
+    expect(texts(discountedLineAmounts(3, "1000.50", "5", "19"))).toEqual({ gross: "3001.50", discount: "150.08", subtotal: "2851.42", vat: "541.77" });
+  });
+
+  it("sin descuento da los mismos importes de antes", () => {
+    expect(texts(discountedLineAmounts(10, "1200", "0", "19"))).toEqual({ gross: "12000.00", discount: "0.00", subtotal: "12000.00", vat: "2280.00" });
+    expect(texts(discountedLineAmounts(10, "1200", null, null))).toEqual({ gross: "12000.00", discount: "0.00", subtotal: "12000.00", vat: "0.00" });
+  });
+
+  it("el descuento va de 0 a menos de 100", () => {
+    expect(isDiscountPercentInRange("0")).toBe(true);
+    expect(isDiscountPercentInRange("99.99")).toBe(true);
+    expect(isDiscountPercentInRange("100")).toBe(false);
+  });
+
+  it("toPesos redondea a pesos enteros, medio hacia arriba", () => {
+    expect(toPesos("17799.60").toFixed(2)).toBe("17800.00");
+    expect(toPesos("10.49").toFixed(2)).toBe("10.00");
+    expect(toPesos("10.50").toFixed(2)).toBe("11.00");
   });
 });
 

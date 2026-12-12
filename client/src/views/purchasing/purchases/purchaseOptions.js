@@ -15,6 +15,16 @@ export const MONEY = /^\d{1,16}(\.\d{1,2})?$/;
 export const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
 export const INVOICE = /^[A-Za-z0-9][A-Za-z0-9\-/.]*$/;
 
+// Número de factura que es solo la sigla propuesta ("FEVM-"), o vacío: todavía falta el número.
+const ONLY_PREFIX = /^[A-Z]{0,10}-?$/;
+export const isInvoicePrefixOnly = (number) => ONLY_PREFIX.test(String(number ?? '').trim());
+
+/** Cambia la sigla del número de factura y conserva el número: "FEM-123" + FAC → "FAC-123". */
+export const withInvoicePrefix = (number, prefix) => `${prefix}-${String(number ?? '').trim().replace(/^[A-Z]{1,10}[-\s./]?(?=\d|$)/, '')}`;
+
+/** Descuento de 0 a menos de 100, sobre el texto (DESGLOSE_DESCUENTO_FECHA_PAGO). */
+export const isDiscountInRange = (text) => /^\d{1,2}(\.\d{1,2})?$/.test(text);
+
 /** Tarifa entre 0 y 100, sobre el texto (DEC-024). */
 export const isRateInRange = (text) => PERCENT.test(text) && (/^\d{1,2}(\.\d{1,2})?$/.test(text) || /^100(\.0{1,2})?$/.test(text));
 
@@ -48,6 +58,7 @@ export const lineFromProduct = (product, extra = {}) => ({
   usesSerial: Boolean(product.usesSerial),
   quantity: '1',
   unitCost: '',
+  discountPercent: '',
   vatRate: '0',
   lotNumber: '',
   expiryDate: '',
@@ -62,6 +73,37 @@ export const lineFromProduct = (product, extra = {}) => ({
   ...extra
 });
 
+/** Marcas del lector de facturas (DESGLOSE_LECTURA_FOTO): reconocido, sugerido o sin producto. */
+export const READ_MARKS = Object.freeze({ RECOGNIZED: 'RECOGNIZED', SUGGESTED: 'SUGGESTED', NONE: 'NONE' });
+
+/** Lote para comparar: sin guiones, espacios, barras ni puntos (como el servidor). */
+export const lotKey = (lot) =>
+  String(lot ?? '')
+    .toUpperCase()
+    .replace(/[\s\-/.]/g, '');
+
+/**
+ * Línea a partir de un renglón leído de la factura y su producto (el reconocido o el que eligió el
+ * usuario). Cantidad y costo, los de la factura (ya convertidos con la equivalencia); lote y vencimiento,
+ * los leídos o los del lote ya recibido (`lot`, con su marca y registro). Guarda el renglón original
+ * (`readRow`) para devolverlo a revisión, y su origen (`source`) para la memoria del proveedor.
+ */
+export const lineFromReading = (row, product, { quantity, unitCost, invoiceUnits = 1, productUnits = 1, lot = null, mark } = {}) =>
+  lineFromProduct(product, {
+    quantity: quantity === null || quantity === undefined ? '' : String(quantity),
+    unitCost: unitCost ?? '',
+    discountPercent: row.discountPercent && row.discountPercent !== '0.00' ? row.discountPercent : '',
+    vatRate: row.vatRate ?? '0',
+    lotNumber: product.tracksLot ? (lot?.lotNumber ?? row.lotNumber ?? '') : '',
+    expiryDate: product.tracksExpiry ? (lot?.expiryDate ?? row.expiryDate ?? '') : '',
+    ...(lot ? identityOf(lot) : {}),
+    readMark: mark ?? row.mark,
+    readText: row.description || row.text,
+    readWarnings: row.warnings ?? [],
+    readRow: row,
+    source: row.source?.key ? { ...row.source, invoiceUnits, productUnits } : null
+  });
+
 /** Del detalle del servidor al formulario. */
 export const lineFromDetail = (line) => ({
   key: newLineKey(),
@@ -73,6 +115,7 @@ export const lineFromDetail = (line) => ({
   usesSerial: line.usesSerial,
   quantity: String(line.quantity),
   unitCost: line.unitCost,
+  discountPercent: line.discountPercent === '0.00' ? '' : (line.discountPercent ?? ''),
   vatRate: line.vatRate,
   lotNumber: line.lotNumber ?? '',
   expiryDate: line.expiryDate ?? '',
@@ -94,11 +137,13 @@ export const toPayload = (values, { canEditPrice = false } = {}) => ({
   supId: values.supId,
   invoiceNumber: values.invoiceNumber.trim().toUpperCase(),
   invoiceDate: values.invoiceDate,
+  discountPercent: String(values.discountPercent ?? '').trim() || '0',
   notes: values.notes.trim() || null,
   lines: values.lines.map((line) => ({
     prdId: line.prdId,
     quantity: Number.parseInt(line.quantity, 10),
     unitCost: String(line.unitCost).trim(),
+    discountPercent: String(line.discountPercent ?? '').trim() || '0',
     vatRate: String(line.vatRate).trim() || '0',
     lotNumber: line.tracksLot ? line.lotNumber.trim().toUpperCase() || null : null,
     expiryDate: line.tracksExpiry ? line.expiryDate || null : null,
@@ -106,6 +151,8 @@ export const toPayload = (values, { canEditPrice = false } = {}) => ({
     labId: line.tracksLot ? line.labId || null : null,
     sanitaryRegistration: line.tracksLot ? line.sanitaryRegistration.trim().toUpperCase() || null : null,
     serials: line.usesSerial ? line.serials : [],
+    // Memoria del proveedor (DESGLOSE_LECTURA_FOTO): solo las líneas que vienen de la factura.
+    ...(line.source?.key ? { source: line.source } : {}),
     ...(canEditPrice ? { newSalePrice: line.newSalePrice || null, newProfitPercent: line.newSalePrice ? line.newProfitPercent || null : null } : {})
   }))
 });

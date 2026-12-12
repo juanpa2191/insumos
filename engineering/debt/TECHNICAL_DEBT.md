@@ -8,7 +8,8 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 
 | Prioridad | Qué | Dónde | Por qué importa | Origen |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| Alta | Medir en Railway la memoria y el tiempo del lector de facturas por foto (proceso aparte con `onnxruntime-node`, 120–260 MB en desarrollo). Si no cabe, subir el plan o apagar la lectura por foto | Railway, `invoiceReader/ocrRunner.js` | Una foto podría tumbar el servicio por memoria | DEC-044 |
+| Media | El stash "Inventario inicial + pagos y cartera" trae migraciones 0043–0046: al recuperarlo, renumerarlas desde 0045 (0043 y 0044 ya son de compras) | `database/migrations/` | Dos migraciones con el mismo número rompen el aprovisionamiento | DESGLOSE_LECTURA_FOTO |
 
 ## Seguridad
 
@@ -28,6 +29,7 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 
 | Prioridad | Qué | Dónde | Por qué importa | Origen |
 | --- | --- | --- | --- | --- |
+| Media | El lector de XML de facturas se probó solo con facturas armadas según el anexo DIAN: falta probarlo con XML reales de varios proveedores (lote y vencimiento pueden venir en otros campos) | `invoiceReader/invoiceXml.js` | Un proveedor con otro formato puede dejar el lote vacío o mal leído | DESGLOSE_LECTURA_XML |
 | Baja | Pantalla de consulta de la bitácora y política de retención | `app/` | La bitácora crece sin límite y solo se lee por SQL | ADR-0002 |
 | Media | Los reportes (DEC-027) salen sin logo ni datos de la organización en el encabezado y el pie. Los parámetros de la empresa y las imágenes ya existen (`app/settings`, `companyImages.js`, 2026-12-02): falta usarlos en `export.service` | `common/services/export.service.js` | Reportes sin identidad de la empresa | DEC-027 |
 | Baja | El logo, la firma y el QR de pago no se copian en cada cuenta de cobro (excepción a INV-B3, decisión P4): si cambian, un PDF viejo sale con los nuevos | `billing/documents`, `tbl_company_images` | Copiar ~1 MB por documento infla la BD; si hace falta, guardar una versión de la imagen y referenciarla | DESGLOSE_COBRO_ETAPA1 |
@@ -60,6 +62,9 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | Media | El cliente no tiene runner de tests | `client/` | La verificación del cliente es lint, build y prueba manual | TESTING_STANDARD |
 | Baja | Sin pruebas automáticas de punta a punta (navegador) | `client/` | La verificación del 2026-12-01 fue con Chrome headless a mano | TESTING_STANDARD |
 | Baja | `requiredText` y `requiredId` arman "<label> es requerido." sin concordancia: con labels femeninos sale "La dirección es requerido." (también "La categoría es requerido." en productos) | `server/src/common/utils/validation.utils.js` | Mensaje al usuario final con error gramatical; corregirlo toca todos los módulos | SPEC_PROVEEDORES |
+| Baja | 38 advertencias de `sonarjs` (complejidad, expresiones regulares, asignaciones anidadas) en el lector de facturas: 34 en la foto, que es un port fiel del prototipo medido, y 4 en el XML (expresiones sobre textos cortos y acotados); reescribirlo arriesga cambiar los resultados sin una medición nueva | `server/src/modules/purchasing/purchases/invoiceReader/` | Código difícil de leer; partirlo junto con una nueva medición de las 27 fotos | DEC-044 |
+| Baja | El número de factura leído de la foto falla o sale vacío en varias facturas (heurística por prefijo conocido y "No./N°/Factura") | `invoiceReader/invoiceHeader.js` | El usuario debe revisarlo siempre; mejorarlo con más fotos reales | DESGLOSE_LECTURA_FOTO |
+| Baja | En la línea de la venta, en el teléfono, la caja "% ganancia" (`xs: 4`) es angosta y la etiqueta vacía se monta sobre el símbolo "%". En compras se corrigió con `xs: 6` (2026-12-11) | `client/src/views/sales/sales/components/SaleLines.jsx` | Detalle visual a 360/390 px | DESGLOSE_LECTURA_FOTO |
 | Baja | Bundle principal del cliente de ~780 kB (250 kB gzip) | `client/vite.config.js` | Primera carga más lenta; separar vendor (`manualChunks`) si crece | — |
 
 ## Limpieza

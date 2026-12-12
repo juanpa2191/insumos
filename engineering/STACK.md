@@ -38,6 +38,7 @@ Código, tablas, rutas y nombres técnicos **en inglés**; todo lo que ve el usu
 | Tareas programadas | `node-cron` 4 (`src/cron/index.js`) |
 | Notificaciones push | `web-push` 4 (ESM; `common/services/push.service.js`) |
 | Reportes | `exceljs` 4, `pdfkit` 0.21 (`common/services/export.service.js`, DEC-027) |
+| Lectura de facturas por foto | `onnxruntime-node` 1.31.1 y `sharp` 0.35.6, versiones exactas; modelos PaddleOCR en `purchasing/purchases/invoiceReader/models/`, en un proceso aparte (`ocrRunner.js`, una foto a la vez, 120 s, se cierra tras 10 min sin uso). La imagen Docker borra los binarios de Windows y macOS (DEC-044) |
 | Fechas | `Date` nativo en UTC; `dayjs` *(al agregar)* |
 | Ids | `crypto.randomUUID` de Node; `uuid` 11 instalado |
 | Tests | `jest` 29 (ESM con `--experimental-vm-modules`), `supertest` opcional *(al agregar)* |

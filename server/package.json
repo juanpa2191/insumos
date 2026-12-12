@@ -51,7 +51,9 @@
     "mariadb": "^3.5.5",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.3",
+    "onnxruntime-node": "1.31.1",
     "pdfkit": "^0.21.0",
+    "sharp": "0.35.6",
     "socket.io": "^4.8.4",
     "uuid": "^11.1.1",
     "web-push": "^4.0.0",
@@ -72,6 +74,7 @@
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
-    "prisma@7.10.1": true
+    "prisma@7.10.1": true,
+    "onnxruntime-node@1.31.1": false
   }
 }

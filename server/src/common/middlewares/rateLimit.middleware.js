@@ -11,6 +11,16 @@ export const apiRateLimit = rateLimit({
   handler: limited("Demasiadas peticiones. Espera unos minutos."),
 });
 
+// Lector de facturas (DESGLOSE_LECTURA_FOTO): 30 lecturas cada 15 minutos por usuario (ya autenticado).
+export const invoiceReadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => `user:${req.user?.useId}`,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: limited("Demasiadas lecturas de facturas. Espera unos minutos."),
+});
+
 // 10 fallos cada 15 minutos por IP en /api/auth/*; los aciertos no cuentan.
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,

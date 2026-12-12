@@ -54,6 +54,7 @@ export default function PurchaseLinesPreview({ purId }) {
             <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
               <Typography variant="caption" color="text.secondary">
                 {line.quantity} × {fMoneyText(line.unitCost)}
+                {line.discountPercent !== '0.00' && ` − ${fPercentText(line.discountPercent)}`}
                 {line.vatRate !== '0.00' && ` + IVA ${fPercentText(line.vatRate)}`}
               </Typography>
               <Typography variant="body2">{fMoneyText(line.total)}</Typography>
@@ -86,6 +87,7 @@ export default function PurchaseLinesPreview({ purId }) {
           <TableCell>Producto</TableCell>
           <TableCell align="right">Cantidad</TableCell>
           <TableCell align="right">Costo sin IVA</TableCell>
+          <TableCell align="right">Dcto.</TableCell>
           <TableCell align="right">IVA</TableCell>
           <TableCell>Lote</TableCell>
           <TableCell>Vencimiento</TableCell>
@@ -105,6 +107,7 @@ export default function PurchaseLinesPreview({ purId }) {
             </TableCell>
             <TableCell align="right">{line.quantity}</TableCell>
             <TableCell align="right">{fMoneyText(line.unitCost)}</TableCell>
+            <TableCell align="right">{line.discountPercent === '0.00' ? '—' : fPercentText(line.discountPercent)}</TableCell>
             <TableCell align="right">{fPercentText(line.vatRate)}</TableCell>
             <TableCell>{line.lotNumber || '—'}</TableCell>
             <TableCell>{line.expiryDate ? fDateOnly(line.expiryDate) : '—'}</TableCell>

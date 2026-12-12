@@ -3,7 +3,18 @@
 // (WORKFLOW_STANDARD, STATE_MACHINE). Nada fuera de TRANSITIONS cambia pur_state.
 import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
 import { productTypeById } from "../../../common/constants/productTypes.constants.js";
-import { isProfitPercentInRange, isRateInRange, lineAmounts, moneyText, percentText, sumMoney, toMoney, toPercent } from "../../../common/utils/money.utils.js";
+import {
+  discountedLineAmounts,
+  isDiscountPercentInRange,
+  isProfitPercentInRange,
+  isRateInRange,
+  moneyText,
+  percentText,
+  sumMoney,
+  toMoney,
+  toPercent,
+  toPesos,
+} from "../../../common/utils/money.utils.js";
 import { httpError } from "../../../common/utils/httpError.utils.js";
 import { assertSinglePricePerProduct, hasValue, PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 
@@ -39,7 +50,8 @@ export const MESSAGES = Object.freeze({
   deleted: "Borrador eliminado.",
   duplicateInvoice: "Esa factura de ese proveedor ya está registrada.",
   supplierUnavailable: "El proveedor seleccionado no está disponible. Elige otro.",
-  futureInvoiceDate: "La fecha de la factura no puede ser futura.",
+  futureInvoiceDate: "La fecha de pago no puede ser futura.",
+  purchaseDiscountRange: "El descuento de la compra debe ser menor que 100 %.",
   noLines: "La compra no tiene productos.",
   tooManyLines: `Una compra admite hasta ${MAX_LINES} líneas.`,
   changedWhileLocking: "La compra cambió mientras se procesaba. Intenta de nuevo.",
@@ -101,15 +113,48 @@ export const toDateValue = (text) => (text ? new Date(`${text}T00:00:00.000Z`) :
 /** Date de una columna DATE → "AAAA-MM-DD". */
 export const dateText = (value) => (value ? value.toISOString().slice(0, 10) : null);
 
-/** Encabezado normalizado. La fecha de la factura no puede ser futura. */
+/** Porcentaje de descuento enviado: vacío = 0. */
+const discountOf = (value) => (hasValue(value) ? String(value) : "0");
+
+/**
+ * Encabezado normalizado. pur_invoice_date es la fecha de pago (DESGLOSE_DESCUENTO_FECHA_PAGO): no
+ * puede ser futura. El descuento de la compra va de 0 a menos de 100 %.
+ */
 export const resolveHeader = (input, now = new Date()) => {
   if (input.invoiceDate > todayText(now)) throw badRequest(MESSAGES.futureInvoiceDate);
+  const discountPercent = discountOf(input.discountPercent);
+  if (!isDiscountPercentInRange(discountPercent)) throw badRequest(MESSAGES.purchaseDiscountRange);
   return {
     sup_id: input.supId,
     pur_invoice_number: input.invoiceNumber,
     pur_invoice_date: toDateValue(input.invoiceDate),
+    pur_discount_percent: toPercent(discountPercent),
     pur_notes: input.notes || null,
   };
+};
+
+/**
+ * Importes de las líneas con los dos descuentos (DESGLOSE_DESCUENTO_FECHA_PAGO, "Decisiones"): el del
+ * producto baja la base del IVA; el de la compra se aplica a cada producto (su subtotal × %), redondeado a
+ * pesos enteros y sin pasar del subtotal, y no baja el IVA. El de toda la compra es la suma de los de cada producto
+ * (FRE 72397: 14.537,60 → 14.538 y 3.262 → 17.800). Costo neto = (subtotal − descuento de la compra de la línea)
+ * / cantidad. Una cantidad 0 (vista previa) deja el costo neto vacío.
+ * @param {{ quantity: number, unitCost: string, discountPercent?: string, vatRate?: string }[]} lines
+ */
+const amountsOf = (lines, purchaseDiscountPercent) => {
+  const percent = toPercent(discountOf(purchaseDiscountPercent));
+  return lines.map((line) => {
+    const row = discountedLineAmounts(line.quantity, line.unitCost, discountOf(line.discountPercent), line.vatRate ?? "0");
+    const rounded = toPesos(row.subtotal.times(percent).dividedBy(100));
+    const purchaseDiscount = rounded.greaterThan(row.subtotal) ? row.subtotal : rounded;
+    const quantity = line.quantity;
+    return {
+      ...row,
+      purchaseDiscount,
+      total: row.subtotal.minus(purchaseDiscount).plus(row.vat),
+      netUnitCost: quantity > 0 ? toMoney(row.subtotal.minus(purchaseDiscount).dividedBy(quantity)) : null,
+    };
+  });
 };
 
 const productLabel = (product) => product.prd_code;
@@ -149,12 +194,17 @@ export const lineIdentity = (line, product) => {
  * Normaliza las líneas contra los productos (leídos bajo bloqueo) y calcula los importes.
  * @param {object[]} lines    Líneas del body, ya validadas en forma.
  * @param {Map} productsById  prd_id → { prd_id, prd_code, prd_name, pty_id, prd_tracks_lot, prd_tracks_expiry, bra_id, lab_id, prd_sanitary_registration }
- * @returns {{ lines: {data: object, serials: string[]}[], totals: {pur_subtotal, pur_vat, pur_total} }}
+ * @param {Decimal|string} purchaseDiscountPercent  pur_discount_percent del encabezado ya resuelto.
+ * @returns {{ lines: {data: object, serials: string[]}[], totals: {pur_subtotal, pur_discount, pur_vat, pur_total} }}
  */
-export const resolveLines = (lines, productsById) => {
+export const resolveLines = (lines, productsById, purchaseDiscountPercent = "0") => {
   const list = lines ?? [];
   if (list.length > MAX_LINES) throw badRequest(MESSAGES.tooManyLines);
   const seenSerials = new Set();
+  for (const line of list) {
+    if (!isDiscountPercentInRange(discountOf(line.discountPercent))) throw badRequest(`El descuento de ${productLabel(productsById.get(line.prdId))} debe ser menor que 100 %.`);
+  }
+  const amounts = amountsOf(list, purchaseDiscountPercent);
 
   const resolved = list.map((line, index) => {
     const product = productsById.get(line.prdId);
@@ -171,7 +221,7 @@ export const resolveLines = (lines, productsById) => {
       seenSerials.add(key);
     }
 
-    const { subtotal, vat, total } = lineAmounts(line.quantity, line.unitCost, line.vatRate ?? "0");
+    const { discount, subtotal, vat, purchaseDiscount, total, netUnitCost } = amounts[index];
     const { newSalePrice, newProfitPercent } = resolveNewPrice(line, product);
     return {
       serials,
@@ -180,10 +230,14 @@ export const resolveLines = (lines, productsById) => {
         prd_id: product.prd_id,
         pul_quantity: line.quantity,
         pul_unit_cost: toMoney(line.unitCost),
+        pul_discount_percent: toPercent(discountOf(line.discountPercent)),
+        pul_discount: discount,
         pul_vat_rate: toPercent(line.vatRate ?? "0"),
         pul_subtotal: subtotal,
+        pul_purchase_discount: purchaseDiscount,
         pul_vat: vat,
         pul_total: total,
+        pul_net_unit_cost: netUnitCost,
         pul_lot_number: product.prd_tracks_lot ? line.lotNumber || null : null,
         pul_expiry_date: product.prd_tracks_expiry ? toDateValue(line.expiryDate || null) : null,
         ...lineIdentity(line, product),
@@ -204,17 +258,32 @@ export const resolveLines = (lines, productsById) => {
 
 /**
  * Importes de líneas sin guardar (vista previa mientras se digita): la misma regla de redondeo que al
- * guardar (DEC-024: el cliente no calcula importes). Devuelve texto.
+ * guardar (DEC-024: el cliente no calcula importes). Un porcentaje fuera de rango cuenta como 0 (el
+ * guardado lo rechaza). Devuelve texto.
  */
-export const previewAmounts = (lines) => {
-  const rows = (lines ?? []).map((line) => {
-    const { subtotal, vat, total } = lineAmounts(line.quantity, line.unitCost, line.vatRate ?? "0");
-    return { pul_subtotal: subtotal, pul_vat: vat, pul_total: total };
-  });
+export const previewAmounts = (lines, discountPercent = "0") => {
+  const inRange = (value) => (isDiscountPercentInRange(discountOf(value)) ? discountOf(value) : "0");
+  const list = (lines ?? []).map((line) => ({ ...line, discountPercent: inRange(line.discountPercent) }));
+  const rows = amountsOf(list, inRange(discountPercent)).map((a) => ({
+    pul_discount: a.discount,
+    pul_subtotal: a.subtotal,
+    pul_purchase_discount: a.purchaseDiscount,
+    pul_vat: a.vat,
+    pul_total: a.total,
+    netUnitCost: a.netUnitCost,
+  }));
   const totals = totalsOf(rows);
   return {
-    lines: rows.map((r) => ({ subtotal: moneyText(r.pul_subtotal), vat: moneyText(r.pul_vat), total: moneyText(r.pul_total) })),
+    lines: rows.map((r) => ({
+      discount: moneyText(r.pul_discount),
+      subtotal: moneyText(r.pul_subtotal),
+      purchaseDiscount: moneyText(r.pul_purchase_discount),
+      vat: moneyText(r.pul_vat),
+      total: moneyText(r.pul_total),
+      netUnitCost: moneyText(r.netUnitCost),
+    })),
     subtotal: moneyText(totals.pur_subtotal),
+    discount: moneyText(totals.pur_discount),
     vat: moneyText(totals.pur_vat),
     total: moneyText(totals.pur_total),
   };
@@ -223,6 +292,7 @@ export const previewAmounts = (lines) => {
 /** Totales de la compra: suma de las líneas ya redondeadas (INV-I5). */
 export const totalsOf = (lineRows) => ({
   pur_subtotal: sumMoney(lineRows.map((l) => l.pul_subtotal)),
+  pur_discount: sumMoney(lineRows.map((l) => l.pul_purchase_discount ?? 0)),
   pur_vat: sumMoney(lineRows.map((l) => l.pul_vat)),
   pur_total: sumMoney(lineRows.map((l) => l.pul_total)),
 });
@@ -244,12 +314,13 @@ export const assertReadyToConfirm = (lineRows, productsById) => {
   }
 };
 
-/** Texto de las líneas para la bitácora: "1. 35 × 10 @ 1200.00 IVA 0.00% lote L1 vence 2027-01-31 [S1, S2]" unidas con " | ". */
+/** Texto de las líneas para la bitácora: "1. 35 × 10 @ 1200.00 IVA 0.00% [dcto 5.00%] lote L1 vence 2027-01-31 [S1, S2]" unidas con " | ". */
 export const linesText = (lineRows, productsById) =>
   lineRows
     .map((line) => {
       const code = productsById.get(line.prd_id)?.prd_code ?? `#${line.prd_id}`;
       const parts = [`${line.pul_order}. ${code} × ${line.pul_quantity} @ ${moneyText(line.pul_unit_cost)} IVA ${percentText(line.pul_vat_rate)}%`];
+      if (line.pul_discount_percent && !toPercent(line.pul_discount_percent).isZero()) parts.push(`dcto ${percentText(line.pul_discount_percent)}%`);
       if (line.pul_lot_number) parts.push(`lote ${line.pul_lot_number}`);
       if (line.pul_expiry_date) parts.push(`vence ${dateText(line.pul_expiry_date)}`);
       if (line.bra_id) parts.push(`marca #${line.bra_id}`);

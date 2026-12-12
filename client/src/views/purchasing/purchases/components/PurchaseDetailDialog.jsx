@@ -142,7 +142,7 @@ const PurchaseDetailDialog = forwardRef(function PurchaseDetailDialog({ onChange
                 <Info label="Factura">{purchase.invoiceNumber}</Info>
               </Grid>
               <Grid size={{ xs: 6, sm: 3 }}>
-                <Info label="Fecha">{fDateOnly(purchase.invoiceDate)}</Info>
+                <Info label="Fecha de pago">{fDateOnly(purchase.invoiceDate)}</Info>
               </Grid>
               {purchase.notes && (
                 <Grid size={{ xs: 12 }}>
@@ -164,6 +164,11 @@ const PurchaseDetailDialog = forwardRef(function PurchaseDetailDialog({ onChange
                       <Typography variant="body2">
                         {line.quantity} × {fMoneyText(line.unitCost)}
                       </Typography>
+                      {line.discountPercent !== '0.00' && (
+                        <Typography variant="body2" color="text.secondary">
+                          Dcto. {fPercentText(line.discountPercent)} (−{fMoneyText(line.discount)})
+                        </Typography>
+                      )}
                       <Typography variant="body2" color="text.secondary">
                         IVA {fPercentText(line.vatRate)}
                       </Typography>
@@ -191,7 +196,9 @@ const PurchaseDetailDialog = forwardRef(function PurchaseDetailDialog({ onChange
             </Stack>
             <Stack sx={{ alignItems: 'flex-end' }}>
               <Typography variant="body2" color="text.secondary">
-                Subtotal {fMoneyText(purchase.subtotal)} · IVA {fMoneyText(purchase.vat)}
+                Subtotal {fMoneyText(purchase.subtotal)}
+                {purchase.discount !== '0.00' && ` · Dcto. compra ${fPercentText(purchase.discountPercent)} −${fMoneyText(purchase.discount)}`} · IVA{' '}
+                {fMoneyText(purchase.vat)}
               </Typography>
               <Typography variant="h4" component="p">
                 Total {fMoneyText(purchase.total)}

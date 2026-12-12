@@ -22,6 +22,13 @@ const LOT_PATTERN = /^[A-Z0-9][A-Z0-9\-/. ]*$/;
 
 const upper = (chain) => chain.customSanitizer((value) => (typeof value === "string" ? value.toUpperCase() : value));
 const asText = (value) => (typeof value === "number" ? String(value) : value);
+const DISCOUNT_MESSAGE = "El descuento debe ser un número con hasta 2 decimales.";
+// Descuento de la compra o de la línea (DESGLOSE_DESCUENTO_FECHA_PAGO): vacío = 0; el rango lo revisa purchasesTerms.
+const discountRule = (field) =>
+  body(field).optional({ values: "falsy" }).customSanitizer(asText).isString().withMessage(DISCOUNT_MESSAGE).trim().matches(PERCENT_PATTERN).withMessage(DISCOUNT_MESSAGE);
+const SOURCE_MESSAGE = "El origen de la línea no es válido.";
+const UNITS_MESSAGE = "La equivalencia debe ser un entero entre 1 y 100000.";
+const unitsRule = (chain) => chain.isInt({ min: 1, max: 100_000 }).withMessage(UNITS_MESSAGE).toInt();
 const isoDate = (chain, message) => chain.isString().withMessage(message).trim().matches(DATE_PATTERN).withMessage(message).isISO8601({ strict: true }).withMessage(message);
 
 const listFilters = () => [
@@ -42,6 +49,8 @@ export const getPurchaseSchema = [requiredId(query, "purId", "La compra")];
 
 export const getProductLotsSchema = [requiredId(query, "prdId", "El producto")];
 
+export const getSupplierInvoicePrefixesSchema = [requiredId(query, "supId", "El proveedor")];
+
 export const getSupplierProductCostSchema = [requiredId(query, "supId", "El proveedor"), requiredId(query, "prdId", "El producto")];
 
 export const savePurchaseSchema = [
@@ -58,14 +67,19 @@ export const savePurchaseSchema = [
       .withMessage("El número de factura admite hasta 40 caracteres.")
   )
     .matches(INVOICE_PATTERN)
-    .withMessage("El número de factura admite letras, números y - / . (por ejemplo FV-001)."),
-  isoDate(body("invoiceDate"), "La fecha de la factura es requerida."),
+    .withMessage("El número de factura admite letras, números y - / . (por ejemplo FV-001).")
+    .matches(/\d/)
+    .withMessage("Escribe el número de la factura, no solo la sigla."),
+  // pur_invoice_date es la fecha de pago (DESGLOSE_DESCUENTO_FECHA_PAGO).
+  isoDate(body("invoiceDate"), "La fecha de pago es requerida."),
+  discountRule("discountPercent"),
   optionalText("notes", "Las observaciones", 500),
   body("lines").isArray({ max: MAX_LINES }).withMessage(`Las líneas deben ser una lista de hasta ${MAX_LINES}.`),
   requiredId(body, "lines.*.prdId", "El producto de la línea"),
   body("lines.*.quantity").isInt({ min: 1, max: 1_000_000 }).withMessage("La cantidad debe ser un entero mayor que 0.").toInt(),
   body("lines.*.unitCost").customSanitizer(asText).isString().withMessage("El costo unitario es requerido.").trim().matches(MONEY_PATTERN).withMessage("El costo unitario debe ser un número positivo con hasta 2 decimales, sin separador de miles."),
   body("lines.*.vatRate").optional({ values: "null" }).customSanitizer(asText).isString().trim().matches(PERCENT_PATTERN).withMessage("La tarifa de IVA debe ser un número con hasta 2 decimales."),
+  discountRule("lines.*.discountPercent"),
   optionalMoneyRule("lines.*.newSalePrice", "El precio de venta nuevo"),
   optionalProfitPercentRule("lines.*.newProfitPercent"),
   upper(body("lines.*.lotNumber").optional({ values: "falsy" }).isString().trim().isLength({ max: 40 }).withMessage("El lote admite hasta 40 caracteres."))
@@ -77,6 +91,12 @@ export const savePurchaseSchema = [
   body("lines.*.braId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("La marca de la línea no es válida.").toInt(),
   body("lines.*.labId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("El laboratorio de la línea no es válido.").toInt(),
   upper(optionalText("lines.*.sanitaryRegistration", "El registro sanitario", 100)),
+  // Origen de la línea leída de la factura, para la memoria del proveedor (DESGLOSE_LECTURA_FOTO, tarea 5).
+  body("lines.*.source").optional({ values: "null" }).isObject().withMessage("El origen de la línea no es válido."),
+  body("lines.*.source.key").optional().isString().withMessage(SOURCE_MESSAGE).trim().isLength({ min: 3, max: 160 }).withMessage(SOURCE_MESSAGE).matches(/^D:/).withMessage(SOURCE_MESSAGE),
+  body("lines.*.source.description").optional().isString().withMessage(SOURCE_MESSAGE).trim().isLength({ min: 1, max: 300 }).withMessage(SOURCE_MESSAGE),
+  unitsRule(body("lines.*.source.invoiceUnits").optional()),
+  unitsRule(body("lines.*.source.productUnits").optional()),
   body("lines.*.serials").optional({ values: "null" }).isArray({ max: MAX_SERIALS_PER_LINE }).withMessage(`Hasta ${MAX_SERIALS_PER_LINE} seriales por línea.`),
   upper(body("lines.*.serials.*").isString().trim().notEmpty().withMessage("Serial vacío.").isLength({ max: 60 }).withMessage("El serial admite hasta 60 caracteres.")),
   idempotencyKeyRule((req) => isNewRecord(req.body.purId)),
@@ -88,6 +108,21 @@ export const calculatePurchaseSchema = [
   body("lines.*.quantity").isInt({ min: 0, max: 1_000_000 }).withMessage("La cantidad debe ser un entero.").toInt(),
   body("lines.*.unitCost").customSanitizer(asText).isString().trim().matches(MONEY_PATTERN).withMessage("Costo inválido."),
   body("lines.*.vatRate").optional({ values: "null" }).customSanitizer(asText).isString().trim().matches(PERCENT_PATTERN).withMessage("Tarifa inválida."),
+  discountRule("lines.*.discountPercent"),
+  discountRule("discountPercent"),
+];
+
+// Lector de facturas (DESGLOSE_LECTURA_FOTO): la foto va en el cuerpo, en binario (la valida el service por
+// su firma); aquí solo el proveedor ya elegido, si lo hay.
+export const readInvoiceFileSchema = [query("supId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("El proveedor no es válido.").toInt()];
+
+export const readInvoicePhotoSchema = [query("supId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("El proveedor no es válido.").toInt()];
+
+export const convertInvoiceUnitsSchema = [
+  body("quantity").isInt({ min: 1, max: 1_000_000 }).withMessage("La cantidad debe ser un entero mayor que 0.").toInt(),
+  body("unitCost").optional({ values: "null" }).customSanitizer(asText).isString().withMessage("El valor unitario no es válido.").trim().matches(MONEY_PATTERN).withMessage("El valor unitario debe ser un número con hasta 2 decimales."),
+  unitsRule(body("invoiceUnits")),
+  unitsRule(body("productUnits")),
 ];
 
 export const deletePurchaseSchema = [requiredId(body, "purId", "La compra")];

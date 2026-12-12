@@ -15,6 +15,8 @@ const ALLOWED = {
   // "ruta/relativa/a/src.js": "motivo: por qué ese Number o Math no es dinero (por ejemplo, un indicador de días)",
   "common/utils/pagination.utils.js": "`total` es un conteo de filas y `totalPages` un número de páginas: no son dinero (DEC-013)",
   "bootstrap/dbProvision.js": "`total` es un COUNT(*) de tablas de information_schema: no es dinero (DEC-037)",
+  "modules/purchasing/purchases/invoiceReader/invoiceParse.js":
+    "cuentas de control sobre los números leídos en la foto (cantidad × valor contra el total impreso) para reconocer renglones; no son importes del sistema: al guardar, el servidor los recalcula con money.utils (DEC-044)",
 };
 
 const files = (dir) =>

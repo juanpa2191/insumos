@@ -58,9 +58,9 @@ describe("purchasesTerms: estados y transiciones", () => {
 });
 
 describe("purchasesTerms: encabezado, líneas y totales", () => {
-  it("la fecha de la factura no puede ser futura", () => {
+  it("la fecha de pago no puede ser futura", () => {
     const now = new Date("2026-12-01T12:00:00Z");
-    expect(() => resolveHeader({ supId: 1, invoiceNumber: "FV-001", invoiceDate: "2026-12-02" }, now)).toThrow("La fecha de la factura no puede ser futura.");
+    expect(() => resolveHeader({ supId: 1, invoiceNumber: "FV-001", invoiceDate: "2026-12-02" }, now)).toThrow("La fecha de pago no puede ser futura.");
     expect(resolveHeader({ supId: 1, invoiceNumber: "FAV-452135", invoiceDate: "2026-12-01" }, now)).toMatchObject({ pur_invoice_number: "FAV-452135" });
   });
 
@@ -78,13 +78,83 @@ describe("purchasesTerms: encabezado, líneas y totales", () => {
   it("la vista previa usa el mismo redondeo y devuelve texto", () => {
     expect(previewAmounts([{ quantity: 3, unitCost: "1000.50", vatRate: "19" }, { quantity: 1, unitCost: "0.05", vatRate: "19" }])).toEqual({
       lines: [
-        { subtotal: "3001.50", vat: "570.29", total: "3571.79" },
-        { subtotal: "0.05", vat: "0.01", total: "0.06" },
+        { discount: "0.00", subtotal: "3001.50", purchaseDiscount: "0.00", vat: "570.29", total: "3571.79", netUnitCost: "1000.50" },
+        { discount: "0.00", subtotal: "0.05", purchaseDiscount: "0.00", vat: "0.01", total: "0.06", netUnitCost: "0.05" },
       ],
       subtotal: "3001.55",
+      discount: "0.00",
       vat: "570.30",
       total: "3571.85",
     });
+  });
+});
+
+describe("purchasesTerms: descuentos (DESGLOSE_DESCUENTO_FECHA_PAGO)", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  const header = (extra = {}) => ({ supId: 1, invoiceNumber: "FV-1", invoiceDate: "2026-12-01", ...extra });
+
+  it("el descuento de la compra va de 0 a menos de 100; vacío es 0", () => {
+    expect(resolveHeader(header(), now).pur_discount_percent.toFixed(2)).toBe("0.00");
+    expect(resolveHeader(header({ discountPercent: "7" }), now).pur_discount_percent.toFixed(2)).toBe("7.00");
+    expect(() => resolveHeader(header({ discountPercent: "100" }), now)).toThrow("El descuento de la compra debe ser menor que 100 %.");
+  });
+
+  it("el descuento del producto va de 0 a menos de 100", () => {
+    expect(() => resolveLines([line({ discountPercent: "100" })], products(product()))).toThrow("El descuento de 35 debe ser menor que 100 %.");
+  });
+
+  it("el del producto baja el IVA; el de la compra se reparte, no baja el IVA y deja el costo neto", () => {
+    const { lines, totals } = resolveLines(
+      [line({ quantity: 10, unitCost: "1000", discountPercent: "5", vatRate: "19" }), line({ quantity: 1, unitCost: "500", vatRate: "0", lotNumber: "L2" })],
+      products(product()),
+      "10"
+    );
+    const [a, b] = lines.map((l) => l.data);
+    expect(a.pul_discount.toFixed(2)).toBe("500.00");
+    expect(a.pul_subtotal.toFixed(2)).toBe("9500.00");
+    expect(a.pul_vat.toFixed(2)).toBe("1805.00");
+    expect(a.pul_purchase_discount.toFixed(2)).toBe("950.00");
+    expect(a.pul_total.toFixed(2)).toBe("10355.00");
+    expect(a.pul_net_unit_cost.toFixed(2)).toBe("855.00");
+    expect(b.pul_purchase_discount.toFixed(2)).toBe("50.00");
+    expect(b.pul_net_unit_cost.toFixed(2)).toBe("450.00");
+    expect(totals.pur_subtotal.toFixed(2)).toBe("10000.00");
+    expect(totals.pur_discount.toFixed(2)).toBe("1000.00");
+    expect(totals.pur_vat.toFixed(2)).toBe("1805.00");
+    expect(totals.pur_total.toFixed(2)).toBe("10805.00");
+  });
+
+  it("FRE 72397: 254.280 − 7 % (redondeado a pesos) + IVA = 245.334", () => {
+    const { totals } = resolveLines(
+      [line({ quantity: 1, unitCost: "207680", vatRate: "0" }), line({ quantity: 1, unitCost: "46600", vatRate: "19", lotNumber: "L2" })],
+      products(product()),
+      "7"
+    );
+    expect(totals.pur_subtotal.toFixed(2)).toBe("254280.00");
+    expect(totals.pur_discount.toFixed(2)).toBe("17800.00");
+    expect(totals.pur_vat.toFixed(2)).toBe("8854.00");
+    expect(totals.pur_total.toFixed(2)).toBe("245334.00");
+  });
+
+  it("el descuento de la compra va por producto, en pesos, y el total es su suma (INV-I5)", () => {
+    const { lines, totals } = resolveLines(
+      [line({ quantity: 1, unitCost: "207680", vatRate: "0" }), line({ quantity: 1, unitCost: "46600", vatRate: "19", lotNumber: "L2" })],
+      products(product()),
+      "7"
+    );
+    expect(lines.map((l) => l.data.pul_purchase_discount.toFixed(2))).toEqual(["14538.00", "3262.00"]);
+    expect(totals.pur_discount.toFixed(2)).toBe("17800.00");
+  });
+
+  it("el descuento de la compra de una línea no pasa de su subtotal", () => {
+    const { lines } = resolveLines([line({ quantity: 1, unitCost: "0.60", vatRate: "0" })], products(product()), "99");
+    expect(lines[0].data.pul_purchase_discount.toFixed(2)).toBe("0.60");
+    expect(lines[0].data.pul_total.toFixed(2)).toBe("0.00");
+  });
+
+  it("la vista previa toma como 0 un porcentaje fuera de rango", () => {
+    expect(previewAmounts([{ quantity: 2, unitCost: "100", discountPercent: "150" }], "100").total).toBe("200.00");
+    expect(previewAmounts([{ quantity: 0, unitCost: "100" }]).lines[0].netUnitCost).toBeNull();
   });
 
   it("un producto sin lote ni vencimiento los guarda nulos aunque lleguen", () => {

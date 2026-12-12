@@ -44,7 +44,7 @@ import {
   STATES,
 } from "./purchasesTerms.js";
 
-const AUDITED_FIELDS = ["sup_id", "pur_invoice_number", "pur_invoice_date", "pur_notes", "pur_subtotal", "pur_vat", "pur_total", "pur_state", "sta_id", "lines"];
+const AUDITED_FIELDS = ["sup_id", "pur_invoice_number", "pur_invoice_date", "pur_notes", "pur_discount_percent", "pur_subtotal", "pur_discount", "pur_vat", "pur_total", "pur_state", "sta_id", "lines"];
 
 export const PURCHASE_SORT_FIELDS = Object.freeze({
   number: (dir) => [{ pur_id: dir }],
@@ -63,6 +63,8 @@ const LIST_SELECT = Object.freeze({
   pur_invoice_date: true,
   pur_state: true,
   pur_subtotal: true,
+  pur_discount_percent: true,
+  pur_discount: true,
   pur_vat: true,
   pur_total: true,
   pur_notes: true,
@@ -113,6 +115,9 @@ const toDto = (row) => ({
   state: row.pur_state,
   stateName: STATE_NAMES[row.pur_state],
   subtotal: moneyText(row.pur_subtotal),
+  // Descuento de la compra (DESGLOSE_DESCUENTO_FECHA_PAGO): no baja el IVA.
+  discountPercent: percentText(row.pur_discount_percent),
+  discount: moneyText(row.pur_discount),
   vat: moneyText(row.pur_vat),
   total: moneyText(row.pur_total),
   notes: row.pur_notes,
@@ -136,10 +141,14 @@ const lineDto = (line) => {
     usesSerial: Boolean(type?.usesSerial),
     quantity: line.pul_quantity,
     unitCost: moneyText(line.pul_unit_cost),
+    discountPercent: percentText(line.pul_discount_percent),
+    discount: moneyText(line.pul_discount),
     vatRate: percentText(line.pul_vat_rate),
     subtotal: moneyText(line.pul_subtotal),
+    purchaseDiscount: moneyText(line.pul_purchase_discount),
     vat: moneyText(line.pul_vat),
     total: moneyText(line.pul_total),
+    netUnitCost: moneyText(line.pul_net_unit_cost),
     lotNumber: line.pul_lot_number,
     expiryDate: dateText(line.pul_expiry_date),
     // Marca, laboratorio y registro que pasan al lote (DESGLOSE_LOTE_MARCA_REGISTRO).
@@ -236,9 +245,10 @@ const EXPORT_COLUMNS = Object.freeze([
   { header: "Proveedor", key: "supplierName", width: 30, wrap: true },
   { header: "Documento", key: "supplierDocument", width: 15 },
   { header: "Factura", key: "invoiceNumber", width: 14 },
-  { header: "Fecha factura", key: "invoiceDate", width: 12 },
+  { header: "Fecha de pago", key: "invoiceDate", width: 12 },
   { header: "Líneas", key: "lineCount", width: 7 },
   { header: "Subtotal", key: "subtotal", width: 14, type: "money" },
+  { header: "Descuento", key: "discount", width: 13, type: "money" },
   { header: "IVA", key: "vat", width: 12, type: "money" },
   { header: "Total", key: "total", width: 14, type: "money" },
   { header: "Observaciones", key: "notes", width: 30, wrap: true },
@@ -250,15 +260,19 @@ const EXPORT_DETAIL_COLUMNS = Object.freeze([
   { header: "Estado", key: "stateName", width: 13 },
   { header: "Proveedor", key: "supplierName", width: 18, wrap: true },
   { header: "Factura", key: "invoiceNumber", width: 11 },
-  { header: "Fecha factura", key: "invoiceDate", width: 13 },
+  { header: "Fecha de pago", key: "invoiceDate", width: 13 },
   { header: "Código", key: "productCode", width: 9 },
   { header: "Producto", key: "productName", width: 30, wrap: true },
   { header: "Cantidad", key: "quantity", width: 11, type: "number" },
   { header: "Costo unitario sin IVA", key: "unitCost", width: 17, type: "money" },
+  { header: "% dcto.", key: "discountPercent", width: 8, type: "percent" },
+  { header: "Descuento", key: "discount", width: 13, type: "money" },
   { header: "IVA %", key: "vatRate", width: 7, type: "percent" },
   { header: "Subtotal", key: "subtotal", width: 17, type: "money" },
+  { header: "Dcto. compra", key: "purchaseDiscount", width: 13, type: "money" },
   { header: "IVA", key: "vat", width: 14, type: "money" },
   { header: "Total", key: "total", width: 17, type: "money" },
+  { header: "Costo neto", key: "netUnitCost", width: 14, type: "money" },
   { header: "Lote", key: "lotNumber", width: 14 },
   { header: "Vencimiento", key: "expiryDate", width: 15 },
   { header: "Marca", key: "brandName", width: 16, wrap: true },
@@ -272,10 +286,14 @@ const EXPORT_LINE_SELECT = Object.freeze({
   pul_order: true,
   pul_quantity: true,
   pul_unit_cost: true,
+  pul_discount_percent: true,
+  pul_discount: true,
   pul_vat_rate: true,
   pul_subtotal: true,
+  pul_purchase_discount: true,
   pul_vat: true,
   pul_total: true,
+  pul_net_unit_cost: true,
   pul_lot_number: true,
   pul_expiry_date: true,
   pul_sanitary_registration: true,
@@ -305,10 +323,14 @@ const exportDetailRows = async (purchases) => {
       productName: line.tbl_products.prd_name,
       quantity: line.pul_quantity,
       unitCost: moneyText(line.pul_unit_cost),
+      discountPercent: percentText(line.pul_discount_percent),
+      discount: moneyText(line.pul_discount),
       vatRate: percentText(line.pul_vat_rate),
       subtotal: moneyText(line.pul_subtotal),
+      purchaseDiscount: moneyText(line.pul_purchase_discount),
       vat: moneyText(line.pul_vat),
       total: moneyText(line.pul_total),
+      netUnitCost: moneyText(line.pul_net_unit_cost),
       lotNumber: line.pul_lot_number,
       expiryDate: dateText(line.pul_expiry_date),
       brandName: line.tbl_brands?.bra_name ?? null,
@@ -326,8 +348,8 @@ const describeFilters = async ({ number, invoiceNumber, supId, prdId, dateFrom, 
     ["Factura", invoiceNumber],
     ["Proveedor", supplier?.sup_business_name],
     ["Producto", product ? `${product.prd_code} · ${product.prd_name}` : null],
-    ["Desde", dateFrom],
-    ["Hasta", dateTo],
+    ["Pago desde", dateFrom],
+    ["Pago hasta", dateTo],
     ["Estado", state ? STATE_NAMES[state] : null],
   ];
   return entries.filter(([, value]) => value).map(([label, value]) => ({ label, value: String(value) }));
@@ -349,8 +371,8 @@ export const getPurchase = async (purId) => {
 };
 
 /**
- * Costo e IVA que se proponen para una línea: el último con ese proveedor; si no hay, el IVA del
- * producto (o 0) y sin costo.
+ * Costo, descuento e IVA que se proponen para una línea: los últimos con ese proveedor (el costo, antes
+ * de descuentos); si no hay, el IVA del producto (o 0), sin costo y sin descuento.
  */
 export const getSupplierProductCost = async ({ supId, prdId }) => {
   const [last, product] = await Promise.all([
@@ -358,9 +380,46 @@ export const getSupplierProductCost = async ({ supId, prdId }) => {
     prisma.tbl_products.findUnique({ where: { prd_id: prdId }, select: { prd_vat_rate: true } }),
   ]);
   if (last) {
-    return { unitCost: moneyText(last.spr_last_unit_cost), vatRate: percentText(last.spr_last_vat_rate), lastInvoiceDate: dateText(last.spr_last_invoice_date), source: "SUPPLIER" };
+    return {
+      unitCost: moneyText(last.spr_last_unit_cost),
+      discountPercent: percentText(last.spr_last_discount_percent),
+      vatRate: percentText(last.spr_last_vat_rate),
+      lastInvoiceDate: dateText(last.spr_last_invoice_date),
+      source: "SUPPLIER",
+    };
   }
-  return { unitCost: null, vatRate: percentText(product?.prd_vat_rate ?? "0"), lastInvoiceDate: null, source: product?.prd_vat_rate ? "PRODUCT" : "NONE" };
+  return { unitCost: null, discountPercent: "0.00", vatRate: percentText(product?.prd_vat_rate ?? "0"), lastInvoiceDate: null, source: product?.prd_vat_rate ? "PRODUCT" : "NONE" };
+};
+
+const PREFIX_HISTORY = 50;
+const PREFIXES_SHOWN = 4;
+// Sigla del número de factura: las letras del principio, antes del número ("FEVM-746-090" → FEVM).
+const PREFIX = /^([A-Z]{1,10})[-\s./]?(?=\d)/;
+
+/**
+ * Siglas de las facturas de un proveedor, de la más reciente a la más antigua, sacadas de sus últimas
+ * compras (no se guardan aparte: cambian cuando el proveedor cambia de numeración). Pura.
+ * @param {string[]} numbers números de factura, el más reciente primero
+ * @returns {{ prefix: string, count: number }[]}
+ */
+export const invoicePrefixes = (numbers) => {
+  const found = new Map();
+  for (const number of numbers) {
+    const prefix = PREFIX.exec(String(number ?? "").toUpperCase())?.[1];
+    if (prefix) found.set(prefix, (found.get(prefix) ?? 0) + 1);
+  }
+  return [...found].slice(0, PREFIXES_SHOWN).map(([prefix, count]) => ({ prefix, count }));
+};
+
+/** Siglas que usó el proveedor en sus últimas compras, para proponer el comienzo del número de factura. */
+export const getSupplierInvoicePrefixes = async ({ supId }) => {
+  const rows = await prisma.tbl_purchases.findMany({
+    where: { sup_id: supId },
+    select: { pur_invoice_number: true },
+    orderBy: { pur_id: "desc" },
+    take: PREFIX_HISTORY,
+  });
+  return invoicePrefixes(rows.map((r) => r.pur_invoice_number));
 };
 
 const PRODUCT_LOTS_LIMIT = 20;
@@ -422,7 +481,7 @@ export const getProductLots = async ({ prdId }) => {
 };
 
 /** Vista previa de importes mientras se digita la compra (mismo redondeo que al guardar). */
-export const calculatePurchase = ({ lines }) => previewAmounts(lines);
+export const calculatePurchase = ({ lines, discountPercent }) => previewAmounts(lines, discountPercent);
 
 /** Motivos de anulación (selector, solo sesión). */
 export const getCancelReasons = () =>
@@ -503,7 +562,9 @@ const createLines = async (tx, purId, lines) => {
 const auditView = (header, totals, lineRows, productsById) => ({
   ...header,
   pur_invoice_date: dateText(header.pur_invoice_date),
+  pur_discount_percent: percentText(header.pur_discount_percent ?? 0),
   pur_subtotal: moneyText(totals.pur_subtotal),
+  pur_discount: moneyText(totals.pur_discount ?? 0),
   pur_vat: moneyText(totals.pur_vat),
   pur_total: moneyText(totals.pur_total),
   lines: linesText(lineRows, productsById),
@@ -534,6 +595,28 @@ const keepStoredPrices = (inputLines, storedLines) => {
 };
 
 /** Crea (purId 0 o ausente) o edita un borrador. Las líneas se reemplazan enteras. */
+/**
+ * Memoria del lector de facturas (DESGLOSE_LECTURA_FOTO, tarea 5): cómo llama el proveedor a cada producto
+ * y su equivalencia de unidades. Se aprende al guardar la compra revisada, dentro de su transacción y con
+ * PROVEEDOR y PRODUCTO ya bloqueados; la última corrección reemplaza la anterior. Solo las líneas que
+ * vienen de la factura traen `source`.
+ */
+const learnAliases = async (tx, supId, lines, ctx) => {
+  const latest = new Map();
+  for (const line of lines) {
+    const source = line.source;
+    if (source?.key && source.description) latest.set(source.key, { prdId: line.prdId, source });
+  }
+  for (const [key, { prdId, source }] of latest) {
+    const values = { prd_id: prdId, spa_description: source.description, spa_invoice_units: source.invoiceUnits ?? 1, spa_product_units: source.productUnits ?? 1, spa_update_by: ctx.useId };
+    await tx.tbl_supplier_product_aliases.upsert({
+      where: { sup_id_spa_key: { sup_id: supId, spa_key: key } },
+      create: { sup_id: supId, spa_key: key, ...values, spa_create_by: ctx.useId },
+      update: values,
+    });
+  }
+};
+
 export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, idempotencyKey }) => {
   if (!canEditPrice && linesSetPrices(input.lines)) throw httpError(403, PRICE_MESSAGES.forbidden);
   const header = resolveHeader(input);
@@ -549,7 +632,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
       execute: (idempotencyData) =>
         withLockedTransaction(locks, async (tx) => {
           const productsById = await assertReferences(tx, header, productIds, null);
-          const { lines, totals } = resolveLines(input.lines, productsById);
+          const { lines, totals } = resolveLines(input.lines, productsById, header.pur_discount_percent);
           await assertLineCatalogs(tx, lines, productsById);
           await assertInvoiceAvailable(tx, header, 0);
           const created = await tx.tbl_purchases.create({
@@ -557,6 +640,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
             select: { pur_id: true },
           });
           await createLines(tx, created.pur_id, lines);
+          await learnAliases(tx, header.sup_id, input.lines, ctx);
           const lineRows = lines.map((l) => ({ ...l.data, serials: l.serials }));
           await writeAudit(tx, {
             entity: AUDIT_ENTITIES.PURCHASE,
@@ -581,7 +665,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
       assertStateAllows(before.pur_state, "edit");
       const productsById = await assertReferences(tx, header, productIds, before);
       const inputLines = canEditPrice ? input.lines : keepStoredPrices(input.lines, before.tbl_purchase_lines);
-      const { lines, totals } = resolveLines(inputLines, productsById);
+      const { lines, totals } = resolveLines(inputLines, productsById, header.pur_discount_percent);
       await assertLineCatalogs(tx, lines, productsById);
       await assertInvoiceAvailable(tx, header, purId);
 
@@ -592,6 +676,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
       }
       await tx.tbl_purchases.update({ where: { pur_id: purId }, data: { ...header, ...totals, pur_update_by: ctx.useId } });
       await createLines(tx, purId, lines);
+      await learnAliases(tx, header.sup_id, input.lines, ctx);
 
       const oldProducts = await tx.tbl_products.findMany({ where: { prd_id: { in: before.tbl_purchase_lines.map((l) => l.prd_id) } }, select: PRODUCT_FIELDS });
       const allProducts = new Map([...oldProducts.map((p) => [p.prd_id, p]), ...productsById]);
@@ -659,13 +744,17 @@ const loadLocked = async (tx, purId, targets) => {
 
 const productsOf = async (tx, ids) => new Map((await tx.tbl_products.findMany({ where: { prd_id: { in: ids } }, select: PRODUCT_FIELDS })).map((p) => [p.prd_id, p]));
 
-/** Último costo por proveedor: la línea de mayor orden de cada producto, si la factura no es más vieja que la guardada. */
+/**
+ * Último costo por proveedor: la línea de mayor orden de cada producto, si la fecha de pago no es más vieja
+ * que la guardada. Guarda el costo antes de descuentos y el % de descuento del producto.
+ */
 const updateSupplierCosts = async (tx, purchase, ctx) => {
   const lastLineByProduct = new Map();
   for (const line of purchase.tbl_purchase_lines) lastLineByProduct.set(line.prd_id, line);
   for (const line of lastLineByProduct.values()) {
     const data = {
       spr_last_unit_cost: line.pul_unit_cost,
+      spr_last_discount_percent: line.pul_discount_percent,
       spr_last_vat_rate: line.pul_vat_rate,
       spr_last_invoice_date: purchase.pur_invoice_date,
       pur_id: purchase.pur_id,
@@ -685,7 +774,7 @@ const recalculateSupplierCosts = async (tx, purchase, ctx) => {
     const previous = await tx.tbl_purchase_lines.findFirst({
       where: { prd_id: prdId, tbl_purchases: { sup_id: purchase.sup_id, pur_state: STATES.CONFIRMED, pur_id: { not: purchase.pur_id }, sta_id: { not: DELETED_STATUS } } },
       orderBy: [{ tbl_purchases: { pur_invoice_date: "desc" } }, { pur_id: "desc" }, { pul_order: "desc" }],
-      select: { pul_unit_cost: true, pul_vat_rate: true, pur_id: true, tbl_purchases: { select: { pur_invoice_date: true } } },
+      select: { pul_unit_cost: true, pul_discount_percent: true, pul_vat_rate: true, pur_id: true, tbl_purchases: { select: { pur_invoice_date: true } } },
     });
     if (!previous) {
       await tx.tbl_supplier_products.deleteMany({ where: { spr_id: current.spr_id } });
@@ -695,6 +784,7 @@ const recalculateSupplierCosts = async (tx, purchase, ctx) => {
       where: { spr_id: current.spr_id },
       data: {
         spr_last_unit_cost: previous.pul_unit_cost,
+        spr_last_discount_percent: previous.pul_discount_percent,
         spr_last_vat_rate: previous.pul_vat_rate,
         spr_last_invoice_date: previous.tbl_purchases.pur_invoice_date,
         pur_id: previous.pur_id,
@@ -743,7 +833,7 @@ export const confirmPurchase = async ({ purId, ctx, idempotencyKey }) => {
               purId,
               ctx,
             });
-            await addMovement(tx, { lotId: lot.lot_id, type: MOVEMENT_TYPES.PURCHASE, quantity: line.pul_quantity, unitCost: line.pul_unit_cost, purId, pulId: line.pul_id, ctx });
+            await addMovement(tx, { lotId: lot.lot_id, type: MOVEMENT_TYPES.PURCHASE, quantity: line.pul_quantity, unitCost: line.pul_net_unit_cost, purId, pulId: line.pul_id, ctx });
             const serials = line.tbl_purchase_line_serials.map((s) => s.pls_serial);
             await addSerials(tx, { product, lotId: lot.lot_id, pulId: line.pul_id, serials, ctx });
           }

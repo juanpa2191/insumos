@@ -13,7 +13,7 @@ const line = (purId, date, quantity, cost, prdId = 35) => ({
   prd_id: prdId,
   pur_id: purId,
   pul_quantity: quantity,
-  pul_unit_cost: D(cost),
+  pul_net_unit_cost: D(cost),
   tbl_purchases: { pur_invoice_date: day(date), pur_invoice_number: `FV-${purId}`, tbl_suppliers: { sup_business_name: "PROVEEDOR" } },
 });
 const product = (extra = {}) => ({ prd_id: 35, prd_code: "35", prd_name: "N-ACETILCISTEINA", prd_sale_price: D("48500"), prd_profit_percent: null, sta_id: 1, ...extra });
