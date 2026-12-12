@@ -80,7 +80,7 @@ Fuera de la fase 1 (fase 2): dinero en riesgo por vencimiento, productos sin mov
 | 20 | Sin movimiento | Productos con existencia y ninguna venta despachada en los últimos `days` días (30–365, 90 por defecto), ordenados por el valor detenido. Con permiso 4, cada uno abre sus ventas mes a mes |
 | 21 | Compras por proveedor | Compras confirmadas no eliminadas por fecha de factura; valor sin IVA (`pur_subtotal`), unidades de sus líneas. Detalle: las compras del proveedor, y cada una abre su detalle |
 | 22 | Detalles de un nivel | Inventario, compras y devoluciones abren un solo nivel: el diálogo vive en el estado de la tarjeta, no en la URL |
-| 23 | Periodo y métrica | Pasan al inicio (`DashboardPage`): se muestran si el usuario ve ventas o compras |
+| 23 | Periodo y métrica | Pasan al inicio (`DashboardPage`): se muestran si el usuario ve ventas o compras  — **reemplazada por la 24** (fase 3) |
 
 ## API nueva o ampliada (`/api/app/dashboard`)
 
@@ -100,3 +100,28 @@ Fuera de la fase 1 (fase 2): dinero en riesgo por vencimiento, productos sin mov
 
 - El inventario se arma en memoria sobre los lotes con existencia (como Existencias): crece con el número de lotes vivos. Deuda si pasa de unos miles.
 - Las compras de prueba cargadas (231, "CARGA DE PRUEBA") inflan el ranking de proveedores y el valor del inventario en desarrollo.
+
+# Fase 3: inicio en pestañas (2026-12-11)
+
+Desglose: [`DESGLOSE_TABLERO_TABS`](DESGLOSE_TABLERO_TABS.md).
+
+## Decisiones
+
+| # | Tema | Decisión |
+| --- | --- | --- |
+| 24 | Periodo | Va en la URL del inicio (`?from=&to=`; por defecto, los últimos 12 meses) y se cambia desde un botón del header que solo aparece en `/dashboard`. Sin selector de métrica: todo se mide por valor |
+| 25 | Pestañas | General, Inventario, Clientes y proveedores (`?tab=`). Cada una se ve con algún permiso de lo que contiene; cada tarjeta, con el suyo |
+| 26 | Sin tablas en la vista principal | Solo tarjetas y gráficas. Las listas y tablas aparecen en la ventana de detalle al tocar una tarjeta, una barra o un día. Cada gráfica tiene descripción accesible y "Ver lista" (DESIGN_SYSTEM, "Gráficos") |
+| 27 | Pestaña General | Producto más vendido y cliente que más compra (abren los 10 primeros con su tendencia frente al periodo anterior), ventas netas, margen bruto (con el permiso 106), promedio por venta, ventas despachadas, venta más grande, compras confirmadas, compra más grande, cuentas de cobro emitidas (vigentes, por fecha de emisión; abre la lista en la ventana con `pagination_documents`, cada una con su PDF y su venta) y dos líneas por día: número de ventas y valor. Un día abre el detalle con el paso `day:` |
+| 28 | Pestaña Inventario | El producto más vendido se mide **por unidades** (rotación). Productos sin movimiento: cuenta de 90 días, la ventana deja elegir 30–180 |
+| 29 | Pestaña Clientes y proveedores | Mejor cliente, proveedor al que más se compra, devoluciones, clientes que dejaron de comprar (60 días) y productos que subieron de costo; después las gráficas de ventas por mes, por grupo, compras por proveedor y devoluciones |
+| 30 | Fecha de las compras | Las compras entran al tablero por el **día de confirmación** (`DATE(pur_confirmed_at)`, UTC como el resto, DEC-009), no por `pur_invoice_date`, que desde la migración 0043 es la fecha de pago. Reemplaza la fecha de la decisión 21 |
+
+## API nueva o ampliada (`/api/app/dashboard`)
+
+| Ruta | Permiso | Entrada | Salida |
+| --- | --- | --- | --- |
+| `GET /get_ranking` | 4 | `compare?` (`true`/`false`) | Con `compare=true`, además `previous: { from, to, value, units }`, `variationPercent` y en cada renglón `previous` y `trend` (`up`/`down`/`same`/`new`) |
+| `GET /get_general` | 4 | `from`, `to` | `{ days: [{ date, salesCount, value, units }], largestSale: { salId, number, date, customerName, value } \| null }` |
+| `GET /get_purchases_summary` | 300 | `from`, `to` | `{ purchasesCount, value, largestPurchase: { purId, number, invoiceNumber, supplierName, date, subtotal } \| null }` |
+| `GET /get_billing_summary` | 600 | `from`, `to` | `{ issuedCount }` |

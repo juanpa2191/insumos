@@ -2,9 +2,10 @@
 // (admin.products.editPrice) se decide aquí, desde req.user (SPEC_TABLERO, decisión 4).
 import { PERMISSIONS } from "../../../common/constants/permissions.constants.js";
 import { hasEffectivePermission } from "../../../common/services/effectivePermissions.service.js";
-import { getMonthly, getRanking, getSummary, paginationInactiveCustomers, paginationSales } from "./dashboard.service.js";
+import { getGeneral, getMonthly, getRanking, getSummary, paginationInactiveCustomers, paginationSales } from "./dashboard.service.js";
+import { getBillingSummary } from "./dashboardBilling.service.js";
 import { getInventorySummary, paginationExpiryLots, paginationIdleProducts } from "./dashboardInventory.service.js";
-import { getPurchasesRanking, paginationPurchases } from "./dashboardPurchases.service.js";
+import { getPurchasesRanking, getPurchasesSummary, paginationPurchases } from "./dashboardPurchases.service.js";
 import { getReturnsRanking, getReturnsSummary, paginationReturns } from "./dashboardReturns.service.js";
 
 const canSeeCostOf = (user) => hasEffectivePermission(user, PERMISSIONS.admin.products.editPrice);
@@ -32,8 +33,10 @@ export const getMonthlyController = async (req, res, next) => {
 
 export const getRankingController = async (req, res, next) => {
   try {
-    const { from, to, month, dimension, metric, limit } = req.query;
-    return res.status(200).json(await getRanking({ from, to, month, dimension, metric, limit, ...idsOf(req.query), canSeeCost: await canSeeCostOf(req.user) }));
+    const { from, to, month, dimension, metric, limit, compare } = req.query;
+    return res
+      .status(200)
+      .json(await getRanking({ from, to, month, dimension, metric, limit, compare: compare === true, ...idsOf(req.query), canSeeCost: await canSeeCostOf(req.user) }));
   } catch (err) {
     return next(err);
   }
@@ -91,3 +94,10 @@ export const paginationExpiryLotsController = reader(paginationExpiryLots, ({ bo
 export const paginationIdleProductsController = reader(paginationIdleProducts, ({ body }) => ({ days: body.days, ...pageOf(body) }));
 export const getPurchasesRankingController = reader(getPurchasesRanking, ({ query }) => ({ from: query.from, to: query.to, metric: query.metric, limit: query.limit }));
 export const paginationPurchasesController = reader(paginationPurchases, ({ body }) => ({ from: body.from, to: body.to, supId: body.supId, ...pageOf(body) }));
+
+// — Pestaña General (DESGLOSE_TABLERO_TABS, tareas 2 y 3) —
+
+const periodOf = ({ query }) => ({ from: query.from, to: query.to });
+export const getGeneralController = reader(getGeneral, periodOf);
+export const getPurchasesSummaryController = reader(getPurchasesSummary, periodOf);
+export const getBillingSummaryController = reader(getBillingSummary, periodOf);

@@ -47,6 +47,41 @@ describe("getRanking", () => {
   });
 });
 
+describe("getRanking con compare", () => {
+  it("trae el periodo anterior solo de los renglones mostrados y marca la tendencia", async () => {
+    prismaMock.$queryRaw
+      .mockResolvedValueOnce([
+        { id: 3, code: "A", name: "Guante", net_value: D("500.00"), net_units: D("5"), sales_count: 2n },
+        { id: 4, code: "B", name: "Jeringa", net_value: D("100.00"), net_units: D("1"), sales_count: 1n },
+        { id: 5, code: "C", name: "Gasa", net_value: D("80.00"), net_units: D("2"), sales_count: 1n },
+      ])
+      .mockResolvedValueOnce([{ net_value: D("680.00"), net_units: D("8") }])
+      .mockResolvedValueOnce([
+        { id: 3, net_value: D("400.00"), net_units: D("4") },
+        { id: 4, net_value: D("150.00"), net_units: D("2") },
+      ])
+      .mockResolvedValueOnce([{ net_value: D("550.00"), net_units: D("6") }]);
+    const result = await service.getRanking({ from: "2026-12-01", to: "2026-12-07", dimension: "product", metric: "value", limit: 10, compare: true, canSeeCost: false });
+    const previousQuery = sqlOf(prismaMock.$queryRaw.mock.calls[2]);
+    expect(previousQuery.sql).toContain("p.prd_id IN");
+    expect(previousQuery.values).toEqual(expect.arrayContaining(["2026-11-24", "2026-11-30", 3, 4, 5]));
+    expect(result.items.map((item) => [item.id, item.trend, item.previous.value])).toEqual([
+      [3, "up", "400.00"],
+      [4, "down", "150.00"],
+      [5, "new", "0.00"],
+    ]);
+    expect(result.previous).toEqual({ from: "2026-11-24", to: "2026-11-30", value: "550.00", units: 6 });
+    expect(result.variationPercent).toBe("23.64");
+  });
+
+  it("sin compare no consulta el periodo anterior", async () => {
+    prismaMock.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ net_value: null, net_units: null }]);
+    const result = await service.getRanking({ from: "2026-12-01", to: "2026-12-07", dimension: "customer", canSeeCost: false });
+    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(result.previous).toBeUndefined();
+  });
+});
+
 describe("getMonthly", () => {
   it("devuelve todos los meses con el producto del mes", async () => {
     prismaMock.$queryRaw

@@ -1,7 +1,8 @@
 // Drill-down del tablero (SPEC_TABLERO, decisión 10): un solo diálogo con migas de pan. El camino vive
 // en la URL (lo maneja SalesDashboard), así el botón atrás sube un nivel. Desde un mes: productos →
 // clientes → ventas; desde un producto o un cliente: meses → lo que falte → ventas; desde un grupo
-// (decisión 15): productos → clientes → ventas.
+// (decisión 15): productos → clientes → ventas. Desde un día (DESGLOSE_TABLERO_TABS): el periodo es ese
+// día, y sigue productos → clientes → ventas.
 import PropTypes from 'prop-types';
 import { useMemo, useRef } from 'react';
 import { Breadcrumbs, Dialog, DialogContent, DialogTitle, IconButton, Link, Stack, Typography, useMediaQuery } from '@mui/material';
@@ -34,7 +35,8 @@ const metricHeader = (filters) => {
   return 'Neto';
 };
 
-function SalesList({ period, filters, metric }) {
+/** Las ventas del periodo con los filtros: el último nivel del detalle. También lo abre la pestaña General. */
+export function SalesList({ period, filters, metric }) {
   const canDo = useCanDo();
   const detail = useRef(null);
   const listFilters = useMemo(() => ({ ...period, ...filters }), [period, filters]);
@@ -72,7 +74,9 @@ function SalesList({ period, filters, metric }) {
         loading={list.loading}
         actions={
           canDo('sales.sales.view')
-            ? (row) => [{ label: 'Ver venta', icon: <VisibilityIcon fontSize="small" />, tone: 'info', onClick: () => detail.current.show(row) }]
+            ? (row) => [
+                { label: 'Ver venta', icon: <VisibilityIcon fontSize="small" />, tone: 'info', onClick: () => detail.current.show(row) }
+              ]
             : undefined
         }
         emptyMessage="No hay ventas con estos filtros."
@@ -88,7 +92,11 @@ export default function SalesDrillDialog({ steps, period, metric, onNavigate, on
   const fullScreen = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const open = steps.length > 0;
   const view = drillView(steps);
-  const filters = useMemo(() => drillFilters(steps), [steps]);
+  const [day, filters] = useMemo(() => {
+    const { day: picked, ...rest } = drillFilters(steps);
+    return [picked, rest];
+  }, [steps]);
+  const scope = useMemo(() => (day ? { from: day, to: day } : period), [day, period]);
   const go = (more) => onNavigate([...steps, ...(Array.isArray(more) ? more : [more])]);
 
   return (
@@ -98,11 +106,22 @@ export default function SalesDrillDialog({ steps, period, metric, onNavigate, on
         <Breadcrumbs aria-label="Camino del detalle" sx={{ mt: 0.5, '& .MuiBreadcrumbs-li': { minWidth: 0 } }}>
           {steps.map((step, index) =>
             index < steps.length - 1 ? (
-              <Link key={`${step.type}-${step.id}`} component="button" variant="body2" onClick={() => onNavigate(steps.slice(0, index + 1))} sx={{ minHeight: 32, textAlign: 'left', textTransform: step.type === 'month' ? 'capitalize' : 'none' }}>
+              <Link
+                key={`${step.type}-${step.id}`}
+                component="button"
+                variant="body2"
+                onClick={() => onNavigate(steps.slice(0, index + 1))}
+                sx={{ minHeight: 32, textAlign: 'left', textTransform: step.type === 'month' ? 'capitalize' : 'none' }}
+              >
                 {stepLabel(step)}
               </Link>
             ) : (
-              <Typography key={`${step.type}-${step.id}`} variant="body2" color="text.primary" sx={{ overflowWrap: 'anywhere', textTransform: step.type === 'month' ? 'capitalize' : 'none' }}>
+              <Typography
+                key={`${step.type}-${step.id}`}
+                variant="body2"
+                color="text.primary"
+                sx={{ overflowWrap: 'anywhere', textTransform: step.type === 'month' ? 'capitalize' : 'none' }}
+              >
                 {stepLabel(step)}
               </Typography>
             )
@@ -113,10 +132,41 @@ export default function SalesDrillDialog({ steps, period, metric, onNavigate, on
         </IconButton>
       </DialogTitle>
       <DialogContent dividers>
-        {open && view === 'monthly' && <MonthlyView period={period} metric={metric} filters={filters} onSelect={go} showTopProduct={!filters.prdId} emptyMessage="Sin ventas en el periodo." />}
-        {open && view === 'products' && <RankingView dimension="product" period={period} metric={metric} filters={filters} limit={20} onSelect={go} title="productos vendidos" emptyMessage="Sin productos vendidos." />}
-        {open && view === 'customers' && <RankingView dimension="customer" period={period} metric={metric} filters={filters} limit={20} onSelect={go} title="clientes que compraron" emptyMessage="Sin clientes con compras." />}
-        {open && view === 'sales' && <SalesList period={period} filters={filters} metric={metric} />}
+        {open && view === 'monthly' && (
+          <MonthlyView
+            period={scope}
+            metric={metric}
+            filters={filters}
+            onSelect={go}
+            showTopProduct={!filters.prdId}
+            emptyMessage="Sin ventas en el periodo."
+          />
+        )}
+        {open && view === 'products' && (
+          <RankingView
+            dimension="product"
+            period={scope}
+            metric={metric}
+            filters={filters}
+            limit={20}
+            onSelect={go}
+            title="productos vendidos"
+            emptyMessage="Sin productos vendidos."
+          />
+        )}
+        {open && view === 'customers' && (
+          <RankingView
+            dimension="customer"
+            period={scope}
+            metric={metric}
+            filters={filters}
+            limit={20}
+            onSelect={go}
+            title="clientes que compraron"
+            emptyMessage="Sin clientes con compras."
+          />
+        )}
+        {open && view === 'sales' && <SalesList period={scope} filters={filters} metric={metric} />}
       </DialogContent>
     </Dialog>
   );

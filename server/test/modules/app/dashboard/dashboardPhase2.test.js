@@ -123,13 +123,14 @@ describe("inventario (decisiones 17–20)", () => {
 });
 
 describe("compras por proveedor (decisión 21)", () => {
-  it("compras confirmadas por fecha de factura, sin IVA, con otros", async () => {
+  it("compras confirmadas por día de confirmación, sin IVA, con otros", async () => {
     prismaMock.$queryRaw
       .mockResolvedValueOnce([{ id: 5, code: "900123456", check_digit: "1", name: "PROV", net_value: D("70.00"), net_units: D("7"), purchases_count: 2n }])
       .mockResolvedValueOnce([{ net_value: D("100.00"), net_units: D("10"), purchases_count: 3n }]);
     const result = await purchases.getPurchasesRanking({ from: "2026-01-01", to: "2026-12-07", metric: "units", limit: 5 });
     const query = sqlOf(prismaMock.$queryRaw.mock.calls[0]);
-    expect(query.sql).toContain("pu.pur_invoice_date BETWEEN");
+    expect(query.sql).toContain("DATE(pu.pur_confirmed_at) BETWEEN");
+    expect(query.sql).not.toContain("pur_invoice_date");
     expect(query.sql).toMatch(/ORDER BY net_units DESC/);
     expect(query.values).toEqual(expect.arrayContaining(["CONFIRMED", "2026-01-01", "2026-12-07", 5]));
     expect(result.items[0]).toMatchObject({ code: "900.123.456-1", value: "70.00", units: 7, purchasesCount: 2 });

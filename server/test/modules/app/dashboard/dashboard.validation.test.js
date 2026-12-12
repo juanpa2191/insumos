@@ -22,6 +22,15 @@ describe("validación del tablero (SPEC_TABLERO, API)", () => {
     expect((await run(getSummarySchema, { query: { from: "2026-02-30", to: "2026-12-07" } })).errors).toContain("La fecha desde es requerida.");
   });
 
+  it("ranking: compare es true o false", async () => {
+    const base = { from: "2026-01-01", to: "2026-12-07", dimension: "customer" };
+    const yes = await run(getRankingSchema, { query: { ...base, compare: "true" } });
+    expect(yes.errors).toEqual([]);
+    expect(yes.req.query.compare).toBe(true);
+    expect((await run(getRankingSchema, { query: { ...base, compare: "false" } })).req.query.compare).toBe(false);
+    expect((await run(getRankingSchema, { query: { ...base, compare: "si" } })).errors).toContain("La comparación debe ser true o false.");
+  });
+
   it("ranking: dimensión y métrica de la lista, límite entre 5 y 20, mes AAAA-MM", async () => {
     const ok = await run(getRankingSchema, { query: { from: "2026-01-01", to: "2026-12-07", dimension: "product", metric: "units", limit: "10", prdId: "3", month: "2026-11" } });
     expect(ok.errors).toEqual([]);

@@ -5,13 +5,18 @@ import { AppBar, Box, Fab, IconButton, Toolbar, Tooltip, Typography } from '@mui
 import MenuIcon from '@mui/icons-material/Menu';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
+import { useLocation } from 'react-router-dom';
 import useAuth from 'hooks/useAuth';
 import { brandGradient } from 'themes/brandGradient';
+import DashboardPeriodButton from 'views/dashboard/components/DashboardPeriodButton';
 import NotificationsMenu from './NotificationsMenu';
 import UserMenu from './UserMenu';
 
+const DASHBOARD_PATH = '/dashboard';
+
 export default function Header({ onToggleSidebar, title }) {
   const { themeMode, changeThemeMode } = useAuth();
+  const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -59,7 +64,9 @@ export default function Header({ onToggleSidebar, title }) {
         >
           {title}
         </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1 } }}>
+          {/* El rango de fechas vale solo para el tablero (DESGLOSE_TABLERO_TABS, tarea 4). */}
+          {pathname === DASHBOARD_PATH && <DashboardPeriodButton />}
           <NotificationsMenu />
           <Tooltip title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>
             <IconButton

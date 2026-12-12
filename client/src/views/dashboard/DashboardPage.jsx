@@ -1,58 +1,84 @@
-// Inicio (docs/specs/SPEC_TABLERO.md): cada bloque según su permiso (decisión 12). Con
-// app.dashboard.sales, el tablero de ventas; con purchasing.purchases.view, las compras por proveedor;
-// con inventory.stock.view, el inventario de hoy; con admin.products.priceHistory, la variación de
-// precios. El periodo y la métrica valen para ventas y compras (decisión 23).
-import PropTypes from 'prop-types';
-import { useState } from 'react';
-import { Stack, Typography } from '@mui/material';
+// Inicio (docs/specs/SPEC_TABLERO.md; DESGLOSE_TABLERO_TABS): tres pestañas, General, Inventario y
+// Clientes y proveedores, cada una visible con algún permiso de lo que contiene (decisión 12). El
+// periodo está en la URL y se cambia desde el header (useDashboardPeriod); la pestaña, en ?tab=. Todo
+// se mide por valor, salvo el más vendido de Inventario, por unidades. El drill-down de ventas
+// (?drill=) es uno solo para las tres pestañas.
+import { useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Box, Stack, Tab, Tabs } from '@mui/material';
 import useCanDo from 'hooks/useCanDo';
-import DashboardFilters from './components/DashboardFilters';
-import InventoryDashboard from './components/InventoryDashboard';
-import PriceChangesCard from './components/PriceChangesCard';
-import PurchasesCard from './components/PurchasesCard';
-import SalesDashboard from './components/SalesDashboard';
-import { defaultPeriod, METRICS } from './dashboardOptions';
+import GeneralTab from './components/GeneralTab';
+import InventoryTab from './components/InventoryTab';
+import PartnersTab from './components/PartnersTab';
+import SalesDrillDialog from './components/SalesDrillDialog';
+import { METRICS } from './dashboardOptions';
+import useDashboardPeriod from './useDashboardPeriod';
 import useDrillPath from './useDrillPath';
 
-function SectionTitle({ children }) {
-  return (
-    <Typography variant="h4" component="h2" sx={{ pt: 1 }}>
-      {children}
-    </Typography>
-  );
-}
-
-SectionTitle.propTypes = { children: PropTypes.node };
+const TABS = [
+  { value: 'general', label: 'General' },
+  { value: 'inventory', label: 'Inventario' },
+  { value: 'partners', label: 'Clientes y proveedores' }
+];
 
 export default function DashboardPage() {
   const canDo = useCanDo();
-  const { openStep } = useDrillPath();
-  const [draft, setDraft] = useState(defaultPeriod);
-  const [period, setPeriod] = useState(defaultPeriod);
-  const [metric, setMetric] = useState(METRICS.VALUE);
-  const sales = canDo('app.dashboard.sales');
-  const purchases = canDo('purchasing.purchases.view');
-  const stock = canDo('inventory.stock.view');
-  const prices = canDo('admin.products.priceHistory');
-  if (!sales && !purchases && !stock && !prices) return null;
-
-  // El periodo cambia solo con las dos fechas completas y en orden.
-  const changePeriod = (next) => {
-    setDraft(next);
-    if (next.from && next.to && next.from <= next.to) setPeriod(next);
+  const [params, setParams] = useSearchParams();
+  const { period } = useDashboardPeriod();
+  const { steps, navigate, openStep } = useDrillPath();
+  const can = {
+    sales: canDo('app.dashboard.sales'),
+    purchases: canDo('purchasing.purchases.view'),
+    stock: canDo('inventory.stock.view'),
+    prices: canDo('admin.products.priceHistory'),
+    billing: canDo('billing.documents.view'),
+    saleDetail: canDo('sales.sales.view')
   };
-  const openProduct = sales ? (row) => openStep({ type: 'product', id: String(row.prdId), label: row.name }) : undefined;
+  const visible = {
+    general: can.sales || can.purchases || can.billing,
+    inventory: can.sales || can.stock,
+    partners: can.sales || can.purchases || can.prices
+  };
+  const tabs = TABS.filter((tab) => visible[tab.value]);
+  const requested = params.get('tab');
+  const active = tabs.find((tab) => tab.value === requested)?.value ?? tabs[0]?.value;
+  const changeTab = useCallback(
+    (_event, value) =>
+      setParams((current) => {
+        const updated = new URLSearchParams(current);
+        updated.set('tab', value);
+        updated.delete('drill');
+        return updated;
+      }),
+    [setParams]
+  );
+  if (!tabs.length) return null;
+  const metric = METRICS.VALUE;
 
   return (
     <Stack spacing={2}>
-      {(sales || purchases) && <DashboardFilters draft={draft} onPeriodChange={changePeriod} metric={metric} onMetricChange={setMetric} />}
-      {sales && <SectionTitle>Ventas</SectionTitle>}
-      {sales && <SalesDashboard period={period} metric={metric} />}
-      {purchases && <SectionTitle>Compras</SectionTitle>}
-      {purchases && <PurchasesCard period={period} metric={metric} />}
-      {stock && <SectionTitle>Inventario hoy</SectionTitle>}
-      {stock && <InventoryDashboard onOpenProduct={openProduct} />}
-      {prices && <PriceChangesCard />}
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={active} onChange={changeTab} variant="scrollable" allowScrollButtonsMobile aria-label="Secciones del tablero">
+          {tabs.map((tab) => (
+            <Tab
+              key={tab.value}
+              value={tab.value}
+              label={tab.label}
+              id={`dashboard-tab-${tab.value}`}
+              aria-controls={`dashboard-panel-${tab.value}`}
+              sx={{ minHeight: 48 }}
+            />
+          ))}
+        </Tabs>
+      </Box>
+      <Box role="tabpanel" id={`dashboard-panel-${active}`} aria-labelledby={`dashboard-tab-${active}`}>
+        {active === 'general' && <GeneralTab period={period} metric={metric} can={can} onSelect={openStep} />}
+        {active === 'inventory' && (
+          <InventoryTab period={period} metric={METRICS.UNITS} canSales={can.sales} canStock={can.stock} onSelect={openStep} />
+        )}
+        {active === 'partners' && <PartnersTab period={period} metric={metric} can={can} onSelect={openStep} />}
+      </Box>
+      {can.sales && <SalesDrillDialog steps={steps} period={period} metric={metric} onNavigate={navigate} onClose={() => navigate([])} />}
     </Stack>
   );
 }

@@ -5,6 +5,10 @@ const BASE = '/app/dashboard';
 
 /** Indicadores del periodo frente al anterior. */
 export const getSalesSummaryAPI = (params) => httpCliente.get(`${BASE}/get_summary`, { params });
+/** Pestaña General (DESGLOSE_TABLERO_TABS): ventas por día y la venta más grande. */
+export const getSalesGeneralAPI = (params) => httpCliente.get(`${BASE}/get_general`, { params });
+export const getPurchasesSummaryAPI = (params) => httpCliente.get(`${BASE}/get_purchases_summary`, { params });
+export const getBillingSummaryAPI = (params) => httpCliente.get(`${BASE}/get_billing_summary`, { params });
 
 /** Ventas por mes con el producto del mes (filtros opcionales prdId, cusId). */
 export const getSalesMonthlyAPI = (params) => httpCliente.get(`${BASE}/get_monthly`, { params });

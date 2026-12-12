@@ -3,24 +3,24 @@
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Paper, Stack, Typography } from '@mui/material';
 
-export default function Kpi({ icon: Icon, label, value, detail, tone, onClick, actionLabel }) {
+export default function Kpi({ icon: Icon, label, value, detail, tone, onClick, actionLabel, valueVariant = 'h3' }) {
   const content = (
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-        <Box sx={{ color: 'primary.main', bgcolor: 'primary.light', borderRadius: 1, p: 0.75, display: 'flex' }}>
-          <Icon fontSize="small" />
-        </Box>
-        <Stack sx={{ minWidth: 0 }}>
-          <Typography variant="caption" color="text.secondary">
-            {label}
-          </Typography>
-          <Typography variant="h3" component="p" sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
-            {value}
-          </Typography>
-          <Typography variant="caption" color={tone ?? 'text.secondary'}>
-            {detail}
-          </Typography>
-        </Stack>
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+      <Box sx={{ color: 'primary.main', bgcolor: 'primary.light', borderRadius: 1, p: 0.75, display: 'flex' }}>
+        <Icon fontSize="small" />
+      </Box>
+      <Stack sx={{ minWidth: 0 }}>
+        <Typography variant="caption" color="text.secondary">
+          {label}
+        </Typography>
+        <Typography variant={valueVariant} component="p" sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
+          {value}
+        </Typography>
+        <Typography variant="caption" color={tone ?? 'text.secondary'}>
+          {detail}
+        </Typography>
       </Stack>
+    </Stack>
   );
   if (!onClick) {
     return (
@@ -31,7 +31,12 @@ export default function Kpi({ icon: Icon, label, value, detail, tone, onClick, a
   }
   return (
     <Paper variant="outlined" sx={{ height: '100%', overflow: 'hidden', '&:hover': { borderColor: 'primary.main' } }}>
-      <ButtonBase onClick={onClick} aria-label={actionLabel ?? label} focusRipple sx={{ p: 2, width: '100%', height: '100%', display: 'block', textAlign: 'left' }}>
+      <ButtonBase
+        onClick={onClick}
+        aria-label={actionLabel ?? label}
+        focusRipple
+        sx={{ p: 2, width: '100%', height: '100%', display: 'block', textAlign: 'left' }}
+      >
         {content}
       </ButtonBase>
     </Paper>
@@ -45,5 +50,6 @@ Kpi.propTypes = {
   detail: PropTypes.node,
   tone: PropTypes.string,
   onClick: PropTypes.func,
-  actionLabel: PropTypes.string
+  actionLabel: PropTypes.string,
+  valueVariant: PropTypes.oneOf(['h3', 'h4'])
 };

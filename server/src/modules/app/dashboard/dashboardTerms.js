@@ -163,6 +163,51 @@ export const rankingOf = ({ rows, totalRow, canSeeCost }) => {
   };
 };
 
+/** Los días AAAA-MM-DD del periodo, en orden. */
+export const daysOf = (from, to) => Array.from({ length: daysBetween(from, to) + 1 }, (_v, index) => addDays(from, index));
+
+/** Serie diaria completa (DESGLOSE_TABLERO_TABS, tarea 2): todos los días del periodo, en cero si no hubo ventas. */
+export const dailySeries = ({ days, rows }) => {
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+  return days.map((date) => {
+    const row = byDay.get(date);
+    return { date, salesCount: intOf(row?.sales_count), value: moneyText(row?.net_value ?? 0), units: intOf(row?.net_units) };
+  });
+};
+
+/** Tendencia de una cifra frente a la del periodo anterior: "up", "down", "same" o "new" (antes en cero). */
+export const trendOf = (previous, current) => {
+  const before = toMoney(previous ?? 0);
+  const now = toMoney(current ?? 0);
+  if (before.lessThanOrEqualTo(0)) return now.greaterThan(0) ? "new" : "same";
+  const order = now.comparedTo(before);
+  if (order > 0) return "up";
+  return order < 0 ? "down" : "same";
+};
+
+/**
+ * Ranking frente al periodo anterior de igual duración: a cada renglón le suma lo que tuvo antes y su
+ * tendencia en la métrica, y al total su variación. `previousRows`: id, net_value y net_units del
+ * periodo anterior, solo de los renglones mostrados. Un renglón sin id ("Sin marca") no se compara.
+ */
+export const comparisonOf = ({ ranking, previous, previousRows, previousTotalRow, metric }) => {
+  const byId = new Map(previousRows.map((row) => [row.id, row]));
+  const pick = (amounts) => (metric === METRICS.UNITS ? amounts.units : amounts.value);
+  const items = ranking.items.map((item) => {
+    if (item.id === null) return { ...item, previous: null, trend: null };
+    const row = byId.get(item.id);
+    const before = { value: moneyText(row?.net_value ?? 0), units: intOf(row?.net_units) };
+    return { ...item, previous: before, trend: trendOf(pick(before), pick(item)) };
+  });
+  const before = { value: moneyText(previousTotalRow?.net_value ?? 0), units: intOf(previousTotalRow?.net_units) };
+  return {
+    ...ranking,
+    items,
+    previous: { ...previous, ...before },
+    variationPercent: percentText(variationPercent(pick(before), pick(ranking.total))),
+  };
+};
+
 /** Tramo de vencimiento de un lote (AAAA-MM-DD o null) frente a hoy. */
 export const expiryBucket = (expiry, today) => {
   if (!expiry) return "NO_EXPIRY";

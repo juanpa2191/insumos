@@ -1,18 +1,15 @@
 // Opciones del tablero de ventas (docs/specs/SPEC_TABLERO.md): métricas, periodo por defecto, nombres
-// de los meses y el camino del drill-down (decisión 10).
+// de los meses y el camino del drill-down (decisión 10). Sin selector de métrica desde la fase 3
+// (DESGLOSE_TABLERO_TABS): el inicio mide por valor; Inventario, el más vendido por unidades.
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { fDateOnly } from 'utils/formatDate';
 import { fMoneyText } from 'utils/formatMoney';
 
 export const METRICS = Object.freeze({ VALUE: 'value', UNITS: 'units' });
 
-export const METRIC_OPTIONS = [
-  { value: METRICS.VALUE, label: 'Valor' },
-  { value: METRICS.UNITS, label: 'Unidades' }
-];
-
 const pad = (n) => String(n).padStart(2, '0');
-const localDateText = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const localDateText = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /** Últimos 12 meses: del primer día del mes de hace 11 meses a hoy (decisión 5). */
 export const defaultPeriod = (today = new Date()) => ({
@@ -37,7 +34,8 @@ export const fMetric = (item, metric) => (metric === METRICS.UNITS ? `${item.uni
 export const barLength = (item, metric) => (metric === METRICS.UNITS ? item.units : Number(item.value));
 
 /** Eje: importe abreviado ("$1,2 M"). Solo el eje; las cifras completas van en el tooltip y la lista. */
-export const fAxisMoney = (length) => `$${new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(length)}`;
+export const fAxisMoney = (length) =>
+  `$${new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 }).format(length)}`;
 
 /** Grupos de las ventas (fase 2, decisiones 13–15): el paso del camino y el filtro que deja. */
 export const GROUPS = Object.freeze({
@@ -48,7 +46,8 @@ export const GROUPS = Object.freeze({
 });
 export const GROUP_OPTIONS = Object.entries(GROUPS).map(([value, group]) => ({ value, label: group.label }));
 
-// — Camino del drill-down en la URL: "month:2026-11|product:35:Jeringa|customer:7:Clínica" —
+// — Camino del drill-down en la URL: "month:2026-11|product:35:Jeringa|customer:7:Clínica". Un día
+// ("day:2026-12-02", desde las líneas por día de la pestaña General) recorta el periodo a ese día. —
 
 const SEP = '|';
 
@@ -61,16 +60,17 @@ export const parseDrill = (text) =>
       const [type, id, ...label] = part.split(':');
       return { type, id, label: label.join(':') ? decodeURIComponent(label.join(':')) : '' };
     })
-    .filter((step) => (['month', 'product', 'customer'].includes(step.type) || GROUPS[step.type]) && step.id);
+    .filter((step) => (['month', 'day', 'product', 'customer'].includes(step.type) || GROUPS[step.type]) && step.id);
 
 export const stringifyDrill = (steps) =>
   steps.map((s) => [s.type, s.id, ...(s.label ? [encodeURIComponent(s.label)] : [])].join(':')).join(SEP);
 
-/** Filtros que deja el camino, solo los que hay: { month, prdId, cusId, catId, braId, labId, munId }. */
+/** Filtros que deja el camino, solo los que hay: { month, day, prdId, cusId, catId, braId, labId, munId }. */
 export const drillFilters = (steps) => {
   const filters = {};
   for (const step of steps) {
     if (step.type === 'month') filters.month = step.id;
+    else if (step.type === 'day') filters.day = step.id;
     else if (step.type === 'product') filters.prdId = step.id;
     else if (step.type === 'customer') filters.cusId = step.id;
     else if (GROUPS[step.type]) filters[GROUPS[step.type].filter] = step.id;
@@ -86,8 +86,8 @@ const hasGroup = (filters) => Object.values(GROUPS).some((group) => filters[grou
  */
 export const drillView = (steps) => {
   const filters = drillFilters(steps);
-  const { month, prdId, cusId } = filters;
-  if (!month && !hasGroup(filters)) return 'monthly';
+  const { month, day, prdId, cusId } = filters;
+  if (!month && !day && !hasGroup(filters)) return 'monthly';
   if (!prdId) return 'products';
   if (!cusId) return 'customers';
   return 'sales';
@@ -97,6 +97,7 @@ const STEP_FALLBACKS = { product: 'Producto', customer: 'Cliente' };
 
 export const stepLabel = (step) => {
   if (step.type === 'month') return fMonth(step.id, true);
+  if (step.type === 'day') return fDateOnly(step.id);
   if (step.label) return step.label;
   return [STEP_FALLBACKS[step.type] ?? GROUPS[step.type]?.fallback, step.id].join(' ');
 };

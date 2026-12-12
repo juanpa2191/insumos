@@ -12,7 +12,10 @@ import { DOCUMENT_TYPES, STATES as DOCUMENT_STATES } from "../../billing/documen
 import { saleNumber, STATES as SALE_STATES, todayText } from "../../sales/sales/salesTerms.js";
 import {
   addDays,
+  comparisonOf,
+  dailySeries,
   dateText,
+  daysOf,
   daysSince,
   DIMENSIONS,
   INACTIVE_DAYS,
@@ -74,6 +77,15 @@ const RANKING_KEYS = Object.freeze({
   [DIMENSIONS.BRAND]: Prisma.sql`b.bra_id, b.bra_name`,
   [DIMENSIONS.LABORATORY]: Prisma.sql`lb.lab_id, lb.lab_name`,
   [DIMENSIONS.MUNICIPALITY]: Prisma.sql`m.mun_id, dp.dep_name, m.mun_name`,
+});
+/** Columna del id de cada dimensión, para traer el periodo anterior de los renglones mostrados. */
+const RANKING_ID_COLUMNS = Object.freeze({
+  [DIMENSIONS.PRODUCT]: Prisma.sql`p.prd_id`,
+  [DIMENSIONS.CUSTOMER]: Prisma.sql`c.cus_id`,
+  [DIMENSIONS.CATEGORY]: Prisma.sql`cat.cat_id`,
+  [DIMENSIONS.BRAND]: BRAND_ID,
+  [DIMENSIONS.LABORATORY]: LABORATORY_ID,
+  [DIMENSIONS.MUNICIPALITY]: Prisma.sql`m.mun_id`,
 });
 /** Orden del ranking: lista blanca por métrica. */
 const METRIC_ORDER = Object.freeze({
@@ -146,9 +158,32 @@ export const getMonthly = async ({ from, to, metric = METRICS.VALUE, canSeeCost,
   return { months, canSeeCost };
 };
 
-/** Los productos o clientes que más venden (alcance 3 y 4), con filtros de producto, cliente y mes. */
-export const getRanking = async ({ from, to, month, dimension, metric = METRICS.VALUE, limit = RANKING_LIMIT.default, canSeeCost, ...ids }) => {
-  const filters = { ...resolvePeriod({ from, to, month }), ...ids };
+/**
+ * Lo que tuvieron en el periodo anterior los renglones mostrados, y el total del filtro en ese periodo
+ * (tarjetas de tendencia del inicio).
+ */
+const previousOf = async ({ dimension, items, filters }) => {
+  const ids = items.map((item) => item.id).filter((id) => id !== null);
+  const column = RANKING_ID_COLUMNS[dimension];
+  const [rows, totalRow] = await Promise.all([
+    ids.length
+      ? prisma.$queryRaw`
+          SELECT ${column} AS id, SUM(${NET_VALUE}) AS net_value, SUM(${NET_UNITS}) AS net_units
+          ${linesFrom(filters)} AND ${column} IN (${Prisma.join(ids)})
+          GROUP BY ${column}`
+      : [],
+    totals(filters),
+  ]);
+  return { rows, totalRow };
+};
+
+/**
+ * Los productos o clientes que más venden (alcance 3 y 4), con filtros de producto, cliente y mes. Con
+ * `compare`, cada renglón trae además su cifra del periodo anterior de igual duración y su tendencia.
+ */
+export const getRanking = async ({ from, to, month, dimension, metric = METRICS.VALUE, limit = RANKING_LIMIT.default, compare = false, canSeeCost, ...ids }) => {
+  const period = resolvePeriod({ from, to, month });
+  const filters = { ...period, ...ids };
   const [rows, totalRow] = await Promise.all([
     prisma.$queryRaw`
       SELECT ${RANKING_GROUPS[dimension]}, ${AMOUNTS}
@@ -163,7 +198,36 @@ export const getRanking = async ({ from, to, month, dimension, metric = METRICS.
     if (dimension === DIMENSIONS.CUSTOMER) return { ...row, code: formatDocument(row.code, row.check_digit) };
     return row.id === null ? { ...row, name: NO_GROUP_NAMES[dimension] } : row;
   });
-  return rankingOf({ rows: named, totalRow, canSeeCost });
+  const ranking = rankingOf({ rows: named, totalRow, canSeeCost });
+  if (!compare) return ranking;
+  const previous = previousPeriod(period);
+  const { rows: previousRows, totalRow: previousTotalRow } = await previousOf({ dimension, items: ranking.items, filters: { ...previous, ...ids } });
+  return comparisonOf({ ranking, previous, previousRows, previousTotalRow, metric });
+};
+
+/**
+ * Pestaña General (DESGLOSE_TABLERO_TABS, tarea 2): las ventas de cada día del periodo y la venta
+ * individual de mayor valor neto (empate: la más reciente).
+ */
+export const getGeneral = async ({ from, to }) => {
+  const period = resolvePeriod({ from, to });
+  const [rows, [largest]] = await Promise.all([
+    prisma.$queryRaw`
+      SELECT DATE_FORMAT(s.sal_date, '%Y-%m-%d') AS day, SUM(${NET_VALUE}) AS net_value, SUM(${NET_UNITS}) AS net_units, COUNT(DISTINCT s.sal_id) AS sales_count
+      ${linesFrom(period)}
+      GROUP BY day`,
+    prisma.$queryRaw`
+      SELECT s.sal_id, DATE_FORMAT(s.sal_date, '%Y-%m-%d') AS day, c.cus_business_name AS customer_name, SUM(${NET_VALUE}) AS net_value
+      ${linesFrom(period)}
+      GROUP BY s.sal_id, day, c.cus_business_name
+      HAVING net_value > 0
+      ORDER BY net_value DESC, day DESC, s.sal_id DESC
+      LIMIT 1`,
+  ]);
+  const largestSale = largest
+    ? { salId: largest.sal_id, number: saleNumber(largest.sal_id), date: largest.day, customerName: largest.customer_name, value: moneyText(largest.net_value) }
+    : null;
+  return { ...period, days: dailySeries({ days: daysOf(period.from, period.to), rows }), largestSale };
 };
 
 /** Ventas con alguna línea que deja pasar los filtros. */

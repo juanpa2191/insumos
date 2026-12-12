@@ -32,6 +32,11 @@ const month = (location) => location("month").optional({ values: "falsy" }).isSt
 
 export const getSummarySchema = [...period(query)];
 
+/** Pestaña General y resúmenes de compras y cuentas de cobro (DESGLOSE_TABLERO_TABS, tareas 2 y 3). */
+export const getGeneralSchema = [...period(query)];
+export const getPurchasesSummarySchema = [...period(query)];
+export const getBillingSummarySchema = [...period(query)];
+
 export const getMonthlySchema = [...period(query), metric, ...filters(query)];
 
 export const getRankingSchema = [
@@ -45,6 +50,7 @@ export const getRankingSchema = [
     .isInt({ min: RANKING_LIMIT.min, max: RANKING_LIMIT.max })
     .withMessage(`El límite debe estar entre ${RANKING_LIMIT.min} y ${RANKING_LIMIT.max}.`)
     .toInt(),
+  query("compare").optional({ values: "falsy" }).isIn(["true", "false"]).withMessage("La comparación debe ser true o false.").toBoolean(),
 ];
 
 export const paginationSalesSchema = [...paginationRules(), ...period(body), ...filters(body), month(body)];
