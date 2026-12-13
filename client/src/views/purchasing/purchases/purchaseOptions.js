@@ -57,7 +57,8 @@ export const lineFromProduct = (product, extra = {}) => ({
   tracksExpiry: Boolean(product.tracksExpiry),
   usesSerial: Boolean(product.usesSerial),
   quantity: '1',
-  unitCost: '',
+  // Costo sin IVA en 0 por defecto: se cambia al digitar (DecimalField selecciona el 0 al entrar).
+  unitCost: '0',
   discountPercent: '',
   vatRate: '0',
   lotNumber: '',

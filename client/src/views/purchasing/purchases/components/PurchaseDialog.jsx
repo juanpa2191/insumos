@@ -243,7 +243,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     }
   }));
 
-  /** Costo, descuento e IVA propuestos para el producto con el proveedor elegido (los últimos, o el IVA del producto). */
+  /** Costo, descuento e IVA propuestos para el producto con el proveedor elegido (los últimos; si no hay, costo 0 y el IVA del producto). */
   const proposal = async (prdId) => {
     const supplier = getValues('supId');
     if (!supplier) return {};
@@ -254,7 +254,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     }
     const cost = costCache.current.get(cacheKey);
     const discountPercent = cost.discountPercent && cost.discountPercent !== '0.00' ? cost.discountPercent : '';
-    return { unitCost: cost.unitCost ?? '', discountPercent, vatRate: cost.vatRate ?? '0' };
+    return { unitCost: cost.unitCost ?? '0', discountPercent, vatRate: cost.vatRate ?? '0' };
   };
 
   /** Lotes ya recibidos del producto (el último primero), una sola consulta por producto. */

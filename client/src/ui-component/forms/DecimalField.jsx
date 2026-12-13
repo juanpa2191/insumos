@@ -7,6 +7,8 @@ import { useController, useFormContext } from 'react-hook-form';
 import { InputAdornment, TextField } from '@mui/material';
 import { decimalInputText, parseDecimalInput, sanitizeDecimalTyping } from 'utils/decimalInput';
 
+const ZERO = /^0(\.0*)?$/;
+
 export default function DecimalField({
   name,
   label,
@@ -47,9 +49,14 @@ export default function DecimalField({
       name={field.name}
       inputRef={field.ref}
       value={shown}
-      onFocus={() => {
+      onFocus={(event) => {
         setTyped(decimalInputText(field.value));
         setEditing(true);
+        // Un 0 propuesto queda seleccionado: lo que se escribe lo reemplaza.
+        if (ZERO.test(String(field.value ?? ''))) {
+          const input = event.target;
+          requestAnimationFrame(() => input.select());
+        }
       }}
       onChange={handleChange}
       onBlur={() => {

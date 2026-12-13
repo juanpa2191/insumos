@@ -24,7 +24,7 @@ import { fMoneyText } from 'utils/formatMoney';
 import { fMoneyText as fMoneyInput, fPercentText as fPercentInput } from 'utils/formatNumber';
 import useMarkupOf from 'hooks/useMarkupOf';
 import { ProfitPercentField, SalePriceField } from 'views/admin/products/components/SalePriceInputs';
-import { identityOf } from '../purchaseOptions';
+import { identityOf, lotKey } from '../purchaseOptions';
 
 const QUANTITY = /^[1-9]\d{0,6}$/;
 const lotLabel = (lot) => (typeof lot === 'string' ? lot : lot.lotNumber);
@@ -148,13 +148,21 @@ QuantityCell.propTypes = { name: PropTypes.string.isRequired, label: PropTypes.s
 
 /**
  * Lote con los ya recibidos del producto como sugerencias (SPEC_COMPRAS, "Lote propuesto"): se puede
- * elegir uno, que trae su vencimiento, o escribir uno nuevo.
+ * elegir uno, que trae su vencimiento, o escribir uno nuevo. El mismo lote puede llegar en varias
+ * facturas: escrito a mano y ya recibido, al salir del campo toma lo que el lote guarda (como al elegirlo),
+ * para que la compra no choque con él al confirmar.
  */
 function LotCell({ index, label, lots }) {
   const { setValue } = useFormContext();
   const tracksLot = useLine(index, 'tracksLot');
   const tracksExpiry = useLine(index, 'tracksExpiry');
   if (!tracksLot) return <NotApplicable text="No maneja lote" />;
+  const applyLot = (lot, onChange) => {
+    onChange(lot.lotNumber);
+    if (tracksExpiry && lot.expiryDate) setValue(`lines.${index}.expiryDate`, lot.expiryDate, { shouldDirty: true });
+    // El lote ya recibido guarda su marca, laboratorio y registro: se toman de él.
+    Object.entries(identityOf(lot)).forEach(([key, v]) => setValue(`lines.${index}.${key}`, v, { shouldDirty: true }));
+  };
   return (
     <Controller
       name={`lines.${index}.lotNumber`}
@@ -172,10 +180,7 @@ function LotCell({ index, label, lots }) {
           onInputChange={(_, value, reason) => reason !== 'reset' && f.onChange(value)}
           onChange={(_, value) => {
             if (!value || typeof value === 'string') return;
-            f.onChange(value.lotNumber);
-            if (tracksExpiry && value.expiryDate) setValue(`lines.${index}.expiryDate`, value.expiryDate, { shouldDirty: true });
-            // El lote ya recibido guarda su marca, laboratorio y registro: se toman de él.
-            Object.entries(identityOf(value)).forEach(([key, v]) => setValue(`lines.${index}.${key}`, v, { shouldDirty: true }));
+            applyLot(value, f.onChange);
           }}
           slotProps={{ popper: { sx: { minWidth: 260 } } }}
           renderOption={({ key, ...props }, lot) => (
@@ -197,7 +202,12 @@ function LotCell({ index, label, lots }) {
             <TextField
               {...params}
               inputRef={f.ref}
-              onBlur={f.onBlur}
+              onBlur={() => {
+                const key = lotKey(f.value);
+                const known = key ? lots.find((l) => lotKey(l.lotNumber) === key) : null;
+                if (known) applyLot(known, f.onChange);
+                f.onBlur();
+              }}
               size="small"
               label={label}
               error={Boolean(fieldState.error)}
