@@ -7,6 +7,9 @@
 // IIFE: con importScripts comparte el ámbito global del sw.js de Workbox; nada queda suelto en él.
 (() => {
   const ICON = 'images/pwa-192x192.png';
+  // Insignia de la barra de estado: Android usa solo el canal alfa, así que es la silueta blanca del logo
+  // sobre fondo transparente (con el ícono a color sale un cuadrado sólido).
+  const BADGE = 'images/push-badge-96x96.png';
   const OPEN_MESSAGE = 'notification:open';
 
   /** Ruta interna de la app (siempre empieza con una sola "/") resuelta contra la base donde vive la app. */
@@ -30,7 +33,7 @@
         return self.registration.showNotification(data.title || 'Nuevo aviso', {
           body: data.body || '',
           icon: new URL(ICON, self.registration.scope).href,
-          badge: new URL(ICON, self.registration.scope).href,
+          badge: new URL(BADGE, self.registration.scope).href,
           tag: data.ntfId ? `ntf-${data.ntfId}` : undefined,
           lang: 'es',
           data: { ntfId: data.ntfId ?? null, link: data.link ?? null }
