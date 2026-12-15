@@ -66,6 +66,7 @@ Migraciones que deben ir antes, junto con, o una sola vez respecto del código q
 | Baja | El número de factura leído de la foto falla o sale vacío en varias facturas (heurística por prefijo conocido y "No./N°/Factura") | `invoiceReader/invoiceHeader.js` | El usuario debe revisarlo siempre; mejorarlo con más fotos reales | DESGLOSE_LECTURA_FOTO |
 | Baja | En la línea de la venta, en el teléfono, la caja "% ganancia" (`xs: 4`) es angosta y la etiqueta vacía se monta sobre el símbolo "%". En compras se corrigió con `xs: 6` (2026-12-11) | `client/src/views/sales/sales/components/SaleLines.jsx` | Detalle visual a 360/390 px | DESGLOSE_LECTURA_FOTO |
 | Baja | Bundle principal del cliente de ~780 kB (250 kB gzip) | `client/vite.config.js` | Primera carga más lenta; separar vendor (`manualChunks`) si crece | — |
+| Baja | En escritorio (1440 px) todas las pantallas tienen 256 px de desplazamiento horizontal: elementos del encabezado salen del ancho de la ventana | `client/src/layout/MainLayout/` | Aparece una barra horizontal sin contenido; ya estaba antes de las facturas por correo | DESGLOSE_FACTURAS_CORREO |
 
 ## Limpieza
 

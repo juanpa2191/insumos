@@ -108,6 +108,8 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 303, pag_id: 301, per_key: "purchasing.purchases.confirm", per_name: "Confirmar compras" },
   { per_id: 304, pag_id: 301, per_key: "purchasing.purchases.cancel", per_name: "Anular compras" },
   { per_id: 305, pag_id: 301, per_key: "purchasing.purchases.export", per_name: "Exportar compras" },
+  { per_id: 310, pag_id: 301, per_key: "purchasing.receivedInvoices.discard", per_name: "Descartar facturas recibidas" },
+  { per_id: 311, pag_id: 301, per_key: "purchasing.receivedInvoices.reopen", per_name: "Reabrir facturas recibidas" },
   { per_id: 400, pag_id: 302, per_key: "inventory.stock.view", per_name: "Ver existencias" },
   { per_id: 401, pag_id: 302, per_key: "inventory.stock.export", per_name: "Exportar existencias" },
   { per_id: 500, pag_id: 303, per_key: "sales.sales.view", per_name: "Ver ventas" },

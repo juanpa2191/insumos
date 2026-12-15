@@ -159,6 +159,7 @@ model tbl_status {
   tbl_products              tbl_products[]
   tbl_profiles              tbl_profiles[]
   tbl_purchases             tbl_purchases[]
+  tbl_received_invoices     tbl_received_invoices[]
   tbl_sales                 tbl_sales[]
   tbl_suppliers             tbl_suppliers[]
   tbl_users                 tbl_users[]
@@ -178,99 +179,103 @@ model tbl_user_permissions {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_users {
-  use_id                                                               Int                            @id @default(autoincrement())
-  use_name                                                             String                         @db.VarChar(100)
-  use_lastname                                                         String                         @db.VarChar(100)
-  use_email                                                            String                         @db.VarChar(150)
-  use_password                                                         String                         @db.VarChar(100)
+  use_id                                                               Int                                   @id @default(autoincrement())
+  use_name                                                             String                                @db.VarChar(100)
+  use_lastname                                                         String                                @db.VarChar(100)
+  use_email                                                            String                                @db.VarChar(150)
+  use_password                                                         String                                @db.VarChar(100)
   pro_id                                                               Int
-  sta_id                                                               Int                            @default(1)
-  use_theme_mode                                                       String                         @default("light") @db.VarChar(5)
+  sta_id                                                               Int                                   @default(1)
+  use_theme_mode                                                       String                                @default("light") @db.VarChar(5)
   /// Columna generada (VIRTUAL): unicidad del correo entre no eliminados. Nunca se escribe.
-  use_email_active                                                     String?                        @unique(map: "uq_users_email_active") @db.VarChar(150)
+  use_email_active                                                     String?                               @unique(map: "uq_users_email_active") @db.VarChar(150)
   use_create_by                                                        Int?
-  use_create_at                                                        DateTime?                      @default(now()) @db.Timestamp(0)
+  use_create_at                                                        DateTime?                             @default(now()) @db.Timestamp(0)
   use_update_by                                                        Int?
-  use_update_at                                                        DateTime?                      @default(now()) @db.Timestamp(0)
+  use_update_at                                                        DateTime?                             @default(now()) @db.Timestamp(0)
   use_delete_by                                                        Int?
-  use_delete_at                                                        DateTime?                      @db.Timestamp(0)
-  use_idempotency_key                                                  String?                        @unique(map: "uq_users_idempotency_key") @db.Char(36)
-  use_idempotency_hash                                                 String?                        @db.Char(64)
-  tbl_administration_routes_created                                    tbl_administration_routes[]    @relation("AdministrationRouteCreatedBy")
-  tbl_administration_routes_deleted                                    tbl_administration_routes[]    @relation("AdministrationRouteDeletedBy")
-  tbl_administration_routes_updated                                    tbl_administration_routes[]    @relation("AdministrationRouteUpdatedBy")
+  use_delete_at                                                        DateTime?                             @db.Timestamp(0)
+  use_idempotency_key                                                  String?                               @unique(map: "uq_users_idempotency_key") @db.Char(36)
+  use_idempotency_hash                                                 String?                               @db.Char(64)
+  tbl_administration_routes_created                                    tbl_administration_routes[]           @relation("AdministrationRouteCreatedBy")
+  tbl_administration_routes_deleted                                    tbl_administration_routes[]           @relation("AdministrationRouteDeletedBy")
+  tbl_administration_routes_updated                                    tbl_administration_routes[]           @relation("AdministrationRouteUpdatedBy")
   tbl_audit_log                                                        tbl_audit_log[]
   tbl_billing_document_history                                         tbl_billing_document_history[]
-  tbl_billing_documents_tbl_billing_documents_bdo_create_byTotbl_users tbl_billing_documents[]        @relation("tbl_billing_documents_bdo_create_byTotbl_users")
-  tbl_billing_documents_tbl_billing_documents_bdo_delete_byTotbl_users tbl_billing_documents[]        @relation("tbl_billing_documents_bdo_delete_byTotbl_users")
-  tbl_billing_documents_tbl_billing_documents_bdo_update_byTotbl_users tbl_billing_documents[]        @relation("tbl_billing_documents_bdo_update_byTotbl_users")
-  tbl_brands_created                                                   tbl_brands[]                   @relation("BrandCreatedBy")
-  tbl_brands_deleted                                                   tbl_brands[]                   @relation("BrandDeletedBy")
-  tbl_brands_updated                                                   tbl_brands[]                   @relation("BrandUpdatedBy")
-  tbl_categories_created                                               tbl_categories[]               @relation("CategoryCreatedBy")
-  tbl_categories_deleted                                               tbl_categories[]               @relation("CategoryDeletedBy")
-  tbl_categories_updated                                               tbl_categories[]               @relation("CategoryUpdatedBy")
+  tbl_billing_documents_tbl_billing_documents_bdo_create_byTotbl_users tbl_billing_documents[]               @relation("tbl_billing_documents_bdo_create_byTotbl_users")
+  tbl_billing_documents_tbl_billing_documents_bdo_delete_byTotbl_users tbl_billing_documents[]               @relation("tbl_billing_documents_bdo_delete_byTotbl_users")
+  tbl_billing_documents_tbl_billing_documents_bdo_update_byTotbl_users tbl_billing_documents[]               @relation("tbl_billing_documents_bdo_update_byTotbl_users")
+  tbl_brands_created                                                   tbl_brands[]                          @relation("BrandCreatedBy")
+  tbl_brands_deleted                                                   tbl_brands[]                          @relation("BrandDeletedBy")
+  tbl_brands_updated                                                   tbl_brands[]                          @relation("BrandUpdatedBy")
+  tbl_categories_created                                               tbl_categories[]                      @relation("CategoryCreatedBy")
+  tbl_categories_deleted                                               tbl_categories[]                      @relation("CategoryDeletedBy")
+  tbl_categories_updated                                               tbl_categories[]                      @relation("CategoryUpdatedBy")
   tbl_company_images                                                   tbl_company_images[]
-  tbl_customers_created                                                tbl_customers[]                @relation("CustomerCreatedBy")
-  tbl_customers_deleted                                                tbl_customers[]                @relation("CustomerDeletedBy")
-  tbl_customers_updated                                                tbl_customers[]                @relation("CustomerUpdatedBy")
-  tbl_email_outbox_created                                             tbl_email_outbox[]             @relation("EmailOutboxCreatedBy")
-  tbl_email_outbox_updated                                             tbl_email_outbox[]             @relation("EmailOutboxUpdatedBy")
+  tbl_customers_created                                                tbl_customers[]                       @relation("CustomerCreatedBy")
+  tbl_customers_deleted                                                tbl_customers[]                       @relation("CustomerDeletedBy")
+  tbl_customers_updated                                                tbl_customers[]                       @relation("CustomerUpdatedBy")
+  tbl_email_outbox_created                                             tbl_email_outbox[]                    @relation("EmailOutboxCreatedBy")
+  tbl_email_outbox_updated                                             tbl_email_outbox[]                    @relation("EmailOutboxUpdatedBy")
   tbl_inventory_lots                                                   tbl_inventory_lots[]
   tbl_inventory_movements                                              tbl_inventory_movements[]
-  tbl_inventory_serials_created                                        tbl_inventory_serials[]        @relation("InventorySerialCreatedBy")
-  tbl_inventory_serials_updated                                        tbl_inventory_serials[]        @relation("InventorySerialUpdatedBy")
-  tbl_laboratories_created                                             tbl_laboratories[]             @relation("LaboratoryCreatedBy")
-  tbl_laboratories_deleted                                             tbl_laboratories[]             @relation("LaboratoryDeletedBy")
-  tbl_laboratories_updated                                             tbl_laboratories[]             @relation("LaboratoryUpdatedBy")
+  tbl_inventory_serials_created                                        tbl_inventory_serials[]               @relation("InventorySerialCreatedBy")
+  tbl_inventory_serials_updated                                        tbl_inventory_serials[]               @relation("InventorySerialUpdatedBy")
+  tbl_laboratories_created                                             tbl_laboratories[]                    @relation("LaboratoryCreatedBy")
+  tbl_laboratories_deleted                                             tbl_laboratories[]                    @relation("LaboratoryDeletedBy")
+  tbl_laboratories_updated                                             tbl_laboratories[]                    @relation("LaboratoryUpdatedBy")
   tbl_login_attempts                                                   tbl_login_attempts?
-  tbl_notifications_created                                            tbl_notifications[]            @relation("NotificationCreatedBy")
-  tbl_notifications_updated                                            tbl_notifications[]            @relation("NotificationUpdatedBy")
-  tbl_notifications                                                    tbl_notifications[]            @relation("NotificationUser")
-  tbl_password_resets_created                                          tbl_password_resets[]          @relation("PasswordResetCreatedBy")
-  tbl_password_resets_updated                                          tbl_password_resets[]          @relation("PasswordResetUpdatedBy")
-  tbl_password_resets                                                  tbl_password_resets?           @relation("PasswordResetUser")
-  tbl_pharmaceutical_forms_created                                     tbl_pharmaceutical_forms[]     @relation("PharmaceuticalFormCreatedBy")
-  tbl_pharmaceutical_forms_deleted                                     tbl_pharmaceutical_forms[]     @relation("PharmaceuticalFormDeletedBy")
-  tbl_pharmaceutical_forms_updated                                     tbl_pharmaceutical_forms[]     @relation("PharmaceuticalFormUpdatedBy")
-  tbl_presentations_created                                            tbl_presentations[]            @relation("PresentationCreatedBy")
-  tbl_presentations_deleted                                            tbl_presentations[]            @relation("PresentationDeletedBy")
-  tbl_presentations_updated                                            tbl_presentations[]            @relation("PresentationUpdatedBy")
+  tbl_notifications_created                                            tbl_notifications[]                   @relation("NotificationCreatedBy")
+  tbl_notifications_updated                                            tbl_notifications[]                   @relation("NotificationUpdatedBy")
+  tbl_notifications                                                    tbl_notifications[]                   @relation("NotificationUser")
+  tbl_password_resets_created                                          tbl_password_resets[]                 @relation("PasswordResetCreatedBy")
+  tbl_password_resets_updated                                          tbl_password_resets[]                 @relation("PasswordResetUpdatedBy")
+  tbl_password_resets                                                  tbl_password_resets?                  @relation("PasswordResetUser")
+  tbl_pharmaceutical_forms_created                                     tbl_pharmaceutical_forms[]            @relation("PharmaceuticalFormCreatedBy")
+  tbl_pharmaceutical_forms_deleted                                     tbl_pharmaceutical_forms[]            @relation("PharmaceuticalFormDeletedBy")
+  tbl_pharmaceutical_forms_updated                                     tbl_pharmaceutical_forms[]            @relation("PharmaceuticalFormUpdatedBy")
+  tbl_presentations_created                                            tbl_presentations[]                   @relation("PresentationCreatedBy")
+  tbl_presentations_deleted                                            tbl_presentations[]                   @relation("PresentationDeletedBy")
+  tbl_presentations_updated                                            tbl_presentations[]                   @relation("PresentationUpdatedBy")
   tbl_product_barcodes                                                 tbl_product_barcodes[]
-  tbl_products_created                                                 tbl_products[]                 @relation("ProductCreatedBy")
-  tbl_products_deleted                                                 tbl_products[]                 @relation("ProductDeletedBy")
-  tbl_products_updated                                                 tbl_products[]                 @relation("ProductUpdatedBy")
-  tbl_profiles_created                                                 tbl_profiles[]                 @relation("ProfileCreatedBy")
-  tbl_profiles_deleted                                                 tbl_profiles[]                 @relation("ProfileDeletedBy")
-  tbl_profiles_updated                                                 tbl_profiles[]                 @relation("ProfileUpdatedBy")
+  tbl_products_created                                                 tbl_products[]                        @relation("ProductCreatedBy")
+  tbl_products_deleted                                                 tbl_products[]                        @relation("ProductDeletedBy")
+  tbl_products_updated                                                 tbl_products[]                        @relation("ProductUpdatedBy")
+  tbl_profiles_created                                                 tbl_profiles[]                        @relation("ProfileCreatedBy")
+  tbl_profiles_deleted                                                 tbl_profiles[]                        @relation("ProfileDeletedBy")
+  tbl_profiles_updated                                                 tbl_profiles[]                        @relation("ProfileUpdatedBy")
   tbl_purchase_status_history                                          tbl_purchase_status_history[]
-  tbl_purchases_created                                                tbl_purchases[]                @relation("PurchaseCreatedBy")
-  tbl_purchases_deleted                                                tbl_purchases[]                @relation("PurchaseDeletedBy")
-  tbl_purchases_updated                                                tbl_purchases[]                @relation("PurchaseUpdatedBy")
-  tbl_push_subscriptions_created                                       tbl_push_subscriptions[]       @relation("PushSubscriptionCreatedBy")
-  tbl_push_subscriptions_updated                                       tbl_push_subscriptions[]       @relation("PushSubscriptionUpdatedBy")
-  tbl_push_subscriptions                                               tbl_push_subscriptions[]       @relation("PushSubscriptionUser")
+  tbl_purchases_created                                                tbl_purchases[]                       @relation("PurchaseCreatedBy")
+  tbl_purchases_deleted                                                tbl_purchases[]                       @relation("PurchaseDeletedBy")
+  tbl_purchases_updated                                                tbl_purchases[]                       @relation("PurchaseUpdatedBy")
+  tbl_push_subscriptions_created                                       tbl_push_subscriptions[]              @relation("PushSubscriptionCreatedBy")
+  tbl_push_subscriptions_updated                                       tbl_push_subscriptions[]              @relation("PushSubscriptionUpdatedBy")
+  tbl_push_subscriptions                                               tbl_push_subscriptions[]              @relation("PushSubscriptionUser")
+  tbl_received_invoice_status_history                                  tbl_received_invoice_status_history[]
+  tbl_received_invoices_tbl_received_invoices_rin_create_byTotbl_users tbl_received_invoices[]               @relation("tbl_received_invoices_rin_create_byTotbl_users")
+  tbl_received_invoices_tbl_received_invoices_rin_delete_byTotbl_users tbl_received_invoices[]               @relation("tbl_received_invoices_rin_delete_byTotbl_users")
+  tbl_received_invoices_tbl_received_invoices_rin_update_byTotbl_users tbl_received_invoices[]               @relation("ReceivedInvoiceUpdatedBy")
   tbl_sale_status_history                                              tbl_sale_status_history[]
-  tbl_sales_created                                                    tbl_sales[]                    @relation("SaleCreatedBy")
-  tbl_sales_deleted                                                    tbl_sales[]                    @relation("SaleDeletedBy")
-  tbl_sales_updated                                                    tbl_sales[]                    @relation("SaleUpdatedBy")
+  tbl_sales_created                                                    tbl_sales[]                           @relation("SaleCreatedBy")
+  tbl_sales_deleted                                                    tbl_sales[]                           @relation("SaleDeletedBy")
+  tbl_sales_updated                                                    tbl_sales[]                           @relation("SaleUpdatedBy")
   tbl_sessions                                                         tbl_sessions[]
-  tbl_settings_updated                                                 tbl_settings[]                 @relation("SettingUpdatedBy")
-  tbl_supplier_product_aliases_created                                 tbl_supplier_product_aliases[] @relation("SupplierProductAliasCreatedBy")
-  tbl_supplier_product_aliases_updated                                 tbl_supplier_product_aliases[] @relation("SupplierProductAliasUpdatedBy")
+  tbl_settings_updated                                                 tbl_settings[]                        @relation("SettingUpdatedBy")
+  tbl_supplier_product_aliases_created                                 tbl_supplier_product_aliases[]        @relation("SupplierProductAliasCreatedBy")
+  tbl_supplier_product_aliases_updated                                 tbl_supplier_product_aliases[]        @relation("SupplierProductAliasUpdatedBy")
   tbl_supplier_products                                                tbl_supplier_products[]
-  tbl_suppliers_created                                                tbl_suppliers[]                @relation("SupplierCreatedBy")
-  tbl_suppliers_deleted                                                tbl_suppliers[]                @relation("SupplierDeletedBy")
-  tbl_suppliers_updated                                                tbl_suppliers[]                @relation("SupplierUpdatedBy")
+  tbl_suppliers_created                                                tbl_suppliers[]                       @relation("SupplierCreatedBy")
+  tbl_suppliers_deleted                                                tbl_suppliers[]                       @relation("SupplierDeletedBy")
+  tbl_suppliers_updated                                                tbl_suppliers[]                       @relation("SupplierUpdatedBy")
   tbl_user_permissions                                                 tbl_user_permissions[]
-  created_by_user                                                      tbl_users?                     @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
-  tbl_users_created                                                    tbl_users[]                    @relation("UserCreatedBy")
-  deleted_by_user                                                      tbl_users?                     @relation("UserDeletedBy", fields: [use_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_delete_by")
-  tbl_users_deleted                                                    tbl_users[]                    @relation("UserDeletedBy")
-  tbl_profiles                                                         tbl_profiles                   @relation("UserProfile", fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_pro_id")
-  tbl_status                                                           tbl_status                     @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_sta_id")
-  updated_by_user                                                      tbl_users?                     @relation("UserUpdatedBy", fields: [use_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_update_by")
-  tbl_users_updated                                                    tbl_users[]                    @relation("UserUpdatedBy")
+  created_by_user                                                      tbl_users?                            @relation("UserCreatedBy", fields: [use_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_create_by")
+  tbl_users_created                                                    tbl_users[]                           @relation("UserCreatedBy")
+  deleted_by_user                                                      tbl_users?                            @relation("UserDeletedBy", fields: [use_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_delete_by")
+  tbl_users_deleted                                                    tbl_users[]                           @relation("UserDeletedBy")
+  tbl_profiles                                                         tbl_profiles                          @relation("UserProfile", fields: [pro_id], references: [pro_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_pro_id")
+  tbl_status                                                           tbl_status                            @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_sta_id")
+  updated_by_user                                                      tbl_users?                            @relation("UserUpdatedBy", fields: [use_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_users_update_by")
+  tbl_users_updated                                                    tbl_users[]                           @relation("UserUpdatedBy")
 
   @@index([use_email], map: "idx_users_email")
   @@index([pro_id, sta_id], map: "idx_users_profile")
@@ -905,6 +910,7 @@ model tbl_purchases {
   tbl_status                  tbl_status                    @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sta_id")
   tbl_suppliers               tbl_suppliers                 @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sup_id")
   updated_by_user             tbl_users?                    @relation("PurchaseUpdatedBy", fields: [pur_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_update_by")
+  tbl_received_invoices       tbl_received_invoices?
   tbl_supplier_products       tbl_supplier_products[]
 
   @@index([sta_id, pur_state, pur_invoice_date], map: "idx_purchases_state_date")
@@ -939,16 +945,17 @@ model tbl_supplier_products {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_transition_reasons {
-  trr_id                       Int                            @id
-  trr_scope                    String                         @db.VarChar(30)
-  trr_key                      String                         @db.VarChar(30)
-  trr_name                     String                         @db.VarChar(100)
-  trr_requires_observation     Boolean                        @default(false)
-  trr_order                    Int
-  tbl_billing_document_history tbl_billing_document_history[]
-  tbl_billing_documents        tbl_billing_documents[]
-  tbl_purchase_status_history  tbl_purchase_status_history[]
-  tbl_sale_status_history      tbl_sale_status_history[]
+  trr_id                              Int                                   @id
+  trr_scope                           String                                @db.VarChar(30)
+  trr_key                             String                                @db.VarChar(30)
+  trr_name                            String                                @db.VarChar(100)
+  trr_requires_observation            Boolean                               @default(false)
+  trr_order                           Int
+  tbl_billing_document_history        tbl_billing_document_history[]
+  tbl_billing_documents               tbl_billing_documents[]
+  tbl_purchase_status_history         tbl_purchase_status_history[]
+  tbl_received_invoice_status_history tbl_received_invoice_status_history[]
+  tbl_sale_status_history             tbl_sale_status_history[]
 
   @@unique([trr_scope, trr_key], map: "uq_transition_reasons_scope_key")
 }
@@ -1307,4 +1314,83 @@ model tbl_supplier_product_aliases {
   @@index([prd_id], map: "idx_supplier_product_aliases_product")
   @@index([spa_create_by], map: "tbl_supplier_product_aliases_create_by")
   @@index([spa_update_by], map: "tbl_supplier_product_aliases_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tbl_invoice_mails {
+  ima_id                 Int                     @id @default(autoincrement())
+  ima_uid_validity       BigInt
+  ima_uid                BigInt
+  ima_from               String?                 @db.VarChar(200)
+  ima_subject            String?                 @db.VarChar(200)
+  ima_received_at        DateTime?               @db.DateTime(0)
+  ima_result             String                  @db.VarChar(20)
+  ima_detail             String?                 @db.VarChar(300)
+  ima_skipped_issue_date DateTime?               @db.Date
+  ima_create_at          DateTime?               @default(now()) @db.Timestamp(0)
+  tbl_received_invoices  tbl_received_invoices[]
+
+  @@unique([ima_uid_validity, ima_uid], map: "uq_invoice_mails_uid")
+  @@index([ima_received_at], map: "idx_invoice_mails_received")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_received_invoice_status_history {
+  rsh_id                 Int                     @id @default(autoincrement())
+  rin_id                 Int
+  rsh_action             String                  @db.VarChar(20)
+  rsh_from_state         String                  @db.VarChar(12)
+  rsh_to_state           String                  @db.VarChar(12)
+  trr_id                 Int?
+  rsh_observation        String?                 @db.VarChar(500)
+  rsh_create_by          Int?
+  rsh_create_at          DateTime?               @default(now()) @db.Timestamp(0)
+  rsh_idempotency_key    String?                 @unique(map: "uq_received_invoice_history_idempotency_key") @db.Char(36)
+  rsh_idempotency_hash   String?                 @db.Char(64)
+  tbl_users              tbl_users?              @relation(fields: [rsh_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoice_history_create_by")
+  tbl_received_invoices  tbl_received_invoices   @relation(fields: [rin_id], references: [rin_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoice_history_rin_id")
+  tbl_transition_reasons tbl_transition_reasons? @relation(fields: [trr_id], references: [trr_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoice_history_trr_id")
+
+  @@index([rin_id, rsh_create_at], map: "idx_received_invoice_history_invoice")
+  @@index([rsh_create_by], map: "tbl_received_invoice_history_create_by")
+  @@index([trr_id], map: "tbl_received_invoice_history_trr_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tbl_received_invoices {
+  rin_id                                                   Int                                   @id @default(autoincrement())
+  ima_id                                                   Int
+  rin_cufe                                                 String                                @unique(map: "uq_received_invoices_cufe") @db.VarChar(96)
+  rin_supplier_nit                                         String?                               @db.VarChar(20)
+  rin_supplier_name                                        String?                               @db.VarChar(200)
+  rin_invoice_number                                       String?                               @db.VarChar(40)
+  rin_issue_date                                           DateTime                              @db.Date
+  rin_total                                                Decimal?                              @db.Decimal(18, 2)
+  rin_line_count                                           Int                                   @default(0)
+  rin_xml                                                  String                                @db.MediumText
+  rin_state                                                String                                @default("PENDING") @db.VarChar(12)
+  pur_id                                                   Int?                                  @unique(map: "uq_received_invoices_purchase")
+  sta_id                                                   Int                                   @default(1)
+  rin_create_by                                            Int?
+  rin_create_at                                            DateTime?                             @default(now()) @db.Timestamp(0)
+  rin_update_by                                            Int?
+  rin_update_at                                            DateTime?                             @default(now()) @db.Timestamp(0)
+  rin_delete_by                                            Int?
+  rin_delete_at                                            DateTime?                             @db.Timestamp(0)
+  tbl_received_invoice_status_history                      tbl_received_invoice_status_history[]
+  tbl_users_tbl_received_invoices_rin_create_byTotbl_users tbl_users?                            @relation("tbl_received_invoices_rin_create_byTotbl_users", fields: [rin_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_create_by")
+  tbl_users_tbl_received_invoices_rin_delete_byTotbl_users tbl_users?                            @relation("tbl_received_invoices_rin_delete_byTotbl_users", fields: [rin_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_delete_by")
+  tbl_invoice_mails                                        tbl_invoice_mails                     @relation(fields: [ima_id], references: [ima_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_ima_id")
+  tbl_purchases                                            tbl_purchases?                        @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_pur_id")
+  tbl_status                                               tbl_status                            @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_sta_id")
+  updated_by_user                                          tbl_users?                            @relation("ReceivedInvoiceUpdatedBy", fields: [rin_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_received_invoices_update_by")
+
+  @@index([rin_state, rin_issue_date], map: "idx_received_invoices_state_date")
+  @@index([rin_create_by], map: "tbl_received_invoices_create_by")
+  @@index([rin_delete_by], map: "tbl_received_invoices_delete_by")
+  @@index([ima_id], map: "tbl_received_invoices_ima_id")
+  @@index([sta_id], map: "tbl_received_invoices_sta_id")
+  @@index([rin_update_by], map: "tbl_received_invoices_update_by")
 }

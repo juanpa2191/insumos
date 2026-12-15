@@ -35,6 +35,7 @@ Monolito sobre una sola base de datos: la atomicidad se resuelve con transaccion
 | Integración | Cómo | Referencia |
 | --- | --- | --- |
 | Correo (SMTP) | `nodemailer` solo en `common/services/mail.service.js`. Los correos de negocio pasan por la bandeja de salida `tbl_email_outbox`: se encolan en la transacción y se envían después del commit, con reintentos. Sin `SMTP_HOST`, modo vista previa (`server/logs/mail/`) | [DEC-041](decisiones/DEC-041-bandeja-salida-correo.md) |
+| Buzón de facturas (IMAP) | `imapflow` solo en `purchasing/receivedInvoices/invoiceMailbox.js`, en solo lectura. El job `invoiceMail` y el botón "Revisar correo" dejan las facturas electrónicas por verificar. Sin credencial, apagado | [DEC-045](decisiones/DEC-045-buzon-facturas-recibidas.md) |
 
 ## Camino de una petición
 
@@ -107,7 +108,7 @@ El sidebar se arma en runtime desde `tbl_pages` / `tbl_page_permissions` (`GET /
 
 ## Procesos automáticos
 
-`server/src/cron/index.js` registra los jobs de `node-cron` (`name`, `schedule` en UTC con su variable `CRON_<JOB>`, `handler`) y `server.js` los arranca con `startCronJobs()`, salvo en `development` y `test`; ahí se corren a mano con `npm run job -- <nombre>`. Jobs: `emailOutbox` (cada 5 min, reintenta la bandeja de correo) y `passwordResetCleanup` (cada hora, borra los códigos de recuperación vencidos hace más de un día) y `notificationCleanup` (12:30 UTC, borra las notificaciones leídas hace más de 90 días) y `lotExpiry` (12:00 UTC, avisa en la campana los lotes con existencia que entraron en aviso de vencimiento o vencieron, una vez por lote y etapa). El aviso de existencia baja no es un job: lo crea la operación que saca unidades (despachar una venta, anular una compra) en su transacción, con el producto bloqueado, y se publica después del commit (`inventory/stock/stockAlerts.js`). Un job que escribe sigue las reglas de un endpoint (transacción de la utilidad, bloqueo, bitácora con autor de sistema). Los procesos de conciliación **reportan, no corrigen** ([ADR-0004](adr/0004-integridad-transaccional.md), decisión 11).
+`server/src/cron/index.js` registra los jobs de `node-cron` (`name`, `schedule` en UTC con su variable `CRON_<JOB>`, `handler`) y `server.js` los arranca con `startCronJobs()`, salvo en `development` y `test`; ahí se corren a mano con `npm run job -- <nombre>`. Jobs: `emailOutbox` (cada 5 min, reintenta la bandeja de correo) y `passwordResetCleanup` (cada hora, borra los códigos de recuperación vencidos hace más de un día) y `notificationCleanup` (12:30 UTC, borra las notificaciones leídas hace más de 90 días) y `lotExpiry` (12:00 UTC, avisa en la campana los lotes con existencia que entraron en aviso de vencimiento o vencieron, una vez por lote y etapa). El aviso de existencia baja no es un job: lo crea la operación que saca unidades (despachar una venta, anular una compra) en su transacción, con el producto bloqueado, y se publica después del commit (`inventory/stock/stockAlerts.js`). Un job que escribe sigue las reglas de un endpoint (transacción de la utilidad, bloqueo, bitácora con autor de sistema). Los procesos de conciliación **reportan, no corrigen** ([ADR-0004](adr/0004-integridad-transaccional.md), decisión 11). Además, `invoiceMail` (cada 10 min, lee el buzón de facturas).
 
 ## Arranque
 

@@ -53,3 +53,5 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D39 | `uq_push_subscriptions_endpoint`: un navegador suscrito (endpoint) pertenece a una sola sesión; `ck_push_subscriptions_endpoint`: el endpoint es `https://`; la FK a `tbl_sessions` con `ON DELETE CASCADE` borra la suscripción con su sesión | `0039` |
 | INV-D40 | `ck_purchases_discount`: el descuento de la compra va de 0 a menos de 100 % y su valor es ≥ 0 | `0043` |
 | INV-D41 | `uq_supplier_product_aliases_key`: una sola equivalencia por proveedor y clave de la factura; `ck_supplier_product_aliases_units`: unidades entre 1 y 100000 | `0044` |
+| INV-D42 | `tbl_invoice_mails`: `UNIQUE` (`ima_uid_validity`, `ima_uid`): un correo del buzón se anota una vez; su resultado es uno del catálogo (CHECK) | `0045` |
+| INV-D43 | `tbl_received_invoices`: `UNIQUE` sobre `rin_cufe` (una factura electrónica se recibe una vez) y CHECK estado ⇔ compra: tiene `pur_id` si y solo si está `REGISTERED` | `0045` |

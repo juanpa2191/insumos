@@ -196,8 +196,9 @@ Cada proyecto tiene un `.env.template` versionado y un `.env` local que no se ve
 | `LOG_LEVEL` | Nivel de Winston | `http` en desarrollo, `info` en producción |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Cuenta SMTP de `nodemailer` (DEC-041) | Sin `SMTP_HOST`: modo vista previa, los correos se guardan en `server/logs/mail/` y no salen. Con `SMTP_HOST`, `MAIL_FROM` es obligatorio. `SMTP_PORT` 465 por defecto (`SMTP_SECURE` true) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Claves de Web Push (desglose F de notificaciones) | En desarrollo se generan solas si faltan. En producción se crean una vez con `npx web-push generate-vapid-keys` y no se cambian; `VAPID_SUBJECT` (`mailto:` o `https://`, nunca localhost) es obligatorio con las claves. Sin claves, el push queda apagado; una sola, el servidor no arranca |
+| `INVOICE_MAIL_USER`, `INVOICE_MAIL_PASSWORD`, `INVOICE_MAIL_HOST`, `INVOICE_MAIL_PORT` | Buzón de facturas de proveedores (DEC-045) | Sin usuario y contraseña la función queda apagada; con uno solo de los dos, el arranque falla. La contraseña es una **de aplicación** de Google. `imap.gmail.com` y `993` por defecto |
 | `NODE_ENV` | `production` en el despliegue | Oculta stacks y mensajes no clasificados; desactiva el aprovisionamiento |
-| `CRON_<JOB>` | Horario de cada tarea programada, en UTC | Una variable por job, con valor por defecto en el código: `CRON_EMAIL_OUTBOX` (`*/5 * * * *`), `CRON_PASSWORD_RESET_CLEANUP` (`17 * * * *`), `CRON_NOTIFICATION_CLEANUP` (`30 12 * * *`), `CRON_LOT_EXPIRY` (`0 12 * * *`). Un horario inválido hace fallar el arranque |
+| `CRON_<JOB>` | Horario de cada tarea programada, en UTC | Una variable por job, con valor por defecto en el código: `CRON_EMAIL_OUTBOX` (`*/5 * * * *`), `CRON_PASSWORD_RESET_CLEANUP` (`17 * * * *`), `CRON_NOTIFICATION_CLEANUP` (`30 12 * * *`), `CRON_LOT_EXPIRY` (`0 12 * * *`), `CRON_INVOICE_MAIL` (`*/10 * * * *`). Un horario inválido hace fallar el arranque |
 
 ### Cliente
 
@@ -250,6 +251,7 @@ En **Railway**, desde el CI ([DEC-043](decisiones/DEC-043-despliegue-railway.md)
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` en `server/`. **No cambiarlas después**: anulan las suscripciones push |
 | `VAPID_SUBJECT` | `mailto:<correo de la empresa>` |
 | `SMTP_*`, `MAIL_FROM` | Cuando haya cuenta de correo. Sin ellas, enviar una cuenta de cobro responde 503 |
+| `INVOICE_MAIL_USER` / `INVOICE_MAIL_PASSWORD` | Buzón exclusivo de facturas y su contraseña de aplicación. Sin ellas no llegan facturas por correo |
 
 `PORT` la pone Railway. Las demás opcionales están en `server/.env.template`.
 

@@ -69,3 +69,4 @@ Desde `DEC-037`.
 | [DEC-042](DEC-042-pwa-solo-cascara.md) | 2026-12-02 | PWA: el service worker solo guarda la cáscara (sin respuestas de `/api`) y se actualiza con aviso | Obligatoria | — |
 | [DEC-043](DEC-043-despliegue-railway.md) | 2026-12-07 | Despliegue continuo en Railway desde el CI: un servicio con API y SPA, migraciones en el pre-deploy | Obligatoria | — |
 | [DEC-044](DEC-044-lector-facturas-local.md) | 2026-12-11 | Lector de facturas local (ONNX) en un proceso aparte: una foto a la vez, tiempo máximo, la foto no se guarda y lo leído es una propuesta | Obligatoria | — |
+| [DEC-045](DEC-045-buzon-facturas-recibidas.md) | 2026-12-15 | Facturas por correo: buzón exclusivo en solo lectura, credencial solo en el entorno, y lo recibido queda por verificar sin tocar el inventario | Obligatoria | 0004 |

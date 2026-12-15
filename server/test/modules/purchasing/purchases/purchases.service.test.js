@@ -103,6 +103,27 @@ describe("purchases.service: borrador", () => {
     });
   });
 
+  describe("con una factura que llegó por correo (SPEC_FACTURAS_CORREO)", () => {
+    const save = () => service.savePurchase({ purId: 0, input: input({ rinId: 12 }), ctx, idempotencyKey: KEY });
+
+    it("bloquea primero la factura y la deja registrada con la compra", async () => {
+      purchaseIs(null);
+      prismaMock.tbl_received_invoices.findUnique.mockResolvedValue({ rin_state: "PENDING" });
+      prismaMock.tbl_purchases.create.mockResolvedValue({ pur_id: 4 });
+      await save();
+      expect(lockedTables()).toEqual(["tbl_received_invoices", "tbl_suppliers", "tbl_products"]);
+      expect(prismaMock.tbl_received_invoices.update).toHaveBeenCalledWith({ where: { rin_id: 12 }, data: { rin_state: "REGISTERED", pur_id: 4, rin_update_by: 1 } });
+      expect(prismaMock.tbl_received_invoice_status_history.create.mock.calls[0][0].data).toMatchObject({ rin_id: 12, rsh_action: "register", rsh_to_state: "REGISTERED" });
+    });
+
+    it("si otra persona ya la registró: 409 y no se crea la compra", async () => {
+      purchaseIs(null);
+      prismaMock.tbl_received_invoices.findUnique.mockResolvedValue({ rin_state: "REGISTERED" });
+      await expect(save()).rejects.toMatchObject({ statusCode: 409, message: "La factura ya está registrada." });
+      expect(prismaMock.tbl_purchases.create).not.toHaveBeenCalled();
+    });
+  });
+
   it("la misma factura del mismo proveedor: 409 con la compra existente", async () => {
     purchaseIs(null);
     prismaMock.tbl_purchases.findFirst.mockResolvedValue({ pur_id: 2 });

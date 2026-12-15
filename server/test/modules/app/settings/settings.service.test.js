@@ -33,6 +33,17 @@ describe("settings.service", () => {
     expect(prismaMock.tbl_settings.update).not.toHaveBeenCalled();
   });
 
+  it("una fecha se guarda solo si el día existe", async () => {
+    const cutoff = { set_id: 20, set_key: "INVOICE_MAIL_CUTOFF_DATE", set_name: "Fecha de corte", set_value: "2027-01-01" };
+    prismaMock.tbl_settings.findUnique.mockResolvedValue(cutoff);
+    prismaMock.tbl_audit_log.createMany.mockResolvedValue({ count: 1 });
+    for (const value of ["2027-02-30", "01/02/2027", "1999-01-01", ""]) {
+      await expect(service.saveSetting({ key: "INVOICE_MAIL_CUTOFF_DATE", value, ctx })).rejects.toMatchObject({ statusCode: 400, message: "La fecha de corte no es válida." });
+    }
+    await service.saveSetting({ key: "INVOICE_MAIL_CUTOFF_DATE", value: "2027-02-28", ctx });
+    expect(prismaMock.tbl_settings.update.mock.calls[0][0].data).toEqual({ set_value: "2027-02-28", set_update_by: 1 });
+  });
+
   it("una clave que no está declarada: 404", async () => {
     await expect(service.saveSetting({ key: "OTRA", value: "1", ctx })).rejects.toMatchObject({ statusCode: 404 });
   });

@@ -57,6 +57,8 @@ export const savePurchaseController = handle(
   async (req) => {
     const input = Object.fromEntries(INPUT_FIELDS.map((field) => [field, req.body[field]]));
     input.lines = (req.body.lines ?? []).map((line) => ({ ...Object.fromEntries(LINE_FIELDS.map((field) => [field, line?.[field]])), source: pickSource(line?.source) }));
+    // Solo al crear: la factura recibida por correo de la que sale la compra (SPEC_FACTURAS_CORREO).
+    if (!req.body.purId && req.body.rinId) input.rinId = req.body.rinId;
     const canEditPrice = await canEditSalePrice(req.user);
     return service.savePurchase({ purId: req.body.purId || 0, input, canEditPrice, ctx: auditContext(req), idempotencyKey: keyOf(req) });
   },

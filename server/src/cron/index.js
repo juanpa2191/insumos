@@ -7,6 +7,7 @@ import { processDueEmails } from "../common/services/emailOutbox.service.js";
 import { deleteOldReadNotifications } from "../common/services/notification.service.js";
 import { deleteExpiredResetCodes } from "../modules/auth/auth.service.js";
 import { runLotExpiryAlerts } from "../modules/inventory/stock/stockAlerts.js";
+import { runInvoiceMailJob } from "../modules/purchasing/receivedInvoices/invoiceMail.service.js";
 import "../modules/main.emails.js";
 
 // Horario de cada job: variable CRON_<JOB> del .env, o el valor por defecto de aquí (STACK.md).
@@ -22,6 +23,8 @@ export const CRON_JOBS = Object.freeze([
   // Avisa los lotes con existencia que entraron en aviso de vencimiento o vencieron (SPEC_NOTIFICACIONES, etapa E).
   // 12:00 UTC = 7:00 a. m. en Colombia.
   Object.freeze({ name: "lotExpiry", schedule: scheduleFrom("CRON_LOT_EXPIRY", "0 12 * * *"), handler: () => runLotExpiryAlerts() }),
+  // Trae las facturas electrónicas del buzón y las deja por verificar (SPEC_FACTURAS_CORREO). Apagado sin credencial.
+  Object.freeze({ name: "invoiceMail", schedule: scheduleFrom("CRON_INVOICE_MAIL", "*/10 * * * *"), handler: () => runInvoiceMailJob() }),
 ]);
 
 const findJob = (name) => {

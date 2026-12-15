@@ -68,6 +68,21 @@ const readPushConfig = () => {
   return Object.freeze({ publicKey, privateKey, subject: subject || "mailto:soporte@insumos-medicos.dev", configured });
 };
 
+// Buzón de facturas de los proveedores (docs/specs/SPEC_FACTURAS_CORREO.md). Sin usuario y clave la lectura
+// queda apagada; uno solo es un error. La clave de aplicación de Google se copia con espacios: se quitan.
+const readInvoiceMailConfig = () => {
+  const user = optional("INVOICE_MAIL_USER");
+  const password = optional("INVOICE_MAIL_PASSWORD").replace(/\s+/g, "");
+  if (Boolean(user) !== Boolean(password)) {
+    throw new Error("El buzón de facturas necesita INVOICE_MAIL_USER e INVOICE_MAIL_PASSWORD juntos en server/.env.");
+  }
+  const port = Number(optional("INVOICE_MAIL_PORT") || 993);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`INVOICE_MAIL_PORT inválido: "${process.env.INVOICE_MAIL_PORT}". Usa un puerto entre 1 y 65535 (993).`);
+  }
+  return Object.freeze({ host: optional("INVOICE_MAIL_HOST") || "imap.gmail.com", port, user, password, configured: Boolean(user) });
+};
+
 const jwtSecret = required("JWT_SECRET");
 if (jwtSecret.length < 32) {
   throw new Error("JWT_SECRET debe tener al menos 32 caracteres.");
@@ -90,4 +105,5 @@ export const ENV = Object.freeze({
     .filter(Boolean),
   mail: readMailConfig(),
   push: readPushConfig(),
+  invoiceMail: readInvoiceMailConfig(),
 });

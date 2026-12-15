@@ -10,6 +10,9 @@ jest.unstable_mockModule("../../src/modules/auth/auth.service.js", () => ({ dele
 jest.unstable_mockModule("../../src/modules/inventory/stock/stockAlerts.js", () => ({
   runLotExpiryAlerts: jest.fn().mockResolvedValue({ expiring: 1, expired: 0, notifications: 2 }),
 }));
+jest.unstable_mockModule("../../src/modules/purchasing/receivedInvoices/invoiceMail.service.js", () => ({
+  runInvoiceMailJob: jest.fn().mockResolvedValue({ skipped: "sin configurar" }),
+}));
 const { CRON_JOBS, runJob } = await import("../../src/cron/index.js");
 
 describe("procesos programados", () => {
@@ -26,6 +29,10 @@ describe("procesos programados", () => {
 
   it("notificationCleanup borra las notificaciones leídas viejas", async () => {
     await expect(runJob("notificationCleanup")).resolves.toEqual({ deleted: 2 });
+  });
+
+  it("invoiceMail revisa el buzón de facturas", async () => {
+    await expect(runJob("invoiceMail")).resolves.toEqual({ skipped: "sin configurar" });
   });
 
   it("lotExpiry corre el aviso de vencimientos", async () => {

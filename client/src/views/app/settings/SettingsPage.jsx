@@ -5,22 +5,50 @@
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, CircularProgress, Divider, Grid, Stack, TextField, Typography } from '@mui/material';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { getSettingsAPI, saveSettingAPI } from 'api/requests/settingsApi';
 import useCanDo from 'hooks/useCanDo';
+import useDateDraft from 'hooks/useDateDraft';
 import MainCard from 'ui-component/cards/MainCard';
 import LastModifiedCell from 'ui-component/extended/LastModifiedCell';
 import { apiErrorMessage, showError, showSuccess } from 'services/ToastService';
+import { parseDateOnly, toDateOnly } from 'utils/dateValue';
 import CompanyImages from './CompanyImages';
 
 const HELP = {
-  EXPIRY_WARNING_MONTHS: 'Los lotes que vencen dentro de este plazo se muestran con aviso para venderlos pronto. Aplica a todos los productos.',
+  EXPIRY_WARNING_MONTHS:
+    'Los lotes que vencen dentro de este plazo se muestran con aviso para venderlos pronto. Aplica a todos los productos.',
   PAYMENT_TERM_DAYS: 'Se imprime como "Plazo máximo de pago" y define la fecha de vencimiento de la cuenta.',
   CHARGE_ACCOUNT_FIRST_NUMBER:
     'La siguiente cuenta toma el mayor entre este número y la última emitida + 1. Súbelo si emitiste cuentas a mano; nunca reutiliza un número.',
+  INVOICE_MAIL_CUTOFF_DATE: 'Solo entran las facturas electrónicas emitidas desde este día.',
   COMPANY_DESCRIPTION: 'Texto del encabezado, junto al logo.',
   CHARGE_ACCOUNT_LEGAL_TEXT: 'Garantías, devoluciones y aspectos legales, al final de la cuenta.'
 };
+
+const COMPANY = 'Empresa: cuenta de cobro';
+
+/** Fecha escrita → lo que se guarda: "AAAA-MM-DD", '' si está vacía o 'invalid' si está a medias. */
+const toStoredDate = (date) => (date === null ? '' : (toDateOnly(date) ?? 'invalid'));
+
+function DateValue({ value, onChange, disabled }) {
+  const [date, setDraft] = useDateDraft(value, toStoredDate, parseDateOnly);
+  return (
+    <DatePicker
+      label="Valor"
+      value={date}
+      onChange={(next) => {
+        setDraft(next);
+        onChange(toStoredDate(next));
+      }}
+      disabled={disabled}
+      slotProps={{ textField: { fullWidth: true, size: 'small', error: value === 'invalid' } }}
+    />
+  );
+}
+
+DateValue.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, disabled: PropTypes.bool.isRequired };
 
 const GENERAL = 'General';
 
@@ -32,6 +60,8 @@ function SettingRow({ setting, canEdit, onSaved }) {
   let range = '';
   if (setting.type === 'integer') range = `Entre ${setting.min} y ${setting.max}.`;
   else if (isText) range = `${String(value).length} de ${setting.maxLength}${setting.required ? '' : ' · opcional'}`;
+  const isDate = setting.type === 'date';
+  const incomplete = isDate && (value === '' || value === 'invalid');
   const wide = isText && setting.multiline;
 
   const save = async () => {
@@ -56,23 +86,27 @@ function SettingRow({ setting, canEdit, onSaved }) {
         </Typography>
       </Grid>
       <Grid size={{ xs: 12, sm: isText ? 12 : 6, md: wide ? 9 : 3 }}>
-        <TextField
-          fullWidth
-          size="small"
-          label="Valor"
-          value={value}
-          onChange={(e) => setValue(isText ? e.target.value.slice(0, setting.maxLength) : e.target.value)}
-          disabled={!canEdit || saving}
-          helperText={range}
-          multiline={wide}
-          minRows={wide ? 3 : undefined}
-          slotProps={{ htmlInput: { inputMode: setting.type === 'integer' ? 'numeric' : 'text' } }}
-        />
+        {isDate ? (
+          <DateValue value={value} onChange={setValue} disabled={!canEdit || saving} />
+        ) : (
+          <TextField
+            fullWidth
+            size="small"
+            label="Valor"
+            value={value}
+            onChange={(e) => setValue(isText ? e.target.value.slice(0, setting.maxLength) : e.target.value)}
+            disabled={!canEdit || saving}
+            helperText={range}
+            multiline={wide}
+            minRows={wide ? 3 : undefined}
+            slotProps={{ htmlInput: { inputMode: setting.type === 'integer' ? 'numeric' : 'text' } }}
+          />
+        )}
       </Grid>
       <Grid size={{ xs: 12, sm: isText ? 12 : 6, md: 3 }}>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           {canEdit && (
-            <Button variant="contained" onClick={save} disabled={!changed || saving}>
+            <Button variant="contained" onClick={save} disabled={!changed || incomplete || saving}>
               {saving ? 'Guardando…' : 'Guardar'}
             </Button>
           )}
@@ -130,7 +164,7 @@ export default function SettingsPage() {
             {rows.map((setting) => (
               <SettingRow key={`${setting.key}-${setting.value}`} setting={setting} canEdit={canEdit} onSaved={load} />
             ))}
-            {group !== GENERAL && (
+            {group === COMPANY && (
               <>
                 <Typography variant="subtitle1" sx={{ mt: 2 }}>
                   Imágenes de la cuenta de cobro

@@ -6,7 +6,8 @@
 // Los importes los calcula el servidor (DEC-024); las reglas las vuelve a aplicar al guardar.
 // "Cargar factura (foto)" llena la compra con lo leído (DESGLOSE_LECTURA_FOTO): lo reconocido entra como
 // línea; lo sugerido y lo que no tiene producto queda en "Renglones por revisar", y no se guarda mientras
-// quede alguno sin decidir.
+// quede alguno sin decidir. Una factura que llegó por correo (SPEC_FACTURAS_CORREO) se abre igual, con
+// `receivedItem`: al guardar, queda registrada con su compra.
 import PropTypes from 'prop-types';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Controller, FormProvider, useFieldArray, useForm } from 'react-hook-form';
@@ -43,6 +44,7 @@ import {
   getSupplierProductCostAPI,
   savePurchaseAPI
 } from 'api/requests/purchasesApi';
+import { getReceivedInvoiceProposalAPI } from 'api/requests/receivedInvoicesApi';
 import useCanDo from 'hooks/useCanDo';
 import BarcodeInput from 'ui-component/extended/BarcodeInput';
 import { displayBarcode, scanFeedback } from 'utils/barcode';
@@ -92,6 +94,17 @@ const supplierDraft = (typed) => {
   return { businessName: textTyped.toUpperCase() };
 };
 
+const dialogTitle = (purId, received) => {
+  if (received) return received.invoiceNumber ? `Verificar factura ${received.invoiceNumber}` : 'Verificar factura';
+  return purId ? 'Editar compra' : 'Registrar compra';
+};
+
+/** Proveedor nuevo: lo que se escribió en el buscador o, si nada, el de la factura que llegó por correo. */
+const newSupplierDraft = (typed, received) =>
+  !typed && received
+    ? { documentNumber: received.supplierNit ?? '', businessName: (received.supplierName ?? '').toUpperCase() }
+    : supplierDraft(typed);
+
 const PENDING_REVIEW = 'Revisa los renglones de la factura antes de guardar.';
 const countMarks = (rows) => ({
   rows: rows.length,
@@ -99,7 +112,12 @@ const countMarks = (rows) => ({
   suggested: rows.filter((r) => r.mark === READ_MARKS.SUGGESTED).length,
   none: rows.filter((r) => r.mark === READ_MARKS.NONE).length
 });
-const addCounts = (a, b) => ({ rows: a.rows + b.rows, recognized: a.recognized + b.recognized, suggested: a.suggested + b.suggested, none: a.none + b.none });
+const addCounts = (a, b) => ({
+  rows: a.rows + b.rows,
+  recognized: a.recognized + b.recognized,
+  suggested: a.suggested + b.suggested,
+  none: a.none + b.none
+});
 
 const sameLot = (a, b) => (a ?? '').trim().toUpperCase() === (b ?? '').trim().toUpperCase();
 
@@ -132,6 +150,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   // Factura leída en revisión: resumen, avisos y renglones por decidir (DESGLOSE_LECTURA_FOTO).
   const [review, setReview] = useState(null);
   const saveKey = useRef(null);
+  // Factura recibida por correo de la que sale la compra: { rinId, supplierNit, supplierName, invoiceNumber }.
+  const [received, setReceived] = useState(null);
   const confirmKey = useRef(null);
   const costCache = useRef(new Map());
   const lotsCache = useRef(new Map());
@@ -158,7 +178,8 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
       .then(({ data }) => {
         if (!current) return;
         setPrefixes(data);
-        if (data.length && isInvoicePrefixOnly(getValues('invoiceNumber'))) setValue('invoiceNumber', `${data[0].prefix}-`, { shouldDirty: true });
+        if (data.length && isInvoicePrefixOnly(getValues('invoiceNumber')))
+          setValue('invoiceNumber', `${data[0].prefix}-`, { shouldDirty: true });
       })
       .catch(() => current && setPrefixes([]));
     return () => {
@@ -221,11 +242,22 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   useImperativeHandle(ref, () => ({
     newItem() {
       saveKey.current = newIdempotencyKey();
+      setReceived(null);
       methods.reset({ ...EMPTY });
       return start(() => loadSuppliers());
     },
+    receivedItem(row) {
+      saveKey.current = newIdempotencyKey();
+      setReceived(row);
+      methods.reset({ ...EMPTY });
+      return start(async () => {
+        const [{ data }] = await Promise.all([getReceivedInvoiceProposalAPI(row.rinId), loadSuppliers()]);
+        await onInvoiceRead(data, 'replace');
+      });
+    },
     editItem(row) {
       saveKey.current = null;
+      setReceived(null);
       methods.reset({ ...EMPTY, purId: row.purId });
       return start(async () => {
         const { data } = await getPurchaseAPI(row.purId);
@@ -289,7 +321,11 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     // Un lote ya recibido trae también su marca, laboratorio y registro (no cambian: DESGLOSE_LOTE_MARCA_REGISTRO).
     if (scanned.lotNumber) {
       const known = lots.find((l) => sameLot(l.lotNumber, scanned.lotNumber));
-      return { lotNumber: scanned.lotNumber, expiryDate: scanned.expiryDate || (known?.expiryDate ?? ''), ...(known ? identityOf(known) : {}) };
+      return {
+        lotNumber: scanned.lotNumber,
+        expiryDate: scanned.expiryDate || (known?.expiryDate ?? ''),
+        ...(known ? identityOf(known) : {})
+      };
     }
     const last = product.tracksLot ? lots[0] : null;
     return {
@@ -388,11 +424,18 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
       costCache.current = new Map();
       setValue('supId', result.supId, { shouldDirty: true, shouldValidate: true });
     }
-    if (result.invoiceNumber && isInvoicePrefixOnly(getValues('invoiceNumber'))) setValue('invoiceNumber', result.invoiceNumber, { shouldDirty: true, shouldValidate: true });
+    if (result.invoiceNumber && isInvoicePrefixOnly(getValues('invoiceNumber')))
+      setValue('invoiceNumber', result.invoiceNumber, { shouldDirty: true, shouldValidate: true });
     const recognized = result.rows.filter((r) => r.mark === READ_MARKS.RECOGNIZED && r.product);
     const toReview = result.rows.filter((r) => !(r.mark === READ_MARKS.RECOGNIZED && r.product));
     const newLines = recognized.map((r) =>
-      lineFromReading(r, r.product, { quantity: r.quantity, unitCost: r.unitCost, invoiceUnits: r.source?.invoiceUnits, productUnits: r.source?.productUnits, lot: r.lot })
+      lineFromReading(r, r.product, {
+        quantity: r.quantity,
+        unitCost: r.unitCost,
+        invoiceUnits: r.source?.invoiceUnits,
+        productUnits: r.source?.productUnits,
+        lot: r.lot
+      })
     );
     if (mode === 'replace') lines.replace(newLines);
     else lines.append(newLines);
@@ -414,7 +457,12 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
     let converted = { quantity: row.invoice?.quantity ?? null, unitCost: row.invoice?.unitCost ?? null };
     try {
       if (invoiceUnits !== 1 || productUnits !== 1) {
-        const { data } = await convertInvoiceUnitsAPI({ quantity: converted.quantity, unitCost: converted.unitCost, invoiceUnits, productUnits });
+        const { data } = await convertInvoiceUnitsAPI({
+          quantity: converted.quantity,
+          unitCost: converted.unitCost,
+          invoiceUnits,
+          productUnits
+        });
         converted = data;
       }
       const lot = await knownLot(product, row.lotNumber);
@@ -445,7 +493,9 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
   };
 
   const save = async (values) => {
-    const { data } = await savePurchaseAPI(toPayload(values, { canEditPrice }), saveKey.current);
+    const payload = toPayload(values, { canEditPrice });
+    if (!values.purId && received) payload.rinId = received.rinId;
+    const { data } = await savePurchaseAPI(payload, saveKey.current);
     if (!values.purId) {
       // Creada: los siguientes intentos editan el mismo borrador.
       setValue('purId', data.purId);
@@ -506,7 +556,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
       sx={{ '& .MuiDialog-paper': { height: { sm: 'calc(100% - 64px)' } } }}
     >
       <DialogTitle sx={{ pr: 6 }}>
-        {purId ? 'Editar compra' : 'Registrar compra'}
+        {dialogTitle(purId, received)}
         <IconButton aria-label="Cerrar" onClick={close} disabled={Boolean(busy)} sx={{ position: 'absolute', right: 12, top: 12 }}>
           <CloseIcon />
         </IconButton>
@@ -543,7 +593,7 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                           value={supplierOption}
                           onChange={(_e, option) => {
                             if (option?.create) {
-                              supplierDialog.current.newItem(supplierDraft(option.typed));
+                              supplierDialog.current.newItem(newSupplierDraft(option.typed, received));
                               return;
                             }
                             field.onChange(option?.value ?? null);
@@ -616,7 +666,9 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                             size="small"
                             variant="outlined"
                             sx={{ minWidth: 0, px: 1 }}
-                            onClick={() => setValue('invoiceNumber', withInvoicePrefix(getValues('invoiceNumber'), prefix), { shouldDirty: true })}
+                            onClick={() =>
+                              setValue('invoiceNumber', withInvoicePrefix(getValues('invoiceNumber'), prefix), { shouldDirty: true })
+                            }
                           >
                             {prefix}
                           </Button>
@@ -658,9 +710,12 @@ const PurchaseDialog = forwardRef(function PurchaseDialog({ onSaved }, ref) {
                   </Grid>
                 </FormSection>
                 <FormSection title="Agregar producto">
-                  <Grid size={{ xs: 12 }}>
-                    <InvoiceReader supId={supId ?? undefined} hasLines={lineCount > 0} disabled={Boolean(busy)} onRead={onInvoiceRead} />
-                  </Grid>
+                  {/* Al verificar una factura recibida ya está cargada: sin estos botones, los renglones quedan más cerca. */}
+                  {!received && (
+                    <Grid size={{ xs: 12 }}>
+                      <InvoiceReader supId={supId ?? undefined} hasLines={lineCount > 0} disabled={Boolean(busy)} onRead={onInvoiceRead} />
+                    </Grid>
+                  )}
                   {!supId && (
                     <Grid size={{ xs: 12 }}>
                       <Alert severity="info">Elige el proveedor primero: así se propone el último costo de cada producto.</Alert>

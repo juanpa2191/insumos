@@ -19,6 +19,8 @@ export const NOTIFICATION_TYPES = Object.freeze({
   LOT_EXPIRED: "LOT_EXPIRED",
   LOW_STOCK: "LOW_STOCK",
   EMAIL_FAILED: "EMAIL_FAILED",
+  INVOICE_RECEIVED: "INVOICE_RECEIVED",
+  INVOICE_MAIL_FAILED: "INVOICE_MAIL_FAILED",
 });
 export const NOTIFICATION_EVENT = "notification:new";
 /** Las leídas se borran pasados estos días. */

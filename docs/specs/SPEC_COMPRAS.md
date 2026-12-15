@@ -290,6 +290,10 @@ La cámara solo funciona en **HTTPS** (o en `localhost`): en producción el siti
 - **Configuración de la pistola:** debe terminar con Enter y, para GS1, transmitir el separador GS (en muchas se activa con un código de configuración del manual). Se verifica con la pistola real antes de cerrar la etapa.
 - **Cámara:** necesita HTTPS en producción y permiso del navegador; con poca luz o códigos pequeños es más lenta que la pistola.
 
+## Facturas recibidas por correo
+
+`save_purchase` recibe `rinId` opcional, solo al crear: en la misma transacción la factura recibida pasa a "Registrada" con esta compra. Si ya no está por verificar responde 409. Detalle: [`SPEC_FACTURAS_CORREO`](SPEC_FACTURAS_CORREO.md).
+
 ## Fuera de alcance
 
 - Órdenes de compra, recepciones parciales, pagos y cuentas por pagar.

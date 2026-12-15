@@ -99,6 +99,7 @@ export const savePurchaseSchema = [
   unitsRule(body("lines.*.source.productUnits").optional()),
   body("lines.*.serials").optional({ values: "null" }).isArray({ max: MAX_SERIALS_PER_LINE }).withMessage(`Hasta ${MAX_SERIALS_PER_LINE} seriales por línea.`),
   upper(body("lines.*.serials.*").isString().trim().notEmpty().withMessage("Serial vacío.").isLength({ max: 60 }).withMessage("El serial admite hasta 60 caracteres.")),
+  body("rinId").optional({ values: "falsy" }).isInt({ min: 1 }).withMessage("La factura recibida no es válida.").toInt(),
   idempotencyKeyRule((req) => isNewRecord(req.body.purId)),
 ];
 

@@ -1,8 +1,10 @@
 // Compras (docs/specs/SPEC_COMPRAS.md): listado con pestañas por estado del workflow (borrador,
 // confirmada, anulada), filtros según los datos (DEC-040), exportación (DEC-027), registrar compra y
 // detalle con confirmar y anular. Las acciones de cada fila salen de `allowedActions` del servidor
-// cruzadas con los permisos.
+// cruzadas con los permisos. La primera pestaña, "Por verificar" (?tab=received), es la bandeja de facturas que
+// llegan por correo (SPEC_FACTURAS_CORREO).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -10,6 +12,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { deletePurchaseAPI, exportPurchasesAPI, getPurchaseFilterOptionsAPI, paginationPurchasesAPI } from 'api/requests/purchasesApi';
+import { paginationReceivedInvoicesAPI } from 'api/requests/receivedInvoicesApi';
 import useCanDo from 'hooks/useCanDo';
 import useListFilters from 'hooks/useListFilters';
 import useServerList from 'hooks/useServerList';
@@ -26,6 +29,7 @@ import PurchaseDetailDialog from './components/PurchaseDetailDialog';
 import PurchaseDialog from './components/PurchaseDialog';
 import PurchaseLinesPreview from './components/PurchaseLinesPreview';
 import PurchaseStateChip from './components/PurchaseStateChip';
+import ReceivedInvoicesTab from './components/ReceivedInvoicesTab';
 import { STATE_TABS } from './purchaseOptions';
 
 const COLUMNS = [
@@ -72,6 +76,10 @@ const FILTER_FIELDS = [
   { key: 'dateTo', label: 'Pago hasta', type: 'date' }
 ];
 
+/** Pestaña de las facturas por correo: no es un estado de la compra. */
+const RECEIVED = 'RECEIVED';
+const RECEIVED_PARAM = 'received';
+
 export default function PurchasePage() {
   const canDo = useCanDo();
   const editor = useRef(null);
@@ -81,6 +89,33 @@ export default function PurchasePage() {
   const listFilters = useMemo(() => ({ ...filters.applied, ...(state ? { state } : {}) }), [filters.applied, state]);
   const list = useServerList(paginationPurchasesAPI, { filters: listFilters, defaultSort: 'number', defaultOrder: -1 });
   const { reload } = list;
+  // "Por verificar" va en la URL: el aviso de la campana abre Compras en esa pestaña.
+  const [params, setParams] = useSearchParams();
+  const showReceived = params.get('tab') === RECEIVED_PARAM;
+  const [pendingInvoices, setPendingInvoices] = useState(0);
+  const [receivedKey, setReceivedKey] = useState(0);
+  const onReceivedChanged = useCallback(() => setReceivedKey((key) => key + 1), []);
+  const onSaved = useCallback(() => {
+    reload();
+    onReceivedChanged();
+  }, [reload, onReceivedChanged]);
+  const onVerify = useCallback((row) => editor.current.receivedItem(row), []);
+
+  useEffect(() => {
+    let current = true;
+    paginationReceivedInvoicesAPI({ rows: 1 })
+      .then(({ data }) => current && setPendingInvoices(data.stateCounts?.PENDING ?? 0))
+      .catch(() => current && setPendingInvoices(0));
+    return () => {
+      current = false;
+    };
+  }, [receivedKey]);
+
+  const tabs = useMemo(() => [{ value: RECEIVED, label: 'Por verificar', count: pendingInvoices }, ...STATE_TABS], [pendingInvoices]);
+  const onTabChange = (value) => {
+    setParams(value === RECEIVED ? { tab: RECEIVED_PARAM } : {}, { replace: true });
+    if (value !== RECEIVED) setState(value);
+  };
   const [facets, setFacets] = useState({});
   const facetParams = JSON.stringify(listFilters);
 
@@ -98,7 +133,9 @@ export default function PurchasePage() {
   const fields = useMemo(
     () =>
       FILTER_FIELDS.map((field) =>
-        field.facet ? { ...field, options: (facets[field.key] ?? []).map((o) => ({ value: o.value, label: `${o.label} (${o.count})` })) } : field
+        field.facet
+          ? { ...field, options: (facets[field.key] ?? []).map((o) => ({ value: o.value, label: `${o.label} (${o.count})` })) }
+          : field
       ),
     [facets]
   );
@@ -135,7 +172,10 @@ export default function PurchasePage() {
     [canCreate, canDelete, reload]
   );
 
-  const exportParams = useMemo(() => ({ ...listFilters, sortField: list.sort.field, sortOrder: list.sort.order }), [listFilters, list.sort]);
+  const exportParams = useMemo(
+    () => ({ ...listFilters, sortField: list.sort.field, sortOrder: list.sort.order }),
+    [listFilters, list.sort]
+  );
   const hasFilters = filters.activeCount > 0 || state !== null;
 
   const newButton = canCreate && (
@@ -152,39 +192,52 @@ export default function PurchasePage() {
       hideTitleOnMobile
       actions={
         <Stack direction="row" spacing={1}>
-          {canDo('purchasing.purchases.export') && (
-            <ExportButton request={exportPurchasesAPI} params={exportParams} disabled={list.loading || list.total === 0} fileName="compras" />
+          {canDo('purchasing.purchases.export') && !showReceived && (
+            <ExportButton
+              request={exportPurchasesAPI}
+              params={exportParams}
+              disabled={list.loading || list.total === 0}
+              fileName="compras"
+            />
           )}
           {newButton}
         </Stack>
       }
     >
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { md: 'center' }, mb: 1 }}>
-        <FilterButton fields={fields} filters={filters} />
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={2}
+        sx={{ justifyContent: 'space-between', alignItems: { md: 'center' }, mb: 1 }}
+      >
+        {!showReceived && <FilterButton fields={fields} filters={filters} />}
         <Box sx={{ minWidth: 0 }}>
-          <StatusTabs value={state} onChange={setState} counts={list.response.stateCounts ?? {}} tabs={STATE_TABS} />
+          <StatusTabs value={showReceived ? RECEIVED : state} onChange={onTabChange} counts={list.response.stateCounts ?? {}} tabs={tabs} />
         </Box>
       </Stack>
-      <DataTable
-        columns={COLUMNS}
-        rows={list.rows}
-        rowKey="purId"
-        total={list.total}
-        page={list.page}
-        rowsPerPage={list.rowsPerPage}
-        onPageChange={list.setPage}
-        onRowsPerPageChange={list.setRowsPerPage}
-        sort={list.sort}
-        onSortChange={list.setSort}
-        loading={list.loading}
-        actions={actions}
-        renderExpanded={renderLines}
-        expandLabel={linesLabel}
-        emptyMessage={hasFilters ? 'Ninguna compra coincide con los filtros.' : 'Todavía no hay compras.'}
-        emptyAction={!hasFilters && newButton}
-      />
-      <PurchaseDialog ref={editor} onSaved={reload} />
-      <PurchaseDetailDialog ref={detail} onChanged={reload} onEdit={(row) => editor.current.editItem(row)} />
+      {showReceived ? (
+        <ReceivedInvoicesTab refreshKey={receivedKey} onVerify={onVerify} onChanged={onReceivedChanged} />
+      ) : (
+        <DataTable
+          columns={COLUMNS}
+          rows={list.rows}
+          rowKey="purId"
+          total={list.total}
+          page={list.page}
+          rowsPerPage={list.rowsPerPage}
+          onPageChange={list.setPage}
+          onRowsPerPageChange={list.setRowsPerPage}
+          sort={list.sort}
+          onSortChange={list.setSort}
+          loading={list.loading}
+          actions={actions}
+          renderExpanded={renderLines}
+          expandLabel={linesLabel}
+          emptyMessage={hasFilters ? 'Ninguna compra coincide con los filtros.' : 'Todavía no hay compras.'}
+          emptyAction={!hasFilters && newButton}
+        />
+      )}
+      <PurchaseDialog ref={editor} onSaved={onSaved} />
+      <PurchaseDetailDialog ref={detail} onChanged={onSaved} onEdit={(row) => editor.current.editItem(row)} />
     </MainCard>
   );
 }

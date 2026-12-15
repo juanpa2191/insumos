@@ -148,27 +148,43 @@ const supplierOf = (invoice) => {
   return { nit: nit || null, name: name ?? null };
 };
 
-/** De un documento: la factura (directa o dentro del AttachedDocument), o null si no es factura. */
-const invoiceIn = (root) => {
-  if (root.name === "Invoice") return root;
+/** NIT del comprador, solo dígitos (puede traer el dígito de verificación). */
+const buyerNitOf = (invoice) => {
+  const party = first(invoice, "AccountingCustomerParty", "Party");
+  const id = textAt(first(party, "PartyTaxScheme"), "CompanyID") ?? textAt(first(party, "PartyLegalEntity"), "CompanyID") ?? textAt(first(party, "PartyIdentification"), "ID");
+  return (id ?? "").replace(/\D/g, "") || null;
+};
+
+/** CUFE (cbc:UUID de la factura): hexadecimal de hasta 96 caracteres, en minúsculas; null si falta o no es válido. */
+const cufeOf = (invoice) => {
+  const value = (textAt(invoice, "UUID") ?? "").trim().toLowerCase();
+  return /^[0-9a-f]{40,96}$/.test(value) ? value : null;
+};
+
+/** De un documento: { invoice, xml } de la factura (directa o dentro del AttachedDocument), o null si no es factura. */
+const invoiceIn = (root, xml) => {
+  if (root.name === "Invoice") return { invoice: root, xml };
   if (root.name !== "AttachedDocument") return null;
   const inner = textAt(root, "Attachment", "ExternalReference", "Description");
   if (!inner) return null;
   const nested = readXml(inner);
-  return nested.name === "Invoice" ? nested : null;
+  return nested.name === "Invoice" ? { invoice: nested, xml: inner } : null;
 };
 
 const parseDocument = (text) => {
   try {
-    return invoiceIn(readXml(text));
+    return invoiceIn(readXml(text), text);
   } catch (err) {
     if (err instanceof XmlReadError) throw new InvoiceFileError(XML_MESSAGES.unreadable);
     throw err;
   }
 };
 
-/** El archivo (XML o .zip) → la factura UBL, o InvoiceFileError con el mensaje para el usuario. */
-const invoiceFromFile = (buffer) => {
+/**
+ * El archivo (XML o .zip) → sus facturas UBL ({ invoice, xml }), o InvoiceFileError con el mensaje para el
+ * usuario. Con `onlyFirst`, para en la primera.
+ */
+const invoicesFromFile = (buffer, { onlyFirst }) => {
   if (isZip(buffer)) {
     let entries;
     try {
@@ -177,30 +193,28 @@ const invoiceFromFile = (buffer) => {
       if (err instanceof ZipReadError) throw new InvoiceFileError(XML_MESSAGES.zipBroken);
       throw err;
     }
+    const found = [];
     for (const entry of entries) {
       try {
         const invoice = parseDocument(entry.text);
-        if (invoice) return invoice;
+        if (invoice) found.push(invoice);
+        if (invoice && onlyFirst) break;
       } catch (err) {
         if (!(err instanceof InvoiceFileError)) throw err;
       }
     }
-    throw new InvoiceFileError(XML_MESSAGES.zipNoInvoice);
+    if (!found.length) throw new InvoiceFileError(XML_MESSAGES.zipNoInvoice);
+    return found;
   }
   const text = buffer.toString("utf8").replace(/^\uFEFF/, "");
   if (!text.trimStart().startsWith("<")) throw new InvoiceFileError(XML_MESSAGES.invalidFile);
   const invoice = parseDocument(text);
   if (!invoice) throw new InvoiceFileError(XML_MESSAGES.notInvoice);
-  return invoice;
+  return [invoice];
 };
 
-/**
- * Lee el XML o el .zip de la factura electrónica.
- * @param {Buffer} buffer
- * @returns {{ supplier: {nit: string|null, name: string|null}, invoiceNumber: string|null, printedDate: string|null, rows: object[], items: number, sum: boolean }}
- */
-export const readInvoiceXml = (buffer) => {
-  const invoice = invoiceFromFile(buffer);
+/** Una factura UBL → encabezado, renglones y control de la suma. */
+const readInvoice = (invoice) => {
   const rows = all(invoice, "InvoiceLine").map(readLine);
   const printed = moneyText(numberText(textAt(invoice, "LegalMonetaryTotal", "LineExtensionAmount")));
   const read = rows.every((r) => r.total) ? sumMoney(rows.map((r) => r.total)) : null;
@@ -213,3 +227,23 @@ export const readInvoiceXml = (buffer) => {
     sum: printed !== null && read !== null && read.minus(toMoney(printed)).abs().lessThanOrEqualTo(LINE_TOLERANCE),
   };
 };
+
+/**
+ * Lee el XML o el .zip de la factura electrónica.
+ * @param {Buffer} buffer
+ * @returns {{ supplier: {nit: string|null, name: string|null}, invoiceNumber: string|null, printedDate: string|null, rows: object[], items: number, sum: boolean }}
+ */
+export const readInvoiceXml = (buffer) => readInvoice(invoicesFromFile(buffer, { onlyFirst: true })[0].invoice);
+
+/**
+ * Todas las facturas del archivo, para la bandeja del correo (SPEC_FACTURAS_CORREO): además de lo que da
+ * readInvoiceXml, el CUFE, el NIT del comprador, el total a pagar y el XML de la factura para guardarlo.
+ */
+export const readReceivedInvoices = (buffer) =>
+  invoicesFromFile(buffer, { onlyFirst: false }).map(({ invoice, xml }) => ({
+    ...readInvoice(invoice),
+    cufe: cufeOf(invoice),
+    buyerNit: buyerNitOf(invoice),
+    payableTotal: moneyText(numberText(textAt(invoice, "LegalMonetaryTotal", "PayableAmount"))),
+    invoiceXml: xml,
+  }));

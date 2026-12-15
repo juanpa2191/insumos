@@ -242,7 +242,7 @@ Descuento (redondeo, IVA sin descontar, FRE 72397), costo neto en el kardex, con
 
 ## Fuera de alcance
 
-Controlar saldos o cuentas por pagar al proveedor, guardar la imagen de la factura, leer letra a mano y descargar las facturas del correo.
+Controlar saldos o cuentas por pagar al proveedor, guardar la imagen de la factura y leer letra a mano. Recibir las facturas por correo se construyó aparte: [`SPEC_FACTURAS_CORREO`](SPEC_FACTURAS_CORREO.md).
 
 ## Documentación a actualizar al construir
 

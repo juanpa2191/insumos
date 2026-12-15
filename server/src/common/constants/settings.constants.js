@@ -3,13 +3,15 @@
 // seed.js crea las claves que falten con su valor inicial, sin pisar lo que el usuario cambió.
 //
 // type "integer": entero entre min y max. type "text": texto de hasta maxLength caracteres (multiline
-// para los largos), obligatorio salvo required: false. Un tipo nuevo se agrega en parseSettingValue.
+// para los largos), obligatorio salvo required: false. type "date": "AAAA-MM-DD", un día real. Un tipo nuevo se agrega en parseSettingValue.
 // group: sección de la pantalla de parámetros.
 
-export const SETTING_GROUPS = Object.freeze({ GENERAL: "General", COMPANY: "Empresa: cuenta de cobro" });
+export const SETTING_GROUPS = Object.freeze({ GENERAL: "General", PURCHASING: "Compras", COMPANY: "Empresa: cuenta de cobro" });
 
 const integer = (id, key, name, defaultValue, min, max, invalidMessage, group = SETTING_GROUPS.GENERAL) =>
   Object.freeze({ id, key, name, defaultValue, type: "integer", min, max, invalidMessage, group });
+
+const date = (id, key, name, defaultValue, invalidMessage, group) => Object.freeze({ id, key, name, defaultValue, type: "date", invalidMessage, group });
 
 const text = (id, key, name, defaultValue, maxLength, { multiline = false, required = true } = {}) =>
   Object.freeze({
@@ -89,6 +91,8 @@ export const SETTINGS = Object.freeze({
     "El número de nota débito debe ser un entero entre 1 y 999.999.999.",
     SETTING_GROUPS.COMPANY
   ),
+  // Solo entran las facturas electrónicas emitidas desde este día (SPEC_FACTURAS_CORREO, P5).
+  INVOICE_MAIL_CUTOFF_DATE: date(20, "INVOICE_MAIL_CUTOFF_DATE", "Fecha de corte de facturas por correo", "2027-01-01", "La fecha de corte no es válida.", SETTING_GROUPS.PURCHASING),
 });
 
 const BY_KEY = new Map(Object.values(SETTINGS).map((s) => [s.key, s]));
@@ -114,9 +118,17 @@ const parseText = (definition, raw, value) => {
   return value;
 };
 
+/** "AAAA-MM-DD" de un día que existe (2027-02-30 no) entre 2000 y 2099. */
+const parseDate = (value) => {
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(value)) return null;
+  const day = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value ? value : null;
+};
+
 export const parseSettingValue = (definition, raw) => {
   const value = typeof raw === "string" || typeof raw === "number" ? String(raw).trim() : "";
   if (definition.type === "integer") return parseInteger(definition, value);
+  if (definition.type === "date") return parseDate(value);
   if (definition.type === "text") return parseText(definition, raw, value);
   return null;
 };

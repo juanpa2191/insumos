@@ -30,6 +30,7 @@ import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import CloseIcon from '@mui/icons-material/Close';
 import EventBusyIcon from '@mui/icons-material/EventBusy';
 import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import UnsubscribeIcon from '@mui/icons-material/Unsubscribe';
 import { getUnreadCountAPI, paginationNotificationsAPI, readAllNotificationsAPI, readNotificationAPI } from 'api/requests/notificationsApi';
@@ -47,7 +48,9 @@ const TYPE_ICONS = {
   LOT_EXPIRING: { Icon: HourglassBottomIcon, color: 'warning.main' },
   LOT_EXPIRED: { Icon: EventBusyIcon, color: 'error.main' },
   LOW_STOCK: { Icon: TrendingDownIcon, color: 'warning.main' },
-  EMAIL_FAILED: { Icon: UnsubscribeIcon, color: 'error.main' }
+  EMAIL_FAILED: { Icon: UnsubscribeIcon, color: 'error.main' },
+  INVOICE_RECEIVED: { Icon: ReceiptLongIcon, color: 'primary.main' },
+  INVOICE_MAIL_FAILED: { Icon: UnsubscribeIcon, color: 'error.main' }
 };
 
 function NotificationItem({ item, onOpen }) {

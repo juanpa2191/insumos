@@ -16,6 +16,8 @@ import { isDeadlock } from "../utils/dbErrors.utils.js";
  * posición y se registra en LOCKABLE (y se actualiza ADR-0004).
  */
 export const LOCK_ORDER = Object.freeze([
+  // — la factura recibida por correo antes que la compra en que se convierte (SPEC_FACTURAS_CORREO) —
+  "FACTURA_RECIBIDA",
   // — documentos: la compra y la venta antes que todo lo que tocan (tercero, productos, lotes);
   //   ningún flujo bloquea las dos —
   "COMPRA",
@@ -45,6 +47,7 @@ export const LOCK_ORDER = Object.freeze([
 
 /** Tabla y columna id de cada entidad bloqueable. Nombres fijos: nunca vienen de la petición. */
 export const LOCKABLE = Object.freeze({
+  FACTURA_RECIBIDA: { table: "tbl_received_invoices", idColumn: "rin_id" },
   COMPRA: { table: "tbl_purchases", idColumn: "pur_id" },
   VENTA: { table: "tbl_sales", idColumn: "sal_id" },
   DOCUMENTO_COBRO: { table: "tbl_billing_documents", idColumn: "bdo_id" },

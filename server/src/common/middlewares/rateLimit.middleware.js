@@ -21,6 +21,16 @@ export const invoiceReadRateLimit = rateLimit({
   handler: limited("Demasiadas lecturas de facturas. Espera unos minutos."),
 });
 
+// "Revisar correo ahora" (SPEC_FACTURAS_CORREO): 6 cada 15 minutos por usuario; el job ya revisa solo.
+export const invoiceMailCheckRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 6,
+  keyGenerator: (req) => `user:${req.user?.useId}`,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: limited("Ya revisaste el correo varias veces. Espera unos minutos."),
+});
+
 // 10 fallos cada 15 minutos por IP en /api/auth/*; los aciertos no cuentan.
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,

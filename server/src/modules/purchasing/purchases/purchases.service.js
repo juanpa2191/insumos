@@ -24,6 +24,7 @@ import { notifyLowStockCrossings, removedByProduct } from "../../inventory/stock
 import { publishNotifications } from "../../../common/services/notification.service.js";
 import { applySalePrices } from "../../admin/products/products.service.js";
 import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
+import { assertInvoicePending, markInvoiceRegistered } from "../receivedInvoices/invoiceRegistration.js";
 import {
   ACTION_NAMES,
   assertReadyToConfirm,
@@ -624,13 +625,17 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
   const locks = { PROVEEDOR: header.sup_id, ...(productIds.length ? { PRODUCTO: productIds } : {}) };
 
   if (!purId) {
+    // Factura que llegó por correo (SPEC_FACTURAS_CORREO): se bloquea primero y, con la compra creada, queda
+    // registrada en la misma transacción.
+    const createLocks = input.rinId ? { FACTURA_RECIBIDA: input.rinId, ...locks } : locks;
     return runIdempotent({
       target: idempotencyTarget,
       key: idempotencyKey,
       ownerId: ctx.useId,
       payload: input,
       execute: (idempotencyData) =>
-        withLockedTransaction(locks, async (tx) => {
+        withLockedTransaction(createLocks, async (tx) => {
+          if (input.rinId) await assertInvoicePending(tx, input.rinId);
           const productsById = await assertReferences(tx, header, productIds, null);
           const { lines, totals } = resolveLines(input.lines, productsById, header.pur_discount_percent);
           await assertLineCatalogs(tx, lines, productsById);
@@ -641,6 +646,7 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
           });
           await createLines(tx, created.pur_id, lines);
           await learnAliases(tx, header.sup_id, input.lines, ctx);
+          if (input.rinId) await markInvoiceRegistered(tx, { rinId: input.rinId, purId: created.pur_id, ctx });
           const lineRows = lines.map((l) => ({ ...l.data, serials: l.serials }));
           await writeAudit(tx, {
             entity: AUDIT_ENTITIES.PURCHASE,

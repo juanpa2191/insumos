@@ -91,7 +91,7 @@ const purchasableProducts = async () => {
   return new Map(rows.map((row) => [row.prd_id, toProductOption(row)]));
 };
 
-const activeSuppliers = async () =>
+export const activeSuppliers = async () =>
   (
     await prisma.tbl_suppliers.findMany({
       where: { sta_id: ACTIVE_STATUS },
@@ -276,7 +276,7 @@ export const assertInvoiceFile = (buffer) => {
 };
 
 /** NIT del XML contra los proveedores activos, con o sin el dígito de verificación. */
-const supplierByNit = (suppliers, nit) =>
+export const supplierByNit = (suppliers, nit) =>
   nit ? (suppliers.find((s) => String(s.documentNumber ?? "").replace(/\D/g, "") === nit || `${s.documentNumber}${s.checkDigit ?? ""}`.replace(/\D/g, "") === nit) ?? null) : null;
 
 /**

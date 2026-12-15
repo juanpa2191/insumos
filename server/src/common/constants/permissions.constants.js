@@ -29,6 +29,8 @@ export const PERMISSIONS = Object.freeze({
   // Compras (DEC-039, docs/specs/SPEC_COMPRAS.md). Rango 300-399.
   purchasing: Object.freeze({
     purchases: Object.freeze({ view: 300, create: 301, delete: 302, confirm: 303, cancel: 304, export: 305 }),
+    // Facturas que llegan por correo (docs/specs/SPEC_FACTURAS_CORREO.md): verlas y registrarlas usan los de compras.
+    receivedInvoices: Object.freeze({ discard: 310, reopen: 311 }),
   }),
   // Inventario (DEC-039, docs/specs/SPEC_COMPRAS.md). Rango 400-499.
   inventory: Object.freeze({

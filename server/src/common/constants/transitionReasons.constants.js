@@ -11,6 +11,8 @@ export const REASON_SCOPES = Object.freeze({
   CREDIT_NOTE: "CREDIT_NOTE",
   DEBIT_NOTE: "DEBIT_NOTE",
   BILLING_NOTE_CANCEL: "BILLING_NOTE_CANCEL",
+  // Descartar una factura recibida por correo (SPEC_FACTURAS_CORREO).
+  INVOICE_DISCARD: "INVOICE_DISCARD",
 });
 
 const reason = (id, scope, key, name, requiresObservation, order) => Object.freeze({ id, scope, key, name, requiresObservation, order });
@@ -41,6 +43,11 @@ export const TRANSITION_REASONS = Object.freeze({
   BILLING_NOTE_DATA_ERROR: reason(21, REASON_SCOPES.BILLING_NOTE_CANCEL, "DATA_ERROR", "Error en los datos", false, 1),
   BILLING_NOTE_DUPLICATED: reason(22, REASON_SCOPES.BILLING_NOTE_CANCEL, "DUPLICATED", "Nota registrada dos veces", false, 2),
   BILLING_NOTE_OTHER: reason(23, REASON_SCOPES.BILLING_NOTE_CANCEL, "OTHER", "Otro (explicar)", true, 3),
+  // Facturas recibidas (0045).
+  INVOICE_NOT_MERCHANDISE: reason(24, REASON_SCOPES.INVOICE_DISCARD, "NOT_MERCHANDISE", "No es mercancía (servicio o gasto)", false, 1),
+  INVOICE_ALREADY_REGISTERED: reason(25, REASON_SCOPES.INVOICE_DISCARD, "ALREADY_REGISTERED", "La compra ya estaba registrada", false, 2),
+  INVOICE_NOT_RECEIVED: reason(26, REASON_SCOPES.INVOICE_DISCARD, "NOT_RECEIVED", "La mercancía no llegó", false, 3),
+  INVOICE_DISCARD_OTHER: reason(27, REASON_SCOPES.INVOICE_DISCARD, "OTHER", "Otro (explicar)", true, 4),
 });
 
 const BY_ID = new Map(Object.values(TRANSITION_REASONS).map((r) => [r.id, r]));
