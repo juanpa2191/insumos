@@ -145,24 +145,26 @@ model tbl_sessions {
 }
 
 model tbl_status {
-  sta_id                    Int                         @id
-  sta_key                   String                      @unique(map: "uq_status_key") @db.VarChar(20)
-  sta_name                  String                      @db.VarChar(50)
-  tbl_administration_routes tbl_administration_routes[]
-  tbl_billing_documents     tbl_billing_documents[]
-  tbl_brands                tbl_brands[]
-  tbl_categories            tbl_categories[]
-  tbl_customers             tbl_customers[]
-  tbl_laboratories          tbl_laboratories[]
-  tbl_pharmaceutical_forms  tbl_pharmaceutical_forms[]
-  tbl_presentations         tbl_presentations[]
-  tbl_products              tbl_products[]
-  tbl_profiles              tbl_profiles[]
-  tbl_purchases             tbl_purchases[]
-  tbl_received_invoices     tbl_received_invoices[]
-  tbl_sales                 tbl_sales[]
-  tbl_suppliers             tbl_suppliers[]
-  tbl_users                 tbl_users[]
+  sta_id                           Int                                @id
+  sta_key                          String                             @unique(map: "uq_status_key") @db.VarChar(20)
+  sta_name                         String                             @db.VarChar(50)
+  tbl_administration_routes        tbl_administration_routes[]
+  tbl_billing_documents            tbl_billing_documents[]
+  tbl_brands                       tbl_brands[]
+  tbl_categories                   tbl_categories[]
+  tbl_customers                    tbl_customers[]
+  tbl_laboratories                 tbl_laboratories[]
+  tbl_pharmaceutical_forms         tbl_pharmaceutical_forms[]
+  tbl_presentations                tbl_presentations[]
+  tbl_products                     tbl_products[]
+  tbl_profiles                     tbl_profiles[]
+  tbl_purchases                    tbl_purchases[]
+  tbl_received_invoices            tbl_received_invoices[]
+  tbl_sales                        tbl_sales[]
+  tbl_supplier_payment_attachments tbl_supplier_payment_attachments[]
+  tbl_supplier_payments            tbl_supplier_payments[]
+  tbl_suppliers                    tbl_suppliers[]
+  tbl_users                        tbl_users[]
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -261,6 +263,13 @@ model tbl_users {
   tbl_sales_updated                                                    tbl_sales[]                           @relation("SaleUpdatedBy")
   tbl_sessions                                                         tbl_sessions[]
   tbl_settings_updated                                                 tbl_settings[]                        @relation("SettingUpdatedBy")
+  tbl_supplier_payment_attachments_created                             tbl_supplier_payment_attachments[]    @relation("SupplierPaymentAttachmentCreatedBy")
+  tbl_supplier_payment_attachments_deleted                             tbl_supplier_payment_attachments[]    @relation("SupplierPaymentAttachmentDeletedBy")
+  tbl_supplier_payment_attachments_updated                             tbl_supplier_payment_attachments[]    @relation("SupplierPaymentAttachmentUpdatedBy")
+  tbl_supplier_payment_status_history                                  tbl_supplier_payment_status_history[]
+  tbl_supplier_payments_created                                        tbl_supplier_payments[]               @relation("SupplierPaymentCreatedBy")
+  tbl_supplier_payments_deleted                                        tbl_supplier_payments[]               @relation("SupplierPaymentDeletedBy")
+  tbl_supplier_payments_updated                                        tbl_supplier_payments[]               @relation("SupplierPaymentUpdatedBy")
   tbl_supplier_product_aliases_created                                 tbl_supplier_product_aliases[]        @relation("SupplierProductAliasCreatedBy")
   tbl_supplier_product_aliases_updated                                 tbl_supplier_product_aliases[]        @relation("SupplierProductAliasUpdatedBy")
   tbl_supplier_products                                                tbl_supplier_products[]
@@ -683,6 +692,7 @@ model tbl_suppliers {
   sup_idempotency_key          String?                        @unique(map: "uq_suppliers_idempotency_key") @db.Char(36)
   sup_idempotency_hash         String?                        @db.Char(64)
   tbl_purchases                tbl_purchases[]
+  tbl_supplier_payments        tbl_supplier_payments[]
   tbl_supplier_product_aliases tbl_supplier_product_aliases[]
   tbl_supplier_products        tbl_supplier_products[]
   created_by_user              tbl_users?                     @relation("SupplierCreatedBy", fields: [sup_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_suppliers_create_by")
@@ -879,39 +889,40 @@ model tbl_purchase_status_history {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tbl_purchases {
-  pur_id                      Int                           @id @default(autoincrement())
-  sup_id                      Int
-  pur_invoice_number          String                        @db.VarChar(40)
-  pur_invoice_date            DateTime                      @db.Date
-  pur_state                   String                        @default("DRAFT") @db.VarChar(12)
-  pur_subtotal                Decimal                       @default(0.00) @db.Decimal(18, 2)
-  pur_discount_percent        Decimal                       @default(0.00) @db.Decimal(5, 2)
-  pur_discount                Decimal                       @default(0.00) @db.Decimal(18, 2)
-  pur_vat                     Decimal                       @default(0.00) @db.Decimal(18, 2)
-  pur_total                   Decimal                       @default(0.00) @db.Decimal(18, 2)
-  pur_notes                   String?                       @db.VarChar(500)
-  pur_confirmed_at            DateTime?                     @db.DateTime(0)
-  sta_id                      Int                           @default(1)
-  pur_invoice_active          String?                       @unique(map: "uq_purchases_invoice_active") @db.VarChar(52)
-  pur_create_by               Int?
-  pur_create_at               DateTime?                     @default(now()) @db.Timestamp(0)
-  pur_update_by               Int?
-  pur_update_at               DateTime?                     @default(now()) @db.Timestamp(0)
-  pur_delete_by               Int?
-  pur_delete_at               DateTime?                     @db.Timestamp(0)
-  pur_idempotency_key         String?                       @unique(map: "uq_purchases_idempotency_key") @db.Char(36)
-  pur_idempotency_hash        String?                       @db.Char(64)
-  tbl_inventory_lots          tbl_inventory_lots[]
-  tbl_inventory_movements     tbl_inventory_movements[]
-  tbl_purchase_lines          tbl_purchase_lines[]
-  tbl_purchase_status_history tbl_purchase_status_history[]
-  created_by_user             tbl_users?                    @relation("PurchaseCreatedBy", fields: [pur_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_create_by")
-  deleted_by_user             tbl_users?                    @relation("PurchaseDeletedBy", fields: [pur_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_delete_by")
-  tbl_status                  tbl_status                    @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sta_id")
-  tbl_suppliers               tbl_suppliers                 @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sup_id")
-  updated_by_user             tbl_users?                    @relation("PurchaseUpdatedBy", fields: [pur_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_update_by")
-  tbl_received_invoices       tbl_received_invoices?
-  tbl_supplier_products       tbl_supplier_products[]
+  pur_id                        Int                             @id @default(autoincrement())
+  sup_id                        Int
+  pur_invoice_number            String                          @db.VarChar(40)
+  pur_invoice_date              DateTime                        @db.Date
+  pur_state                     String                          @default("DRAFT") @db.VarChar(12)
+  pur_subtotal                  Decimal                         @default(0.00) @db.Decimal(18, 2)
+  pur_discount_percent          Decimal                         @default(0.00) @db.Decimal(5, 2)
+  pur_discount                  Decimal                         @default(0.00) @db.Decimal(18, 2)
+  pur_vat                       Decimal                         @default(0.00) @db.Decimal(18, 2)
+  pur_total                     Decimal                         @default(0.00) @db.Decimal(18, 2)
+  pur_notes                     String?                         @db.VarChar(500)
+  pur_confirmed_at              DateTime?                       @db.DateTime(0)
+  sta_id                        Int                             @default(1)
+  pur_invoice_active            String?                         @unique(map: "uq_purchases_invoice_active") @db.VarChar(52)
+  pur_create_by                 Int?
+  pur_create_at                 DateTime?                       @default(now()) @db.Timestamp(0)
+  pur_update_by                 Int?
+  pur_update_at                 DateTime?                       @default(now()) @db.Timestamp(0)
+  pur_delete_by                 Int?
+  pur_delete_at                 DateTime?                       @db.Timestamp(0)
+  pur_idempotency_key           String?                         @unique(map: "uq_purchases_idempotency_key") @db.Char(36)
+  pur_idempotency_hash          String?                         @db.Char(64)
+  tbl_inventory_lots            tbl_inventory_lots[]
+  tbl_inventory_movements       tbl_inventory_movements[]
+  tbl_purchase_lines            tbl_purchase_lines[]
+  tbl_purchase_status_history   tbl_purchase_status_history[]
+  created_by_user               tbl_users?                      @relation("PurchaseCreatedBy", fields: [pur_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_create_by")
+  deleted_by_user               tbl_users?                      @relation("PurchaseDeletedBy", fields: [pur_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_delete_by")
+  tbl_status                    tbl_status                      @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sta_id")
+  tbl_suppliers                 tbl_suppliers                   @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_sup_id")
+  updated_by_user               tbl_users?                      @relation("PurchaseUpdatedBy", fields: [pur_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_purchases_update_by")
+  tbl_received_invoices         tbl_received_invoices?
+  tbl_supplier_payment_invoices tbl_supplier_payment_invoices[]
+  tbl_supplier_products         tbl_supplier_products[]
 
   @@index([sta_id, pur_state, pur_invoice_date], map: "idx_purchases_state_date")
   @@index([sup_id, pur_state], map: "idx_purchases_supplier")
@@ -956,6 +967,7 @@ model tbl_transition_reasons {
   tbl_purchase_status_history         tbl_purchase_status_history[]
   tbl_received_invoice_status_history tbl_received_invoice_status_history[]
   tbl_sale_status_history             tbl_sale_status_history[]
+  tbl_supplier_payment_status_history tbl_supplier_payment_status_history[]
 
   @@unique([trr_scope, trr_key], map: "uq_transition_reasons_scope_key")
 }
@@ -1393,4 +1405,106 @@ model tbl_received_invoices {
   @@index([ima_id], map: "tbl_received_invoices_ima_id")
   @@index([sta_id], map: "tbl_received_invoices_sta_id")
   @@index([rin_update_by], map: "tbl_received_invoices_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_supplier_payment_attachments {
+  spf_id                Int                   @id @default(autoincrement())
+  spm_id                Int
+  spf_name              String                @db.VarChar(150)
+  spf_mime              String                @db.VarChar(20)
+  spf_size              Int
+  spf_data              Bytes                 @db.MediumBlob
+  sta_id                Int                   @default(1)
+  spf_create_by         Int?
+  spf_create_at         DateTime?             @default(now()) @db.Timestamp(0)
+  spf_update_by         Int?
+  spf_update_at         DateTime?             @default(now()) @db.Timestamp(0)
+  spf_delete_by         Int?
+  spf_delete_at         DateTime?             @db.Timestamp(0)
+  spf_idempotency_key   String?               @unique(map: "uq_supplier_payment_attachments_idempotency_key") @db.Char(36)
+  spf_idempotency_hash  String?               @db.Char(64)
+  created_by_user       tbl_users?            @relation("SupplierPaymentAttachmentCreatedBy", fields: [spf_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_attachments_create_by")
+  deleted_by_user       tbl_users?            @relation("SupplierPaymentAttachmentDeletedBy", fields: [spf_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_attachments_delete_by")
+  tbl_supplier_payments tbl_supplier_payments @relation(fields: [spm_id], references: [spm_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_attachments_spm_id")
+  tbl_status            tbl_status            @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_attachments_sta_id")
+  updated_by_user       tbl_users?            @relation("SupplierPaymentAttachmentUpdatedBy", fields: [spf_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_attachments_update_by")
+
+  @@index([spm_id, sta_id], map: "idx_supplier_payment_attachments_payment")
+  @@index([spf_create_by], map: "tbl_supplier_payment_attachments_create_by")
+  @@index([spf_delete_by], map: "tbl_supplier_payment_attachments_delete_by")
+  @@index([sta_id], map: "tbl_supplier_payment_attachments_sta_id")
+  @@index([spf_update_by], map: "tbl_supplier_payment_attachments_update_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_supplier_payment_invoices {
+  spi_id                Int                   @id @default(autoincrement())
+  spm_id                Int
+  pur_id                Int
+  spi_amount            Decimal               @db.Decimal(18, 2)
+  tbl_purchases         tbl_purchases         @relation(fields: [pur_id], references: [pur_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_invoices_pur_id")
+  tbl_supplier_payments tbl_supplier_payments @relation(fields: [spm_id], references: [spm_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_invoices_spm_id")
+
+  @@unique([spm_id, pur_id], map: "uq_supplier_payment_invoices_purchase")
+  @@index([pur_id], map: "idx_supplier_payment_invoices_purchase")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tbl_supplier_payment_status_history {
+  sph_id                 Int                     @id @default(autoincrement())
+  spm_id                 Int
+  sph_action             String                  @db.VarChar(20)
+  sph_from_state         String                  @db.VarChar(12)
+  sph_to_state           String                  @db.VarChar(12)
+  trr_id                 Int?
+  sph_observation        String?                 @db.VarChar(500)
+  sph_create_by          Int?
+  sph_create_at          DateTime?               @default(now()) @db.Timestamp(0)
+  sph_idempotency_key    String?                 @unique(map: "uq_supplier_payment_history_idempotency_key") @db.Char(36)
+  sph_idempotency_hash   String?                 @db.Char(64)
+  tbl_users              tbl_users?              @relation(fields: [sph_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_history_create_by")
+  tbl_supplier_payments  tbl_supplier_payments   @relation(fields: [spm_id], references: [spm_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_history_spm_id")
+  tbl_transition_reasons tbl_transition_reasons? @relation(fields: [trr_id], references: [trr_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payment_history_trr_id")
+
+  @@index([spm_id, sph_create_at], map: "idx_supplier_payment_history_payment")
+  @@index([sph_create_by], map: "tbl_supplier_payment_history_create_by")
+  @@index([trr_id], map: "tbl_supplier_payment_history_trr_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tbl_supplier_payments {
+  spm_id                              Int                                   @id @default(autoincrement())
+  sup_id                              Int
+  spm_date                            DateTime                              @db.Date
+  spm_amount                          Decimal                               @db.Decimal(18, 2)
+  spm_method                          String                                @db.VarChar(12)
+  spm_reference                       String?                               @db.VarChar(60)
+  spm_notes                           String?                               @db.VarChar(500)
+  spm_state                           String                                @default("REGISTERED") @db.VarChar(12)
+  sta_id                              Int                                   @default(1)
+  spm_create_by                       Int?
+  spm_create_at                       DateTime?                             @default(now()) @db.Timestamp(0)
+  spm_update_by                       Int?
+  spm_update_at                       DateTime?                             @default(now()) @db.Timestamp(0)
+  spm_delete_by                       Int?
+  spm_delete_at                       DateTime?                             @db.Timestamp(0)
+  spm_idempotency_key                 String?                               @unique(map: "uq_supplier_payments_idempotency_key") @db.Char(36)
+  spm_idempotency_hash                String?                               @db.Char(64)
+  tbl_supplier_payment_attachments    tbl_supplier_payment_attachments[]
+  tbl_supplier_payment_invoices       tbl_supplier_payment_invoices[]
+  tbl_supplier_payment_status_history tbl_supplier_payment_status_history[]
+  created_by_user                     tbl_users?                            @relation("SupplierPaymentCreatedBy", fields: [spm_create_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payments_create_by")
+  deleted_by_user                     tbl_users?                            @relation("SupplierPaymentDeletedBy", fields: [spm_delete_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payments_delete_by")
+  tbl_status                          tbl_status                            @relation(fields: [sta_id], references: [sta_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payments_sta_id")
+  tbl_suppliers                       tbl_suppliers                         @relation(fields: [sup_id], references: [sup_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payments_sup_id")
+  updated_by_user                     tbl_users?                            @relation("SupplierPaymentUpdatedBy", fields: [spm_update_by], references: [use_id], onDelete: NoAction, onUpdate: NoAction, map: "tbl_supplier_payments_update_by")
+
+  @@index([spm_state, spm_date], map: "idx_supplier_payments_state_date")
+  @@index([sup_id, spm_state], map: "idx_supplier_payments_supplier")
+  @@index([spm_create_by], map: "tbl_supplier_payments_create_by")
+  @@index([spm_delete_by], map: "tbl_supplier_payments_delete_by")
+  @@index([sta_id], map: "tbl_supplier_payments_sta_id")
+  @@index([spm_update_by], map: "tbl_supplier_payments_update_by")
 }

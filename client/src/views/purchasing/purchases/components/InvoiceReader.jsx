@@ -11,30 +11,13 @@ import PhotoCameraIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CodeIcon from '@mui/icons-material/CodeOutlined';
 import { readInvoicePhotoAPI, readInvoiceXmlAPI } from 'api/requests/purchasesApi';
 import { apiErrorMessage, showError } from 'services/ToastService';
+import { shrinkPhoto } from 'utils/photo';
 
 const MAX_SIDE = 2400;
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png'];
 // El tipo de un XML o un .zip varía según el teléfono: se reconoce por la extensión (el servidor, por el contenido).
 const IS_INVOICE_FILE = /\.(xml|zip)$/i;
-
-/** La foto reducida a 2400 px por el lado mayor, en JPEG, ya derecha según su orientación. */
-const shrink = async (file) => {
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-    if (blob) return blob;
-  } catch {
-    // Sin soporte para reducirla: se manda como está, si cabe.
-  }
-  return file;
-};
 
 /** Junta lo leído de varias fotos: el encabezado de la primera que lo trae y todos los renglones. */
 const merge = (results) => {
@@ -58,7 +41,7 @@ export default function InvoiceReader({ supId, hasLines, disabled = false, onRea
 
   const readFile = async (file, kind) => {
     if (kind === 'xml') return (await readInvoiceXmlAPI(file, supId)).data;
-    const photo = await shrink(file);
+    const photo = await shrinkPhoto(file, MAX_SIDE);
     if (photo.size > MAX_BYTES) {
       showError('La foto debe pesar máximo 5 MB.');
       return null;

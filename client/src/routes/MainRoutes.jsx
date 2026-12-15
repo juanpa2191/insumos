@@ -22,6 +22,7 @@ const AdministrationRoutePage = Loadable(lazy(() => import('views/admin/administ
 const CustomerPage = Loadable(lazy(() => import('views/partners/customers/CustomerPage')));
 const SupplierPage = Loadable(lazy(() => import('views/partners/suppliers/SupplierPage')));
 const PurchasePage = Loadable(lazy(() => import('views/purchasing/purchases/PurchasePage')));
+const SupplierPaymentPage = Loadable(lazy(() => import('views/purchasing/supplierPayments/SupplierPaymentPage')));
 const SalePage = Loadable(lazy(() => import('views/sales/sales/SalePage')));
 const ChargeAccountPage = Loadable(lazy(() => import('views/billing/documents/ChargeAccountPage')));
 const StockPage = Loadable(lazy(() => import('views/inventory/stock/StockPage')));
@@ -47,6 +48,11 @@ const MainRoutes = {
     { path: 'partners/customers', element: guarded('partners.customers.view', <CustomerPage />), handle: { title: 'Clientes' } },
     { path: 'partners/suppliers', element: guarded('partners.suppliers.view', <SupplierPage />), handle: { title: 'Proveedores' } },
     { path: 'purchasing/purchases', element: guarded('purchasing.purchases.view', <PurchasePage />), handle: { title: 'Compras' } },
+    {
+      path: 'purchasing/supplierPayments',
+      element: guarded('purchasing.supplierPayments.view', <SupplierPaymentPage />),
+      handle: { title: 'Pagos a proveedores' }
+    },
     { path: 'sales/sales', element: guarded('sales.sales.view', <SalePage />), handle: { title: 'Ventas' } },
     {
       path: 'billing/documents',

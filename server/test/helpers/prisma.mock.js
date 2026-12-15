@@ -42,6 +42,10 @@ const MODELS = [
   "tbl_invoice_mails",
   "tbl_received_invoices",
   "tbl_received_invoice_status_history",
+  "tbl_supplier_payments",
+  "tbl_supplier_payment_invoices",
+  "tbl_supplier_payment_attachments",
+  "tbl_supplier_payment_status_history",
   "tbl_inventory_lots",
   "tbl_inventory_movements",
   "tbl_inventory_serials",
@@ -68,6 +72,8 @@ export const createPrismaMock = () => {
     mock[model] = Object.fromEntries(MODEL_METHODS.map((method) => [method, jest.fn()]));
   }
   mock.tbl_audit_log.createMany.mockResolvedValue({ count: 1 });
+  // Sin pagos a proveedores, salvo que el test diga otra cosa (purchasePayments.js lo consulta al cambiar una compra).
+  mock.tbl_supplier_payment_invoices.findMany.mockResolvedValue([]);
   mock.$transaction = jest.fn((fn) => fn({ ...mock }));
   return mock;
 };

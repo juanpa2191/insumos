@@ -42,8 +42,10 @@ export const SEED_PAGES = Object.freeze([
   // 0025_seed_purchasing_pages_permissions.sql
   { pag_id: 300, pag_parent: null, pag_name: "Operación", pag_url: null, pag_icon: null, pag_order: 20, pag_type: "group" },
   { pag_id: 301, pag_parent: 300, pag_name: "Compras", pag_url: "/purchasing/purchases", pag_icon: "ShoppingCart", pag_order: 1, pag_type: "item" },
-  { pag_id: 302, pag_parent: 300, pag_name: "Existencias", pag_url: "/inventory/stock", pag_icon: "Warehouse", pag_order: 2, pag_type: "item" },
-  { pag_id: 303, pag_parent: 300, pag_name: "Ventas", pag_url: "/sales/sales", pag_icon: "PointOfSale", pag_order: 3, pag_type: "item" },
+  { pag_id: 302, pag_parent: 300, pag_name: "Existencias", pag_url: "/inventory/stock", pag_icon: "Warehouse", pag_order: 3, pag_type: "item" },
+  { pag_id: 303, pag_parent: 300, pag_name: "Ventas", pag_url: "/sales/sales", pag_icon: "PointOfSale", pag_order: 4, pag_type: "item" },
+  // 0046_create_supplier_payments.sql
+  { pag_id: 304, pag_parent: 300, pag_name: "Pagos a proveedores", pag_url: "/purchasing/supplierPayments", pag_icon: "Payments", pag_order: 2, pag_type: "item" },
   // 0032_seed_billing_pages_settings.sql
   { pag_id: 600, pag_parent: null, pag_name: "Cobro", pag_url: null, pag_icon: null, pag_order: 30, pag_type: "group" },
   { pag_id: 601, pag_parent: 600, pag_name: "Documentos de cobro", pag_url: "/billing/documents", pag_icon: "ReceiptLong", pag_order: 1, pag_type: "item" },
@@ -110,6 +112,11 @@ export const SEED_PERMISSIONS = Object.freeze([
   { per_id: 305, pag_id: 301, per_key: "purchasing.purchases.export", per_name: "Exportar compras" },
   { per_id: 310, pag_id: 301, per_key: "purchasing.receivedInvoices.discard", per_name: "Descartar facturas recibidas" },
   { per_id: 311, pag_id: 301, per_key: "purchasing.receivedInvoices.reopen", per_name: "Reabrir facturas recibidas" },
+  // 0046_create_supplier_payments.sql
+  { per_id: 320, pag_id: 304, per_key: "purchasing.supplierPayments.view", per_name: "Ver pagos a proveedores" },
+  { per_id: 321, pag_id: 304, per_key: "purchasing.supplierPayments.create", per_name: "Registrar pagos a proveedores" },
+  { per_id: 322, pag_id: 304, per_key: "purchasing.supplierPayments.cancel", per_name: "Anular pagos a proveedores" },
+  { per_id: 323, pag_id: 304, per_key: "purchasing.supplierPayments.export", per_name: "Exportar pagos a proveedores" },
   { per_id: 400, pag_id: 302, per_key: "inventory.stock.view", per_name: "Ver existencias" },
   { per_id: 401, pag_id: 302, per_key: "inventory.stock.export", per_name: "Exportar existencias" },
   { per_id: 500, pag_id: 303, per_key: "sales.sales.view", per_name: "Ver ventas" },
@@ -146,6 +153,7 @@ export const SEED_PAGE_PERMISSIONS = Object.freeze([
   { pag_id: 301, per_id: 300 },
   { pag_id: 302, per_id: 400 },
   { pag_id: 303, per_id: 500 },
+  { pag_id: 304, per_id: 320 },
   { pag_id: 601, per_id: 600 },
 ]);
 

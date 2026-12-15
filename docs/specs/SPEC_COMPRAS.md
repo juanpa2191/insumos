@@ -11,7 +11,7 @@ Registrar lo que se le compra a cada proveedor, con sus costos, lotes y vencimie
 | # | Decisión | Efecto |
 | --- | --- | --- |
 | 1 | **Solo se registra lo recibido** | Sin orden de compra previa: la compra es la factura del proveedor con lo que llegó. DEC-039 prevé también órdenes de compra; quedan para después, sin cambiar este modelo |
-| 2 | **No se controlan los pagos al proveedor** | Sin plazo, vencimiento de pago ni cuentas por pagar |
+| 2 | **Los pagos al proveedor no se controlan aquí** | Desde el 2026-12-15 van en un módulo aparte, "Pagos a proveedores" ([SPEC_PAGOS_PROVEEDORES](SPEC_PAGOS_PROVEEDORES.md)). Una compra con pagos no se anula ni se elimina |
 | 3 | **Costo unitario + IVA por línea** | Cada línea: costo unitario sin IVA y tarifa de IVA (0 si no aplica). El servidor calcula subtotal, IVA y total por línea y los suma (DEC-024) |
 | 4 | **El precio de compra por proveedor se actualiza solo** | Cada compra confirmada deja el último costo de ese producto con ese proveedor. Se propone al comprar y se ve en el producto |
 | 5 | **Menú "Operación"** | Grupo nuevo para Compras y Existencias (y después Ventas) |
@@ -296,7 +296,7 @@ La cámara solo funciona en **HTTPS** (o en `localhost`): en producción el siti
 
 ## Fuera de alcance
 
-- Órdenes de compra, recepciones parciales, pagos y cuentas por pagar.
+- Órdenes de compra y recepciones parciales. Los pagos: [SPEC_PAGOS_PROVEEDORES](SPEC_PAGOS_PROVEEDORES.md).
 - Ajustes de inventario, conteos y la carga inicial de existencias. Los 262 lotes del portafolio esperan el documento de cantidades y costos; cuando llegue, entran como una "compra" de inventario inicial o un ajuste, con su propia spec.
 - Costo promedio y utilidad: llegan con ventas. Aquí queda el costo de cada entrada en el kardex.
 - Devoluciones parciales al proveedor.

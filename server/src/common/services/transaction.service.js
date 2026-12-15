@@ -22,6 +22,9 @@ export const LOCK_ORDER = Object.freeze([
   //   ningún flujo bloquea las dos —
   "COMPRA",
   "VENTA",
+  // — pago a proveedor: registrar bloquea sus compras; anular y los soportes, el pago. Ningún flujo
+  //   bloquea los dos (SPEC_PAGOS_PROVEEDORES) —
+  "PAGO_PROVEEDOR",
   // — documentos de cobro: después de la venta de la que salen (SPEC_COBRO) —
   "DOCUMENTO_COBRO",
   // — raíces del dominio del proyecto —
@@ -50,6 +53,7 @@ export const LOCKABLE = Object.freeze({
   FACTURA_RECIBIDA: { table: "tbl_received_invoices", idColumn: "rin_id" },
   COMPRA: { table: "tbl_purchases", idColumn: "pur_id" },
   VENTA: { table: "tbl_sales", idColumn: "sal_id" },
+  PAGO_PROVEEDOR: { table: "tbl_supplier_payments", idColumn: "spm_id" },
   DOCUMENTO_COBRO: { table: "tbl_billing_documents", idColumn: "bdo_id" },
   PERFIL: { table: "tbl_profiles", idColumn: "pro_id" },
   USUARIO: { table: "tbl_users", idColumn: "use_id" },

@@ -13,6 +13,8 @@ export const REASON_SCOPES = Object.freeze({
   BILLING_NOTE_CANCEL: "BILLING_NOTE_CANCEL",
   // Descartar una factura recibida por correo (SPEC_FACTURAS_CORREO).
   INVOICE_DISCARD: "INVOICE_DISCARD",
+  // Anular un pago a un proveedor (SPEC_PAGOS_PROVEEDORES).
+  SUPPLIER_PAYMENT_CANCEL: "SUPPLIER_PAYMENT_CANCEL",
 });
 
 const reason = (id, scope, key, name, requiresObservation, order) => Object.freeze({ id, scope, key, name, requiresObservation, order });
@@ -48,6 +50,10 @@ export const TRANSITION_REASONS = Object.freeze({
   INVOICE_ALREADY_REGISTERED: reason(25, REASON_SCOPES.INVOICE_DISCARD, "ALREADY_REGISTERED", "La compra ya estaba registrada", false, 2),
   INVOICE_NOT_RECEIVED: reason(26, REASON_SCOPES.INVOICE_DISCARD, "NOT_RECEIVED", "La mercancía no llegó", false, 3),
   INVOICE_DISCARD_OTHER: reason(27, REASON_SCOPES.INVOICE_DISCARD, "OTHER", "Otro (explicar)", true, 4),
+  // Pagos a proveedores (0046).
+  SUPPLIER_PAYMENT_TYPING_ERROR: reason(28, REASON_SCOPES.SUPPLIER_PAYMENT_CANCEL, "TYPING_ERROR", "Error al registrar", false, 1),
+  SUPPLIER_PAYMENT_REJECTED: reason(29, REASON_SCOPES.SUPPLIER_PAYMENT_CANCEL, "REJECTED", "El pago fue rechazado o devuelto", false, 2),
+  SUPPLIER_PAYMENT_OTHER: reason(30, REASON_SCOPES.SUPPLIER_PAYMENT_CANCEL, "OTHER", "Otro (explicar)", true, 3),
 });
 
 const BY_ID = new Map(Object.values(TRANSITION_REASONS).map((r) => [r.id, r]));

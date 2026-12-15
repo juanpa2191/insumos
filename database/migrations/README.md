@@ -55,3 +55,6 @@ Estándar completo: [`engineering/standards/DATABASE_STANDARD.md`](../../enginee
 | INV-D41 | `uq_supplier_product_aliases_key`: una sola equivalencia por proveedor y clave de la factura; `ck_supplier_product_aliases_units`: unidades entre 1 y 100000 | `0044` |
 | INV-D42 | `tbl_invoice_mails`: `UNIQUE` (`ima_uid_validity`, `ima_uid`): un correo del buzón se anota una vez; su resultado es uno del catálogo (CHECK) | `0045` |
 | INV-D43 | `tbl_received_invoices`: `UNIQUE` sobre `rin_cufe` (una factura electrónica se recibe una vez) y CHECK estado ⇔ compra: tiene `pur_id` si y solo si está `REGISTERED` | `0045` |
+| INV-D44 | `tbl_supplier_payments`: importe > 0, medio y estado del catálogo (CHECK), una clave de idempotencia por pago; `tbl_supplier_payment_invoices`: una factura aparece una sola vez por pago, con importe > 0 | `0046` |
+| INV-D45 | `tbl_supplier_payment_attachments`: solo JPEG o PDF de 1 byte a 5 MB (CHECK); una clave de idempotencia por soporte | `0046` |
+| INV-D46 | `tbl_supplier_payment_status_history`: la única transición es `REGISTERED` → `CANCELLED` (CHECK) | `0046` |

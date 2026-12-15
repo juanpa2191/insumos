@@ -21,6 +21,16 @@ export const invoiceReadRateLimit = rateLimit({
   handler: limited("Demasiadas lecturas de facturas. Espera unos minutos."),
 });
 
+// Soportes de pago (SPEC_PAGOS_PROVEEDORES): 60 archivos cada 15 minutos por usuario.
+export const attachmentUploadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  keyGenerator: (req) => `user:${req.user?.useId}`,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: limited("Subiste muchos archivos seguidos. Espera unos minutos."),
+});
+
 // "Revisar correo ahora" (SPEC_FACTURAS_CORREO): 6 cada 15 minutos por usuario; el job ya revisa solo.
 export const invoiceMailCheckRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,

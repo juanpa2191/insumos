@@ -25,6 +25,7 @@ import { publishNotifications } from "../../../common/services/notification.serv
 import { applySalePrices } from "../../admin/products/products.service.js";
 import { PRICE_MESSAGES } from "../../admin/products/productPricing.js";
 import { assertInvoicePending, markInvoiceRegistered } from "../receivedInvoices/invoiceRegistration.js";
+import { assertNoPayments, assertPaymentsFit } from "../supplierPayments/purchasePayments.js";
 import {
   ACTION_NAMES,
   assertReadyToConfirm,
@@ -674,6 +675,8 @@ export const savePurchase = async ({ purId, input, canEditPrice = false, ctx, id
       const { lines, totals } = resolveLines(inputLines, productsById, header.pur_discount_percent);
       await assertLineCatalogs(tx, lines, productsById);
       await assertInvoiceAvailable(tx, header, purId);
+      // Con pagos vigentes, el borrador conserva su proveedor y cubre lo pagado (SPEC_PAGOS_PROVEEDORES).
+      await assertPaymentsFit(tx, { purId, supplierChanged: before.sup_id !== header.sup_id, total: totals.pur_total });
 
       const oldLineIds = before.tbl_purchase_lines.map((l) => l.pul_id);
       if (oldLineIds.length) {
@@ -704,6 +707,7 @@ export const deletePurchase = ({ purId, ctx }) =>
     const before = await tx.tbl_purchases.findUnique({ where: { pur_id: purId } });
     if (!before || before.sta_id === DELETED_STATUS) throw notFound(MESSAGES.notFound);
     assertStateAllows(before.pur_state, "delete");
+    await assertNoPayments(tx, purId);
     await tx.tbl_purchases.update({
       where: { pur_id: purId },
       data: { sta_id: DELETED_STATUS, pur_delete_by: ctx.useId, pur_delete_at: new Date(), pur_update_by: ctx.useId },
@@ -905,6 +909,7 @@ export const cancelPurchase = async ({ purId, trrId, observation, ctx, idempoten
         async (tx) => {
           const purchase = await loadLocked(tx, purId, targets);
           const rule = assertTransition("cancel", purchase.pur_state);
+          await assertNoPayments(tx, purId);
           const entries = await tx.tbl_inventory_movements.findMany({
             where: { pur_id: purId, mov_type: MOVEMENT_TYPES.PURCHASE },
             select: { lot_id: true, mov_quantity: true, mov_unit_cost: true, pul_id: true, tbl_inventory_lots: { select: { lot_number: true, prd_id: true } } },

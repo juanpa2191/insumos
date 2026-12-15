@@ -18,6 +18,9 @@ export const resolvePagination = ({ first, rows, page, limit } = {}) => {
   return { skip: (current - 1) * size, take: size, page: current };
 };
 
+/** Respuesta de un listado paginado; la usa también el que arma su consulta con $queryRaw. */
+export const pageResponse = (results, total, { page, take }) => ({ results, total, page, limit: take, totalPages: Math.ceil(total / take) });
+
 /** Lista paginada. `model` es prisma.tbl_x (o tx.tbl_x dentro de una transacción). */
 export const paginate = async (model, { where, select, include, orderBy }, pagination) => {
   const { skip, take, page } = resolvePagination(pagination);
@@ -25,7 +28,7 @@ export const paginate = async (model, { where, select, include, orderBy }, pagin
     model.findMany({ where, select, include, orderBy, skip, take }),
     model.count({ where }),
   ]);
-  return { results, total, page, limit: take, totalPages: Math.ceil(total / take) };
+  return pageResponse(results, total, { page, take });
 };
 
 // — Filtros (DEC-022): cada helper devuelve una condición o null; filtersWhere las une en un AND. —

@@ -9,6 +9,7 @@ import Inventory2 from '@mui/icons-material/Inventory2';
 import LocalOffer from '@mui/icons-material/LocalOffer';
 import LocalShipping from '@mui/icons-material/LocalShipping';
 import Medication from '@mui/icons-material/Medication';
+import Payments from '@mui/icons-material/Payments';
 import People from '@mui/icons-material/People';
 import PointOfSale from '@mui/icons-material/PointOfSale';
 import ReceiptLong from '@mui/icons-material/ReceiptLong';
@@ -31,6 +32,7 @@ const MENU_ICONS = {
   LocalOffer,
   LocalShipping,
   Medication,
+  Payments,
   People,
   PointOfSale,
   ReceiptLong,
